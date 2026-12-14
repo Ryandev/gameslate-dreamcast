@@ -1,0 +1,71 @@
+/*
+ * Where Sonic Adventure (MK-51000.V1.005, the US disc) keeps what the pack reads: globals of
+ * 1ST_READ.BIN, which the boot loads at 0x8C010000 and which stays in RAM.
+ *
+ * Source: reshaped/sonic-adventure at 34f90f764abfc1779edb28e277845fa86732a395, a matching
+ * decompilation of the US 1.005 release: config/us/1st_read/symbols.txt for the addresses, the
+ * declarations in src/stage/stage.h, src/main.h and src/progress/demo.h for the types (SHC: int,
+ * an enum and Bool are 4 bytes; Sint8 1, Sint16 2). Its target's orig/1ST_READ.BIN sha256
+ * (45bc5d3c25dcfe2cc2c5701311d46783f33e4daa44a951cd9896724d66f0367a, config/us/SHA256SUMS)
+ * matches the boot file read from the maintainer's disc on the PC (2026-12-14), but no build was
+ * recorded, so these are leads (memory-offsets.md, "Target hashes are not a build"), each
+ * confirmed on the game's own screen before its group ships (evidence.ts, the README's
+ * Verification). CodeBreaker's US codes name the same lives, time and rings (lead only).
+ */
+
+/** Globals, from config/us/1st_read/symbols.txt. */
+export const SA_SYMBOLS = {
+    /* enum game_mode (src/main.h, the US values): what the main loop runs */
+    game_mode: 0x8c760970,
+    /* Bool: set while an attract demo runs; the boot and the menus clear it */
+    demo_playing: 0x8c1bfe20,
+    /* Sint16 each: the stage and act the game is in (src/stage/stage.h's STAGE_ ids) */
+    stage_current: 0x8c7493ba,
+    act_current: 0x8c7493bc,
+    /* Uint16: CHARACTER_SONIC .. CHARACTER_BIG (src/player/player.h) */
+    character_current: 0x8c7493c8,
+    /* the hud block, one read: hud_hidden (Sint8, below 0 while an event is in control) through
+     * score (int) */
+    hud: 0x8c752bdd,
+} as const;
+
+/** Offsets into the hud block read from SA_SYMBOLS.hud, each its own global in symbols.txt. */
+export const SA_HUD = {
+    hud_hidden: 0x0 /* 0x8c752bdd, Sint8 */,
+    lives_shown: 0x1 /* 0x8c752bde, Sint8: negative while the lives are hidden */,
+    rings_shown: 0x2 /* 0x8c752bdf, Sint8: negative while the rings are hidden */,
+    lives: 0x3 /* 0x8c752be0, Sint8 */,
+    time_minutes: 0x4 /* 0x8c752be1, Sint8 */,
+    time_seconds: 0x5 /* 0x8c752be2, Sint8 */,
+    time_frames: 0x6 /* 0x8c752be3, Sint8: 60 to a second */,
+    rings: 0x7 /* 0x8c752be4, Sint16 */,
+    play_time: 0xb /* 0x8c752be8, int: steps played, every game mode (the seqlock's clock) */,
+    score: 0x13 /* 0x8c752bf0, int */,
+    bytes: 0x17,
+} as const;
+
+/** enum game_mode, the US branch of src/main.h. */
+export const SA_GAME_MODES = {
+    BOOT: 0,
+    LOGO: 1,
+    TITLE: 2,
+    STAGE_SELECT: 3,
+    ACTION: 4,
+    FIELD: 5,
+    MOVIE: 8,
+    TRIAL: 9,
+    MENU: 10,
+    MENU_RUN: 11,
+    CARD_NOTICE: 12,
+    CARD_NOTICE_RUN: 13,
+    SUMMARY: 16,
+    SUMMARY_RUN: 17,
+    TUTORIAL: 18,
+    TUTORIAL_RUN: 19,
+    STAFF_ROLL: 20,
+    STAFF_ROLL_RUN: 21,
+    PAL_CHOICE: 22,
+    PAL_CHOICE_RUN: 23,
+    LOGO_WAIT: 24,
+    LOGO_START: 25,
+} as const;

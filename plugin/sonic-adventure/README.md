@@ -1,0 +1,140 @@
+---
+gameId: sonic-adventure
+title: Sonic Adventure
+builds:
+  - id: MK-51000.V1.005
+    label: US disc (MK-51000, version 1.005)
+    verification: attract_only
+map:
+  status: open
+  assetSource: none
+  geometry: none
+  layers: none
+  controls:
+    panZoom: false
+    rotate2d: false
+    tilt3d: false
+  player:
+    position: false
+    heading: false
+    roomOrFloor: false
+  actors:
+    enemies: none
+    npcs: none
+    rivalsOrPlayers: none
+  pins:
+    exits: false
+    collectiblesOrItems: false
+    objectives: false
+    pointsOfInterest: false
+    autoHideCollected: false
+    customNotes: false
+    wayfinding: false
+panels:
+  vitals: [rings, lives, time, score, act]
+  inventory:
+    items: none
+    equipment: false
+    counters: true
+    icons: none
+  missions:
+    main: false
+    side: false
+    collectibles: false
+  reference: []
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: false
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Sonic Adventure
+
+## Builds & Asset Extraction
+
+The US disc, `MK-51000.V1.005` (IP.BIN's product number and version), run in RetroArch's Flycast
+core from a `.gdi`. Its pin, over its data tracks:
+sha1 `965dc5def50f6b8c6e9776c292c1a13a0947c403`, from `gameslate drive sha1` on the PC, 2026-12-14.
+Other regions and versions are refused.
+
+The addresses come from reshaped/sonic-adventure at `34f90f76` (the US build's `symbols.txt`, the
+types and enums in its headers; facts only, no code ported). Its target `1ST_READ.BIN` sha256
+(`45bc5d3c…f0367a`) matches the boot file read from the maintainer's disc on the PC
+(2026-12-14), but no build was recorded, so the addresses are leads, each confirmed on the game's
+screen before its value ships (Verification). Almar's Guides' CodeBreaker codes for the US disc
+were a second lead for the lives, rings and time.
+
+There is no asset code yet: no icons or map are built from the disc.
+
+Decomp search (2026-12-14): reshaped/sonic-adventure decompiles Sonic Adventure (JP, US, EU) and
+its US target hashes match the maintainer's disc; this pack reads its addresses.
+
+## Map
+
+No map yet (`status: open`): the pack reads the stage or field and the act, and the location
+list names each, but nothing draws it.
+
+## Vitals, Inventory, Missions & Reference
+
+Read live in a stage: the stage or field, the act (in an action stage or a mini-game), the
+character played, the rings and the HUD's clock (as a time, where the game runs one: not in an
+adventure field or a Chao garden, Sky Chase, or for Big). Lives and score are declared but not tracked yet (Untracked below).
+Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
+Menus and nothing of a stage shows. The AI is told the place and act, the character and the
+rings.
+
+### Feature checks
+
+| Feature | Where | State |
+|---|---|---|
+| Stage and act | the location, all tabs; the Act counter | read live |
+| Character | the location's variant | read live |
+| Rings, time | the Stage counters | read live |
+| Lives, score | the Stage counters | not tracked yet |
+
+### Untracked
+
+| Group | Why | What lifts it |
+|---|---|---|
+| lives | matched the HUD (4) in every attract snapshot, but never changed | a shared save run losing or gaining a life |
+| score | 0 in every attract snapshot; the stage HUD doesn't draw it | a run to a stage's results screen |
+
+## Limitations
+
+- **Not tracked:** lives and score: the Untracked table. The app shows them as not tracked rather
+  than as 0.
+- **Not shown:** a map and the player's position, the Chao, emblems, the upgrades and missions;
+  the boss's health.
+- **Can be wrong:** the title screen reads as the menus (`menu`), since the game draws it inside
+  its menus' mode (`GAME_MODE_MENU_RUN`) and telling them apart needs the menus' own task, not
+  read yet; the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
+  (Twinkle Park, Twinkle Circuit) shows the time though the HUD draws no clock there; a read
+  that falls mid-frame can show the clock a second off for one poll (the seqlock spans frames,
+  not the game's own writes within one).
+- **Not supported:** the Japanese and European discs, the International and Limited editions,
+  Sonic Adventure DX; a `.cdi` or `.chd` image (the core reads only `.gdi`).
+
+## Verification
+
+- **Attract demos on the gaming PC (2026-12-14, `MK-51000.V1.005`), `verification: attract_only`.**
+  `gs-game headless "Sonic Adventure"`, no input, 75 snapshots 3 to 5 s apart over 5.5 minutes
+  (`~/.cache/gameslate-dev/runs/dc-attract-1` on the PC: each a 16 MiB RAM dump read through
+  Flycast's memory object and a screenshot). The core's launch log named the build and found
+  RAM holding the disc's IP.BIN, which was still whole in the last snapshot. Read from the dumps:
+  - the opening movie (`game_mode` 8), then the title (11, its press-Start prompt).
+  - a demo (`demo_playing` 1) in the Egg Carrier (stage 29, act 2, the HUD hidden, an event):
+    Sonic facing a robot in its hangar; then Speed Highway (stage 4, act 0, Sonic, character 0):
+    the city at night, the HUD's time going 00:03 → 00:36 and the rings 9, 19, 36, 42, 64 with
+    the reads at 3, 7, 12, 19, 36 s and 9, 19, 36, 42, 64 rings; lives 4 beside "04".
+  - the logo (1) and the title again, then a demo in Mystic Ruins (33, Tails' workshop and the
+    runway on screen), then Ice Cap's third act (stage 8, act 2, Tails, character 2, on his
+    board): the time 00:04 → 00:40 and the rings 0, 1, 14, 18 with the reads.
+- Shipped from it: the phase, the place and act (Egg Carrier, Speed Highway, Mystic Ruins, Ice
+  Cap, each in 3 or more snapshots, the game moving between them), the character (Sonic, then
+  Tails), the rings and the time (each in 8 or more snapshots, changing). Screens and reads are 1
+  to 2 s apart (the dump, then the shot), so the seconds agree within that.
+- Unit tests: `source.test.ts` (every game mode's phase, each bound's edges), `pack.test.ts`
+  (the AI's facts, the untracked layout), `places.test.ts` (the registry), and
+  `plugin/live.test.ts` (the built plugin in the core's sandbox).

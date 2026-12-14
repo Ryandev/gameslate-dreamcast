@@ -1,0 +1,120 @@
+---
+description: What to test, where tests live, test levels, and never weakening tests
+---
+
+# Testing
+
+> The core repo's `.claude/rules/testing.md` (in the core repo), the parts a plugin needs, word
+> for word: the sdk's template test fails when they drift. Paths are the core repo's, except those
+> under `plugin/`, `tools/` and `verify/`, which are this repo's too.
+
+## Plan the test first
+
+Before writing code, decide how it will be tested. If a function is hard to test, restructure it
+(take its dependencies as parameters) before writing it, not after.
+
+## Where tests live
+
+- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`.
+- Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
+  folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
+  folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
+  `plugin/` never ship (`template.test.ts` checks it).
+
+- Fixtures for a game live in its plugin repo, in `plugin/<id>/fixtures/`. Core tests use
+  hand-made games (`tests/milestone1.test.ts`, `packages/web/src/testing/fixtures.ts`): the core
+  has no game data.
+
+## Always test
+
+- **Decoders**: fixture snapshot → expected `GameState`, including the edge cases (menus, no
+  save, child/adult, missing optional fields).
+- **Conditions and evaluators**: table tests, one row per branch.
+- **Catalogues**: the pack contract test (schema-valid, every condition references known ids).
+- **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
+- **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
+  test fail, restore it.
+  Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
+  holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
+  looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
+  paths literally or through `xargs -a <file>`.
+
+## Acceptance criteria
+
+What the maintainer asks for is written as criteria with ids in `docs/specs/` before it is built,
+and every criterion is named by the test or offline check that holds it (`docs/specs/README.md`).
+`tests/spec-trace.test.ts` fails on a criterion no test names. Why: until 2026-12-09 the requests
+lived in the chat and fixes were checked by screenshot; listing them found two promised Settings
+behaviours never built and the map ignoring beaten enemies' "hide" rule.
+
+- A report becomes a criterion (or a corrected one), then a failing test, then the fix.
+
+## Gate on the exit code
+
+A commit waits for `yarn check` to **exit 0**. Never decide from grepped output: on 2026-12-01 a
+commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
+test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
+with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
+pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
+tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
+
+Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`): it
+runs `yarn run check` and commits only the named paths in one process, so a commit can't follow
+anything but an exit 0. Each plugin repo carries a copy from the sdk template; the template test
+keeps new scaffolds identical to the core's, but an existing plugin repo is updated by hand.
+Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
+above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
+check killed with 129 through a `;`, so the plugin repos got the tool too.
+Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
+hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
+its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
+It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a plugin repo's
+`lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
+gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
+pick this up from the template by hand, like the tool itself.
+
+## Never weaken tests
+
+- Never delete, skip or loosen a test to get green. Fix the code.
+- Never change an assertion to match broken behaviour.
+
+## Tests that can fail
+
+A test that passes on broken code holds nothing. Before calling one done, ask what it would
+see if the code were wrong.
+
+- **Failed reads abort.** Block each address a decode reads, one at a time, and check every
+  failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
+  assert the list is empty and that it read the address under test).
+- **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
+  battle unit), give them different values, so the test tells which was read.
+- **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
+  `null`: `null?.flags.x` is `undefined` too.
+- **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
+  every source or group on; one that decodes the shipped set passes while that set is empty.
+- **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
+  only the frames it names, and takes its expectations from the input at test time: no position,
+  count or total traced from the game written into the test.
+
+Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
+checked removed, a `null` state or an empty tracked set.
+
+## Time under load
+
+A full check runs while emulators, builds and other agents load the machine, so a test can't
+assert on the wall clock, and a budget the test isn't about can't be tight.
+
+- To test a time budget, inject the clock (`now`, fake timers) and assert on what the budget
+  did: stopped, at which clock reading, by which check. A real watchdog you can't fake (Node's
+  `vm` timeout) is asserted by the budget it was given, not by how long it took.
+- A test about something else gets a budget with room for a loaded machine (seconds, not the
+  production 250 ms); the budget is proved by its own test, on an injected clock.
+- vitest's timeout (5 s unless the test names one) holds a synchronous test too: one that
+  finishes late fails. A slow synchronous test (a sandbox filling its heap, a search over a whole
+  run's snapshots) names its timeout, with room, and says it isn't a budget. Why: vitest 2 timed
+  only async tests, so two 6-8 s tests failed on the move to vitest 5 (2026-12-13).
+
+Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
+deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
+full checks and passed on rerun, blocking commits and deploys.

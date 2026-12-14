@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "gameId": "sonic-adventure",
+  "requiresStateSchema": 2,
+  "title": "Sonic Adventure",
+  "capabilities": [
+    "location",
+    "stats"
+  ],
+  "items": {},
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "hedgehog-hammer": {
+      "name": "Hedgehog Hammer"
+    },
+    "emerald-coast": {
+      "name": "Emerald Coast"
+    },
+    "windy-valley": {
+      "name": "Windy Valley"
+    },
+    "twinkle-park": {
+      "name": "Twinkle Park"
+    },
+    "speed-highway": {
+      "name": "Speed Highway"
+    },
+    "red-mountain": {
+      "name": "Red Mountain"
+    },
+    "sky-deck": {
+      "name": "Sky Deck"
+    },
+    "lost-world": {
+      "name": "Lost World"
+    },
+    "ice-cap": {
+      "name": "Ice Cap"
+    },
+    "casinopolis": {
+      "name": "Casinopolis"
+    },
+    "final-egg": {
+      "name": "Final Egg"
+    },
+    "hot-shelter": {
+      "name": "Hot Shelter"
+    },
+    "chaos-0": {
+      "name": "Chaos 0"
+    },
+    "chaos-2": {
+      "name": "Chaos 2"
+    },
+    "chaos-4": {
+      "name": "Chaos 4"
+    },
+    "chaos-6": {
+      "name": "Chaos 6"
+    },
+    "perfect-chaos": {
+      "name": "Perfect Chaos"
+    },
+    "egg-hornet": {
+      "name": "Egg Hornet"
+    },
+    "egg-walker": {
+      "name": "Egg Walker"
+    },
+    "egg-viper": {
+      "name": "Egg Viper"
+    },
+    "zero": {
+      "name": "ZERO"
+    },
+    "e-101-beta": {
+      "name": "E-101 Beta"
+    },
+    "e-101r": {
+      "name": "E-101R"
+    },
+    "station-square": {
+      "name": "Station Square"
+    },
+    "egg-carrier": {
+      "name": "Egg Carrier"
+    },
+    "mystic-ruins": {
+      "name": "Mystic Ruins"
+    },
+    "the-past": {
+      "name": "The Past"
+    },
+    "twinkle-circuit": {
+      "name": "Twinkle Circuit"
+    },
+    "sky-chase-act-1": {
+      "name": "Sky Chase Act 1"
+    },
+    "sky-chase-act-2": {
+      "name": "Sky Chase Act 2"
+    },
+    "sand-hill": {
+      "name": "Sand Hill"
+    },
+    "station-square-chao-garden": {
+      "name": "Station Square Chao Garden"
+    },
+    "egg-carrier-chao-garden": {
+      "name": "Egg Carrier Chao Garden"
+    },
+    "mystic-ruins-chao-garden": {
+      "name": "Mystic Ruins Chao Garden"
+    },
+    "chao-race": {
+      "name": "Chao Race"
+    }
+  }
+}

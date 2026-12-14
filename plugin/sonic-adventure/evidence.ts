@@ -1,0 +1,35 @@
+/*
+ * Which of the values the Sonic Adventure decoder reads ship as tracked. A group ships only once
+ * the README's Verification names its evidence on the Dreamcast's route (memory-offsets.md,
+ * Dreamcast): the value matching the game's own screen in three snapshots from attract runs or
+ * shared saves, one of them a change the game made itself. Until then `saState` leaves the
+ * group's fields out of the state (unknown, never 0), and the README's "Untracked" table says
+ * what run would lift it. The phase and the place (stage_current, act_current) aren't groups: a
+ * state has to name them, and the attract run of 2026-12-14 confirmed both. Turn a group on by
+ * adding it to `SA_TRACKED` in the change that records its evidence.
+ */
+
+export const SA_EVIDENCE_GROUPS = [
+    /* character_current: who the screen shows */
+    'character',
+    /* rings (Sint16): the HUD's ring count */
+    'rings',
+    /* lives (Sint8): the HUD's lives beside the character's face */
+    'lives',
+    /* time_minutes, time_seconds, time_frames: the HUD's clock */
+    'time',
+    /* score (int): the HUD's score */
+    'score',
+] as const;
+
+export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
+
+/* the README's Verification: the attract run of 2026-12-14 */
+export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
+    'character',
+    'rings',
+    'time',
+]);
+
+/** Every group on: for decoder tests, and for the evidence runs that will lift them. */
+export const SA_ALL_GROUPS: ReadonlySet<SaEvidenceGroup> = new Set(SA_EVIDENCE_GROUPS);

@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/*
+ * `yarn run check`, then `git commit` of only the named paths, in one process, so a commit can
+ * only follow a check that exited 0. Why: shell chains let a commit follow something other than
+ * the check (a `;` after `echo "exit $?"` on 2026-12-01; a commit chained after `cat`, and in
+ * gameslate-n64 after a `;`, on 2026-12-06 while the check had died with 129). Naming the paths
+ * keeps other agents' staged work out of the commit. `run check`, not `check`: under Yarn 1
+ * `yarn check` is a lockfile check that runs no tests.
+ *
+ * Children get no stdin: from a background shell, a SIGHUP reached the check through it and
+ * killed it with 129 twice on 2026-12-06, while the same check with `< /dev/null` passed.
+ *
+ * The commit tells the pre-commit hook which tree was checked (CHECKED_TREE_ENV, read before the
+ * check), so a hook that runs the full check can skip it for exactly that tree
+ * (`check-and-commit --tree-checked`); a file changed during the check changes the tree, and the
+ * hook runs.
+ *
+ * The same file is the core's `tools/check-and-commit.mjs` and the plugin template's; the
+ * template test fails when they differ.
+ *
+ *   yarn check-and-commit -m "type(scope): description" <path>...
+ *   node tools/check-and-commit.mjs --tree-checked   # in a pre-commit hook: exit 0 = skip
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
+/*
+ * The paths about to be committed, one per line, for the check: a lint that reads only tracked
+ * files lints the new ones among them too. Why: on 2026-12-12 a new file in gameslate-shipofharkinian
+ * was committed with a lint error, because the check hadn't linted it yet.
+ */
+export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
+
+/** Parses `-m <message> <path>...`; the problem as a string. */
+export function parseArgs(argv) {
+    const paths = [];
+    let message;
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '-m') {
+            message = argv[++i];
+            if (!message) return 'usage: check-and-commit -m "<message>" <path>...';
+        } else paths.push(arg);
+    }
+    if (!message) return 'a commit message is required: -m "<message>"';
+    if (!paths.length) return 'name the paths to commit: never the whole tree in a shared repo';
+    return { message, paths };
+}
+
+/**
+ * Runs the check, then commits `paths`; `run` returns a command's exit status, `readTree` the
+ * tree the commit will have (undefined when it can't tell: then the hook runs in full), `onDisk`
+ * whether a path is in the working tree.
+ */
+export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
+    const tree = readTree(paths);
+    const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
+    if (check !== 0)
+        return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
+    /*
+     * New files need adding; a deleted one can't be (git add fails on a removal already staged,
+     * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
+     */
+    const present = paths.filter(onDisk);
+    const add = present.length ? run('git', ['add', '--', ...present]) : 0;
+    if (add !== 0) return { committed: false, reason: `git add exited ${add}: nothing committed` };
+    /* paths after `--` commit only those paths, whatever else is staged */
+    const env = tree ? { [CHECKED_TREE_ENV]: tree } : {};
+    const commit = run('git', ['commit', '-m', message, '--', ...paths], env);
+    if (commit !== 0) return { committed: false, reason: `git commit exited ${commit}` };
+    return { committed: true };
+}
+
+/** A child's exit status; one ended by a signal (status null) or never started is a failure. */
+export function exitStatus({ status, error }) {
+    if (error || status === null) return 1;
+    return status;
+}
+
+/**
+ * `run` over `spawn` (spawnSync's shape): no stdin, output inherited, `env` added. A checked tree
+ * inherited from our own environment never reaches a child: only one this run read is passed on.
+ */
+export function inheritedRunner(spawn) {
+    return (cmd, args, env = {}) => {
+        const childEnv = { ...process.env };
+        delete childEnv[CHECKED_TREE_ENV];
+        return exitStatus(
+            spawn(cmd, args, {
+                stdio: ['ignore', 'inherit', 'inherit'],
+                env: { ...childEnv, ...env },
+            }),
+        );
+    };
+}
+
+/**
+ * The tree `git commit -- <paths>` would make now: HEAD (none before the first commit) plus the
+ * paths as they are on disk, built in a throwaway index so the real one is untouched. Undefined
+ * when any step fails.
+ */
+export function readCommitTree(paths, spawn) {
+    const dir = mkdtempSync(join(tmpdir(), 'check-and-commit-'));
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
+    const git = args =>
+        spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env });
+    try {
+        /* a repository's first commit has no HEAD: it starts from the empty tree */
+        const hasHead = exitStatus(git(['rev-parse', '--verify', '-q', 'HEAD'])) === 0;
+        const base = hasHead ? ['HEAD'] : ['--empty'];
+        for (const args of [
+            ['read-tree', ...base],
+            ['add', '--', ...paths],
+        ])
+            if (exitStatus(git(args)) !== 0) return undefined;
+        const written = git(['write-tree']);
+        return exitStatus(written) === 0 ? written.stdout.trim() : undefined;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+const TREE_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** Whether the hook may skip its check: only for the very tree check-and-commit checked. */
+export function treeWasChecked(checkedTree, ownTree) {
+    return typeof checkedTree === 'string' && TREE_ID.test(checkedTree) && checkedTree === ownTree;
+}
+
+/** The hook's decision; `readOwnTree` runs only when a checked tree was handed over. */
+export function hookMaySkip(checkedTree, readOwnTree) {
+    if (!checkedTree) return false;
+    return treeWasChecked(checkedTree, readOwnTree());
+}
+
+/** The hook's own tree (with git's commit index, GIT_INDEX_FILE); undefined when git fails. */
+function readHookTree() {
+    const written = spawnSync('git', ['write-tree'], {
+        stdio: ['ignore', 'pipe', 'inherit'],
+        encoding: 'utf8',
+    });
+    return exitStatus(written) === 0 ? written.stdout.trim() : undefined;
+}
+
+function main(argv) {
+    if (argv[0] === '--tree-checked') {
+        const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
+        if (skip) console.error('pre-commit: check-and-commit checked this tree; not again');
+        process.exit(skip ? 0 : 1);
+    }
+    const parsed = parseArgs(argv);
+    if (typeof parsed === 'string') {
+        console.error(parsed);
+        process.exit(2);
+    }
+    const readTree = paths => readCommitTree(paths, spawnSync);
+    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), readTree, existsSync);
+    if (!result.committed) {
+        console.error(result.reason);
+        process.exit(1);
+    }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

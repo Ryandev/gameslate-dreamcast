@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { SA_SYMBOLS as S } from './addresses.js';
+import { SA_ALL_GROUPS } from './evidence.js';
+import { fakeSaMemory, fakeSaRam, type FakeSaRam } from './fixtures/fake-ram.js';
+import { readSaRaw, saPhase, saSource, saState, saTimeMs } from './source.js';
+
+const raw = (values: FakeSaRam) => {
+    const read = readSaRaw(fakeSaMemory(fakeSaRam(values)));
+    if (!read) throw new Error('no read');
+    return read;
+};
+const stateOf = (values: FakeSaRam) => saState(raw(values), 1, SA_ALL_GROUPS);
+
+describe('saPhase', () => {
+    it.each([
+        ['the boot', { gameMode: 0 }, 'loading'],
+        ['the SEGA logo', { gameMode: 1 }, 'title'],
+        ['the way to the stage select', { gameMode: 2 }, 'title'],
+        ['the stage select', { gameMode: 3 }, 'menu'],
+        ['an action stage', { gameMode: 4 }, 'in_stage'],
+        ['an adventure field', { gameMode: 5 }, 'in_stage'],
+        ['a movie (the opening)', { gameMode: 8 }, 'cutscene'],
+        ['a trial', { gameMode: 9 }, 'in_stage'],
+        ['the menus opening', { gameMode: 10 }, 'menu'],
+        ['the menus', { gameMode: 11 }, 'menu'],
+        ['the memory card notice', { gameMode: 12 }, 'menu'],
+        ['the memory card notice running', { gameMode: 13 }, 'menu'],
+        ['the summary', { gameMode: 16 }, 'cutscene'],
+        ['the summary running', { gameMode: 17 }, 'cutscene'],
+        ['how to play', { gameMode: 18 }, 'menu'],
+        ['how to play running', { gameMode: 19 }, 'menu'],
+        ['the staff roll', { gameMode: 20 }, 'cutscene'],
+        ['the staff roll running', { gameMode: 21 }, 'cutscene'],
+        ['the PAL choice', { gameMode: 22 }, 'menu'],
+        ['the PAL choice running', { gameMode: 23 }, 'menu'],
+        ['the logo wait', { gameMode: 24 }, 'loading'],
+        ['the logo start', { gameMode: 25 }, 'loading'],
+        ['an event in a stage', { gameMode: 5, hudHidden: -1 }, 'cutscene'],
+        ['the menus with a hidden HUD left over', { gameMode: 11, hudHidden: -1 }, 'menu'],
+        ['the title with a hidden HUD left over', { gameMode: 2, hudHidden: -1 }, 'title'],
+        ['an attract demo, a stage played by recorded pads', { gameMode: 4, demoPlaying: 1 }, 'title'],
+    ])('SA-01: reads %s', (_, values, phase) => {
+        expect(saPhase(raw(values))).toBe(phase);
+    });
+
+    it('SA-01: says a game mode the game has no such value for, rather than guess', () => {
+        expect(() => saPhase(raw({ gameMode: 6 }))).toThrow(/game_mode 6 is no mode/);
+    });
+
+    it('says a demo flag that is no Bool', () => {
+        expect(() => raw({ demoPlaying: 2 })).toThrow(/demo_playing 2 isn't a Bool/);
+    });
+});
+
+describe('saState', () => {
+    it('SA-02: names the stage, act, character and HUD in a stage', () => {
+        expect(
+            stateOf({
+                stage: 1,
+                act: 1,
+                character: 2,
+                rings: 42,
+                lives: 5,
+                minutes: 1,
+                seconds: 2,
+                frames: 30,
+                score: 1200,
+            }),
+        ).toMatchObject({
+            phase: 'in_stage',
+            locationId: 'emerald-coast',
+            variant: 'tails',
+            counters: { act: 2, rings: 42, lives: 5, time: 62_500, score: 1200 },
+        });
+    });
+
+    it.each([
+        ['the title', { gameMode: 2 }],
+        ['an attract demo', { gameMode: 4, demoPlaying: 1 }],
+        ['the opening movie', { gameMode: 8 }],
+    ])("SA-02: puts %s in the menus, with nothing of a stage's", (_, values) => {
+        const state = stateOf(values);
+        expect(state.locationId).toBe('menus');
+        expect(state.counters).toBeUndefined();
+        expect(state.variant).toBeUndefined();
+    });
+
+    it('keeps a stage’s own event in that stage', () => {
+        expect(stateOf({ gameMode: 5, stage: 26, hudHidden: -1 })).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'station-square',
+        });
+    });
+
+    it('SA-02: leaves out what no evidence ships yet: unknown, not 0', () => {
+        const state = saState(raw({ rings: 7 }), 1, new Set());
+        expect(state.counters).toEqual({ act: 1 });
+        expect(state.variant).toBeUndefined();
+    });
+
+    it.each([
+        ['an adventure field, where the clock stops', { gameMode: 5, stage: 26 }],
+        ['a Chao garden', { gameMode: 5, stage: 39 }],
+        ['Sky Chase, which draws no clock', { stage: 36 }],
+        ['Big, who has no clock', { stage: 12, character: 7 }],
+    ])('SA-02: leaves out the time and act where the HUD draws neither: %s', (_, values) => {
+        const counters = stateOf({ ...values, minutes: 5, act: 3 }).counters;
+        expect(counters).not.toHaveProperty('time');
+        expect(counters).toHaveProperty('rings');
+    });
+
+    it('names no act in a field, where act_current is its area', () => {
+        expect(stateOf({ gameMode: 5, stage: 26, act: 3 }).counters).not.toHaveProperty('act');
+        expect(stateOf({ stage: 12, character: 7, act: 1 }).counters).toMatchObject({ act: 2 });
+        expect(stateOf({ stage: 38 }).counters).toMatchObject({ act: 1, time: 0 });
+    });
+
+    it.each([
+        ['a game over', { lives: -1 }, { lives: -1 }],
+        ['the eighth act', { act: 7 }, { act: 8 }],
+        ['the HUD clock at its last minute', { minutes: 99 }, { time: 5_940_000 }],
+    ])('reads %s, the edge of its range', (_, values, counters) => {
+        expect(stateOf(values).counters).toMatchObject(counters);
+    });
+
+    it.each([
+        ['a stage that is none', { stage: 11 }, /stage 11 is no stage/],
+        ['a character that is none', { character: 8 }, /character 8 is no character/],
+        ['negative rings', { rings: -1 }, /rings -1 is outside/],
+        ['lives below a game over', { lives: -2 }, /lives -2 is outside/],
+        ['a clock past 59 seconds', { seconds: 60 }, /time_seconds 60 is outside/],
+        ['a clock past 59 frames', { frames: 60 }, /time_frames 60 is outside/],
+        ['an act past the eighth', { act: 8 }, /act_current 8 is outside/],
+        ['a negative score', { score: -5 }, /score -5 is outside/],
+        ['a clock past 99 minutes', { minutes: 100 }, /time_minutes 100 is outside/],
+        ['negative seconds', { seconds: -1 }, /time_seconds -1 is outside/],
+        ['negative frames', { frames: -1 }, /time_frames -1 is outside/],
+        ['a negative act', { act: -1 }, /act_current -1 is outside/],
+        ['a negative stage', { stage: -1 }, /stage -1 is no stage/],
+        ['lives past 127 (a Sint8 read wrongly)', { lives: -128 }, /lives -128 is outside/],
+    ])('says %s, rather than show it', (_, values, why) => {
+        expect(() => stateOf(values)).toThrow(why);
+    });
+});
+
+describe('saTimeMs', () => {
+    it("turns the HUD's frames into whole milliseconds", () => {
+        expect(saTimeMs(raw({ minutes: 99, seconds: 59, frames: 59 }).hud)).toBe(5_999_983);
+        /* the HUD truncates: 1 frame is 16 ms, not 17 */
+        expect(saTimeMs(raw({ frames: 1 }).hud)).toBe(16);
+    });
+});
+
+describe('saSource', () => {
+    const pollWith = (failAt: bigint | null) => {
+        const memory = fakeSaMemory(fakeSaRam());
+        return saSource
+            .createSession({
+                ...memory,
+                read: (address, length) =>
+                    failAt === null || address === failAt ? null : memory.read(address, length),
+            })
+            ?.poll();
+    };
+
+    it('reads nothing while RAM can’t be read', () => {
+        expect(pollWith(null)).toBeNull();
+    });
+
+    it.each([
+        ['the game mode', S.game_mode],
+        ['the demo flag', S.demo_playing],
+        ['the stage', S.stage_current],
+        ['the character', S.character_current],
+        ['the HUD', S.hud],
+    ])('reads nothing while %s can’t be read, rather than half a state', (_, address) => {
+        expect(pollWith(BigInt(address))).toBeNull();
+    });
+});
