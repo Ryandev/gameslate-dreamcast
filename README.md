@@ -26,7 +26,7 @@ date; `yarn gameslate-plugin support plugin --built dist/dreamcast --write` rewr
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [Sonic Adventure](plugin/sonic-adventure/README.md) | `MK-51000.V1.005` (attract) | _open_ | — | — | — | counters; no missions | — |
+| [Sonic Adventure](plugin/sonic-adventure/README.md) | `MK-51000.V1.005` (shared saves) | _open_ | — | — | — | counters; no missions | — |
 
 <!-- gameslate:support-table:end -->
 

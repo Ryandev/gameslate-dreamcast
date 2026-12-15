@@ -31,6 +31,8 @@ const MAX_LIVES = 127;
 const MAX_RINGS = 0x7fff;
 const MAX_SCORE = 0x7fffffff;
 const MAX_ACT = 7;
+/* MENU_TRIAL_MINI_GAME (src/object/common.h) */
+const MENU_TRIAL_MINI_GAME = 1;
 
 export interface SaRaw {
     readonly gameMode: number;
@@ -38,6 +40,8 @@ export interface SaRaw {
     readonly stage: number;
     readonly act: number;
     readonly character: number;
+    /** menu_state.trial: the Trial menu's last pick, 0 an action stage, 1 a mini game */
+    readonly menuTrial: number;
     /** the hud block from hud_hidden to score (SA_HUD) */
     readonly hud: Bytes;
 }
@@ -51,16 +55,21 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const demo = memory.read(BigInt(S.demo_playing), 4);
         const stage = memory.read(BigInt(S.stage_current), 4);
         const character = memory.read(BigInt(S.character_current), 2);
+        const trial = memory.read(BigInt(S.menu_trial), 1);
         const hud = memory.read(BigInt(S.hud), H.bytes);
-        if (!mode || !demo || !stage || !character || !hud) return null;
+        if (!mode || !demo || !stage || !character || !trial || !hud) return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
+        const menuTrial = trial.readUInt8(0);
+        if (menuTrial > MENU_TRIAL_MINI_GAME)
+            throw new Error(`sonic-adventure: menu_state.trial ${menuTrial} is no Trial menu pick`);
         return {
             gameMode: mode.readInt32LE(0),
             demoPlaying: demoWord === 1,
             stage: stage.readInt16LE(0),
             act: stage.readInt16LE(2),
             character: character.readUInt16LE(0),
+            menuTrial,
             hud,
         };
     });
@@ -132,6 +141,10 @@ const MINI_GAME_LAST = 38;
 /* Sky Chase: the HUD draws no clock (hud_draw_timer) */
 const SKY_CHASE: ReadonlySet<number> = new Set([36, 37]);
 const CHARACTER_BIG = 7;
+/* the board runs (hud/board.c's board_active): Sand Hill, and Ice Cap's third act in a trial */
+const SAND_HILL = 38;
+const ICE_CAP = 8;
+const ICE_CAP_BOARD_ACT = 2;
 
 /** Whether the stage has acts, as an action stage or a mini-game: in a field `act_current` is
  * the field's area, not an act. */
@@ -139,10 +152,25 @@ function hasActs(stage: number): boolean {
     return stage <= ACTION_LAST || (stage > FIELD_LAST && stage <= MINI_GAME_LAST);
 }
 
+/** Whether the HUD draws the score where its clock would be: a board run (Sand Hill, or Ice
+ * Cap's third act in a trial) while the Trial menu's last pick is a mini game (hud.c's
+ * hud_draw_timer; it reads that pick in any game mode, as this does). */
+function boardScoreShown(raw: SaRaw): boolean {
+    const board =
+        raw.stage === SAND_HILL ||
+        (raw.stage === ICE_CAP && raw.act === ICE_CAP_BOARD_ACT && raw.gameMode === M.TRIAL);
+    return board && raw.menuTrial === MENU_TRIAL_MINI_GAME;
+}
+
 /** Whether the HUD's clock runs and is drawn: not in a field or a garden (time_step skips them),
- * not in Sky Chase or for Big (hud_draw_timer draws nothing). */
+ * not in Sky Chase or for Big (hud_draw_timer draws nothing), not where it draws the score. */
 function clockShown(raw: SaRaw): boolean {
-    return hasActs(raw.stage) && !SKY_CHASE.has(raw.stage) && raw.character !== CHARACTER_BIG;
+    return (
+        hasActs(raw.stage) &&
+        !SKY_CHASE.has(raw.stage) &&
+        raw.character !== CHARACTER_BIG &&
+        !boardScoreShown(raw)
+    );
 }
 
 function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
@@ -153,7 +181,9 @@ function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<
     if (tracked.has('lives'))
         out['lives'] = bounded('lives', hud.readInt8(H.lives), MIN_LIVES, MAX_LIVES);
     if (tracked.has('time') && clockShown(raw)) out['time'] = saTimeMs(hud);
-    if (tracked.has('score'))
+    /* the score is drawn only on a board run picked as a mini game; elsewhere the game keeps it
+     * for the results screen alone, unseen while playing */
+    if (tracked.has('score') && boardScoreShown(raw))
         out['score'] = bounded('score', hud.readInt32LE(H.score), 0, MAX_SCORE);
     return out;
 }

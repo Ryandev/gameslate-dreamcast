@@ -18,17 +18,20 @@ export const SA_EVIDENCE_GROUPS = [
     'lives',
     /* time_minutes, time_seconds, time_frames: the HUD's clock */
     'time',
-    /* score (int): the HUD's score */
+    /* score (int): the HUD's score, where it draws one (a board run picked as a mini game) */
     'score',
 ] as const;
 
 export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
 
-/* the README's Verification: the attract run of 2026-12-14 */
+/* the README's Verification: the attract run of 2026-12-14 (character, rings, time), the shared
+ * save's runs of 2026-12-15 (lives, score) */
 export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
     'character',
     'rings',
+    'lives',
     'time',
+    'score',
 ]);
 
 /** Every group on: for decoder tests, and for the evidence runs that will lift them. */

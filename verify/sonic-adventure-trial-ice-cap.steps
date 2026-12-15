@@ -1,0 +1,36 @@
+# Sonic Adventure (MK-51000 V1.005), headless, v34162 on VMU A1: power-on to Trial, Mini Game,
+# Sonic, Ice Cap (two Downs from Sky Chase Act 1 once the list is up), OK, into the run
+wait 25s
+Start
+wait 4s
+Start
+wait 4s
+Start
+wait 4s
+A
+wait 4s
+A
+wait 3s
+A
+wait 5s
+Down
+wait 1s
+A
+wait 3s
+Down
+wait 1s
+A
+wait 4s
+A
+wait 6s
+Down
+wait 2s
+Down
+wait 2s
+shot ice-cap
+A
+wait 3s
+shot ok
+A
+wait 8s
+shot loading

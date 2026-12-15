@@ -39,11 +39,15 @@ it(
             phase: 'in_stage',
             locationId: 'speed-highway',
             variant: 'knuckles',
-            counters: { act: 2, rings: 12, time: 5000 },
         });
-        /* lives and score have no evidence yet: unknown, not 0 */
-        expect(state?.counters).not.toHaveProperty('lives');
-        expect(state?.counters).not.toHaveProperty('score');
+        /* the shipped groups: lives tracked; no score off a board mini game (the HUD draws none) */
+        expect(state?.counters).toEqual({ act: 2, rings: 12, lives: 4, time: 5000 });
+        const board = plugin.live.sources[0]
+            ?.createSession(
+                fakeSaMemory(fakeSaRam({ gameMode: 9, stage: 38, menuTrial: 1, score: 30 })),
+            )
+            ?.poll();
+        expect(board?.counters).toEqual({ act: 1, rings: 0, lives: 4, score: 30 });
         expect(plugin.live.packs.map(p => p.id)).toEqual(['sonic-adventure']);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);

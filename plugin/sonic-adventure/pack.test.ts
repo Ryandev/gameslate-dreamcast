@@ -16,8 +16,8 @@ describe('describeState', () => {
     it.each([
         [
             'a stage, with everything',
-            { variant: 'tails', counters: { act: 2, rings: 42, lives: 5 } },
-            ['At Emerald Coast, act 2', 'Playing as Tails', '42 rings', '5 lives'],
+            { variant: 'tails', counters: { act: 2, rings: 42, lives: 5, score: 30 } },
+            ['At Emerald Coast, act 2', 'Playing as Tails', '42 rings', '5 lives', 'Score 30'],
         ],
         ['the menus', { locationId: 'menus' }, ['At Menus']],
         ['no character', { counters: { act: 1, rings: 0 } }, ['At Emerald Coast, act 1', '0 rings']],
@@ -34,11 +34,18 @@ describe('describeState', () => {
 });
 
 describe('saPack', () => {
-    /* unknown is not 0 and not gone: what isn't tracked shows as such (fail-loud.md) */
-    it('SA-02: shows lives and score as not tracked, never hides them', () => {
+    /* every HUD value is tracked now (evidence.ts): each shows where the HUD draws it and is
+     * hidden where it doesn't (the score off a board run, the clock in a field) */
+    it("SA-02: shows the HUD's values together, hiding the ones the HUD doesn't draw", () => {
         const layouts = saPack.catalogue.inventoryLayouts ?? [];
-        const untracked = layouts.find(l => l.kind === 'counters' && l.counters.includes('lives'));
-        expect(untracked).toMatchObject({ counters: ['lives', 'score'] });
-        expect(untracked).not.toHaveProperty('hideMissing');
+        expect(layouts).toEqual([
+            {
+                kind: 'counters',
+                id: 'hud',
+                title: 'Stage',
+                counters: ['rings', 'lives', 'time', 'score'],
+                hideMissing: true,
+            },
+        ]);
     });
 });

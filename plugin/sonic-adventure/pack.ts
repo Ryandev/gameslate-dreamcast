@@ -26,10 +26,13 @@ const catalogue: Catalogue = {
     flagSets: [],
     inventoryLayouts: [
         /* a stage's own values: outside a stage they don't apply */
-        { kind: 'counters', id: 'hud', title: 'Stage', counters: ['rings', 'time'], hideMissing: true },
-        /* untracked until a run shows them change (README, Untracked): shown as not tracked, so
-         * no hideMissing; they join 'hud' when their groups join SA_TRACKED */
-        { kind: 'counters', id: 'untracked', title: 'Lives & score', counters: ['lives', 'score'] },
+        {
+            kind: 'counters',
+            id: 'hud',
+            title: 'Stage',
+            counters: ['rings', 'lives', 'time', 'score'],
+            hideMissing: true,
+        },
     ],
     missions: [],
     collectibles: [],
@@ -53,6 +56,7 @@ export function describeState(state: GameState): string[] {
         ...(who ? [`Playing as ${CHARACTER_NAMES[who]}`] : []),
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),
+        ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
     ];
 }
 

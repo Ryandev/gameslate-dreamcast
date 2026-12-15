@@ -1,0 +1,30 @@
+# Sonic Adventure (MK-51000 V1.005), headless, v34162 on VMU A1: power-on to Trial, Action
+# Stage, Sonic, Emerald Coast, its OK (a second A), then into the act
+wait 25s
+Start
+wait 4s
+Start
+wait 4s
+Start
+wait 4s
+A
+wait 4s
+A
+wait 3s
+A
+wait 5s
+Down
+wait 1s
+A
+wait 3s
+A
+wait 3s
+A
+wait 5s
+shot stages
+A
+wait 3s
+shot ok
+A
+wait 12s
+shot in-stage

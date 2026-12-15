@@ -54,24 +54,45 @@ describe('saPhase', () => {
 
 describe('saState', () => {
     it('SA-02: names the stage, act, character and HUD in a stage', () => {
-        expect(
-            stateOf({
-                stage: 1,
-                act: 1,
-                character: 2,
-                rings: 42,
-                lives: 5,
-                minutes: 1,
-                seconds: 2,
-                frames: 30,
-                score: 1200,
-            }),
-        ).toMatchObject({
+        const state = stateOf({
+            stage: 1,
+            act: 1,
+            character: 2,
+            rings: 42,
+            lives: 5,
+            minutes: 1,
+            seconds: 2,
+            frames: 30,
+            score: 1200,
+        });
+        expect(state).toMatchObject({
             phase: 'in_stage',
             locationId: 'emerald-coast',
             variant: 'tails',
-            counters: { act: 2, rings: 42, lives: 5, time: 62_500, score: 1200 },
         });
+        /* an action stage's HUD draws no score: the game keeps it for the results alone */
+        expect(state.counters).toEqual({ act: 2, rings: 42, lives: 5, time: 62_500 });
+    });
+
+    /* hud.c's hud_draw_timer: a board run (board.c's board_active) draws the score in the clock's
+     * place when the Trial menu's last pick is a mini game */
+    it.each([
+        ['Sand Hill picked as a mini game', { gameMode: 9, stage: 38 }, 1, 'score'],
+        ['Sand Hill picked as an action stage', { gameMode: 9, stage: 38 }, 0, 'time'],
+        ['Sand Hill in the story, a mini game picked before', { gameMode: 4, stage: 38 }, 1, 'score'],
+        ["Ice Cap's board act picked as a mini game", { gameMode: 9, stage: 8, act: 2 }, 1, 'score'],
+        ["Ice Cap's board act in a trial of the stage", { gameMode: 9, stage: 8, act: 2 }, 0, 'time'],
+        ["Ice Cap's board act in the story", { gameMode: 4, stage: 8, act: 2 }, 1, 'time'],
+        ["Ice Cap's first act in a mini game's trial", { gameMode: 9, stage: 8, act: 0 }, 1, 'time'],
+        ['Emerald Coast after a mini game', { gameMode: 9, stage: 1 }, 1, 'time'],
+    ])('SA-02: shows the score or the clock as the HUD does: %s', (_, values, menuTrial, shown) => {
+        const state = stateOf({ ...values, menuTrial, score: 10, seconds: 3 });
+        expect(state.counters).toBeDefined();
+        expect(Object.keys(state.counters ?? {}).filter(k => k === 'score' || k === 'time')).toEqual(
+            [shown],
+        );
+        if (shown === 'score') expect(state.counters?.['score']).toBe(10);
+        else expect(state.counters?.['time']).toBe(3000);
     });
 
     it.each([
@@ -95,6 +116,9 @@ describe('saState', () => {
     it('SA-02: leaves out what no evidence ships yet: unknown, not 0', () => {
         const state = saState(raw({ rings: 7 }), 1, new Set());
         expect(state.counters).toEqual({ act: 1 });
+        /* a board mini game, where the score would show */
+        const board = raw({ gameMode: 9, stage: 38, menuTrial: 1, score: 10, rings: 7 });
+        expect(saState(board, 1, new Set()).counters).toEqual({ act: 1 });
         expect(state.variant).toBeUndefined();
     });
 
@@ -115,6 +139,12 @@ describe('saState', () => {
         expect(stateOf({ stage: 38 }).counters).toMatchObject({ act: 1, time: 0 });
     });
 
+    it("doesn't read the score where the HUD draws none: the results' tally is unchecked", () => {
+        const counters = stateOf({ gameMode: 9, stage: 1, menuTrial: 1, score: -5 }).counters;
+        expect(counters).toBeDefined();
+        expect(counters).not.toHaveProperty('score');
+    });
+
     it.each([
         ['a game over', { lives: -1 }, { lives: -1 }],
         ['the eighth act', { act: 7 }, { act: 8 }],
@@ -131,13 +161,18 @@ describe('saState', () => {
         ['a clock past 59 seconds', { seconds: 60 }, /time_seconds 60 is outside/],
         ['a clock past 59 frames', { frames: 60 }, /time_frames 60 is outside/],
         ['an act past the eighth', { act: 8 }, /act_current 8 is outside/],
-        ['a negative score', { score: -5 }, /score -5 is outside/],
         ['a clock past 99 minutes', { minutes: 100 }, /time_minutes 100 is outside/],
         ['negative seconds', { seconds: -1 }, /time_seconds -1 is outside/],
         ['negative frames', { frames: -1 }, /time_frames -1 is outside/],
         ['a negative act', { act: -1 }, /act_current -1 is outside/],
         ['a negative stage', { stage: -1 }, /stage -1 is no stage/],
         ['lives past 127 (a Sint8 read wrongly)', { lives: -128 }, /lives -128 is outside/],
+        [
+            'a negative score where the HUD draws it',
+            { gameMode: 9, stage: 38, menuTrial: 1, score: -5 },
+            /score -5 is outside/,
+        ],
+        ['a Trial menu pick that is none', { menuTrial: 2 }, /menu_state.trial 2 is no Trial menu pick/],
     ])('says %s, rather than show it', (_, values, why) => {
         expect(() => stateOf(values)).toThrow(why);
     });
@@ -172,6 +207,7 @@ describe('saSource', () => {
         ['the demo flag', S.demo_playing],
         ['the stage', S.stage_current],
         ['the character', S.character_current],
+        ['the Trial menu pick', S.menu_trial],
         ['the HUD', S.hud],
     ])('reads nothing while %s can’t be read, rather than half a state', (_, address) => {
         expect(pollWith(BigInt(address))).toBeNull();

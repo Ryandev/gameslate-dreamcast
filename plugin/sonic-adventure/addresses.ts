@@ -4,7 +4,8 @@
  *
  * Source: reshaped/sonic-adventure at 34f90f764abfc1779edb28e277845fa86732a395, a matching
  * decompilation of the US 1.005 release: config/us/1st_read/symbols.txt for the addresses, the
- * declarations in src/stage/stage.h, src/main.h and src/progress/demo.h for the types (SHC: int,
+ * declarations in src/stage/stage.h, src/main.h, src/progress/demo.h and src/object/common.h
+ * (menu_state) for the types (SHC: int,
  * an enum and Bool are 4 bytes; Sint8 1, Sint16 2). Its target's orig/1ST_READ.BIN sha256
  * (45bc5d3c25dcfe2cc2c5701311d46783f33e4daa44a951cd9896724d66f0367a, config/us/SHA256SUMS)
  * matches the boot file read from the maintainer's disc on the PC (2026-12-14), but no build was
@@ -24,6 +25,11 @@ export const SA_SYMBOLS = {
     act_current: 0x8c7493bc,
     /* Uint16: CHARACTER_SONIC .. CHARACTER_BIG (src/player/player.h) */
     character_current: 0x8c7493c8,
+    /* Uint8, menu_state.trial (src/object/common.h, menu_state at 0x8c78b450 in the symbols, its
+     * fields Uint8 all_open[1] then Uint8 trial[1], so trial is its second byte): the Trial menu's last pick, MENU_TRIAL_STAGE 0 or MENU_TRIAL_MINI_GAME 1; with a
+     * board run (hud/board.c's board_active) it decides whether the HUD draws the clock or the
+     * score (hud.c's hud_draw_board_score) */
+    menu_trial: 0x8c78b451,
     /* the hud block, one read: hud_hidden (Sint8, below 0 while an event is in control) through
      * score (int) */
     hud: 0x8c752bdd,

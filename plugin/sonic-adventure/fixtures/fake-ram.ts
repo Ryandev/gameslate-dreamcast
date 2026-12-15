@@ -22,6 +22,7 @@ export interface FakeSaRam {
     rings?: number;
     playTime?: number;
     score?: number;
+    menuTrial?: number;
 }
 
 /** Main RAM from 0x8C000000 holding `values`, little-endian. */
@@ -42,6 +43,7 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     view.setInt16(at(S.hud + H.rings), values.rings ?? 0, true);
     view.setInt32(at(S.hud + H.play_time), values.playTime ?? 1000, true);
     view.setInt32(at(S.hud + H.score), values.score ?? 0, true);
+    view.setUint8(at(S.menu_trial), values.menuTrial ?? 0);
     return ram;
 }
 

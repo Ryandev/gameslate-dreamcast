@@ -4,7 +4,7 @@ title: Sonic Adventure
 builds:
   - id: MK-51000.V1.005
     label: US disc (MK-51000, version 1.005)
-    verification: attract_only
+    verification: shared_save
 map:
   status: open
   assetSource: none
@@ -79,11 +79,14 @@ list names each, but nothing draws it.
 ## Vitals, Inventory, Missions & Reference
 
 Read live in a stage: the stage or field, the act (in an action stage or a mini-game), the
-character played, the rings and the HUD's clock (as a time, where the game runs one: not in an
-adventure field or a Chao garden, Sky Chase, or for Big). Lives and score are declared but not tracked yet (Untracked below).
+character played, the rings, the lives, and the HUD's clock (as a time, where the game runs one:
+not in an adventure field or a Chao garden, Sky Chase, or for Big) or its score, which the HUD
+draws in the clock's place on a board run (Sand Hill, Ice Cap's snowboard act) picked from the
+Trial menu's Mini Game. Elsewhere the game keeps the score for the results screen alone, so the
+app shows none.
 Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
-Menus and nothing of a stage shows. The AI is told the place and act, the character and the
-rings.
+Menus and nothing of a stage shows. The AI is told the place and act, the character, the
+rings, the lives and the score where the HUD draws one.
 
 ### Feature checks
 
@@ -91,26 +94,26 @@ rings.
 |---|---|---|
 | Stage and act | the location, all tabs; the Act counter | read live |
 | Character | the location's variant | read live |
-| Rings, time | the Stage counters | read live |
-| Lives, score | the Stage counters | not tracked yet |
+| Rings, lives, time | the Stage counters | read live |
+| Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 
 ### Untracked
 
-| Group | Why | What lifts it |
-|---|---|---|
-| lives | matched the HUD (4) in every attract snapshot, but never changed | a shared save run losing or gaining a life |
-| score | 0 in every attract snapshot; the stage HUD doesn't draw it | a run to a stage's results screen |
+None: every group the decoder reads ships (`evidence.ts`).
 
 ## Limitations
 
-- **Not tracked:** lives and score: the Untracked table. The app shows them as not tracked rather
-  than as 0.
+- **Not shown:** the score off a board mini game, where the HUD draws none (the results
+  screen's tally isn't read).
 - **Not shown:** a map and the player's position, the Chao, emblems, the upgrades and missions;
   the boss's health.
 - **Can be wrong:** the title screen reads as the menus (`menu`), since the game draws it inside
   its menus' mode (`GAME_MODE_MENU_RUN`) and telling them apart needs the menus' own task, not
-  read yet; the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
-  (Twinkle Park, Twinkle Circuit) shows the time though the HUD draws no clock there; a read
+  read yet; Sand Hill in the story shows the score, not the clock, when the Trial menu's last
+  pick was Mini Game (the HUD's rule in the decomp, `hud.c`'s `hud_draw_timer`; no run has been
+  to the story's Sand Hill yet); the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
+  (Twinkle Park, Twinkle Circuit) shows the time and lives though the HUD draws neither there,
+  and Big's lives show though his HUD draws none; a read
   that falls mid-frame can show the clock a second off for one poll (the seqlock spans frames,
   not the game's own writes within one).
 - **Not supported:** the Japanese and European discs, the International and Limited editions,
@@ -135,6 +138,51 @@ rings.
   Cap, each in 3 or more snapshots, the game moving between them), the character (Sonic, then
   Tails), the rings and the time (each in 8 or more snapshots, changing). Screens and reads are 1
   to 2 s apart (the dump, then the shot), so the seconds agree within that.
-- Unit tests: `source.test.ts` (every game mode's phase, each bound's edges), `pack.test.ts`
-  (the AI's facts, the untracked layout), `places.test.ts` (the registry), and
+- **A shared save on the gaming PC (2026-12-15, `MK-51000.V1.005`), `verification: shared_save`.**
+  Two saves shared online, each a 100% save named `SONICADV_INT` (the US disc's file name, the one
+  `save_file_name` held in the attract run's RAM); their source is in the commit message. Kept in
+  the scratchpad, never committed:
+  - `v34162.VMS` (sha1 `e2985b4209bad4f27a8df647b3cc1c3e963b1e6f`) with `v34162.vmi` (sha1
+    `c7c2fbf2206020aeeca54b6cfd8efe4687b0df25`); File 1 showed 130 emblems and 14:58 played.
+  - `00000233.VMS` (sha1 `17e4587e4b767fce4bb9c435a338e571ea1d9fc7`) with `00000233.VMI` (sha1
+    `c7604b91da38a395e64fbdbefc74154bcf676ddf`).
+
+  Each was put on the headless profile's own VMU (`gs-game save-import`, never the player's VMU),
+  then the boot recipes in `verify/` (`sonic-adventure-trial-*.steps`: timed presses from
+  power-on to a Trial stage, written before each run, screens read after), then presses through
+  `gs-game press` between snapshots, each a RAM dump (`gameslate drive ram`) then a screenshot, 1
+  to 3 s apart. The disc is the shortcut's, pinned above; every dump holds its IP.BIN at
+  0x8C008000 naming `MK-51000 V1.005`. Runs (`~/.cache/gameslate-dev/runs/` on the PC):
+  - **dc-lives-2** (`v34162`), Trial, Action Stage, Sonic, Emerald Coast (`game_mode` 9, stage 1,
+    act 0): lives 4 beside "04" in four snapshots; the pause menu's Restart (Down, Start:
+    `stage.c`'s `STAGE_END_RESTART`, a miss) brought the act back with lives 3 beside "03" (two
+    snapshots), and a second Restart with lives 2 beside "02" (two). The clock read 9.43, 13.07
+    and 14.00 s beside "00:09:46", "00:13:13" and "00:14:00" (paused).
+  - **dc-score-4** (`v34162`), Trial, Mini Game, Sonic, Ice Cap (stage 8, act 2,
+    `menu_state.trial` 1), no input for two minutes: the HUD draws the score where the clock
+    goes; score 0 beside its 0 in seven snapshots, then 10 beside its 10 in seventeen after a
+    ramp's jump (`sonic.c`'s `sonic_board_score`), the rings 0, 5, 6, 9 beside "000", "005",
+    "006", "009".
+  - **dc-score-1, dc-score-2** (`v34162`, Sand Hill, stage 38, `menu_state.trial` 1),
+    **dc-score-3** (`v34162`, Ice Cap): the HUD's score at 0 and score 0 in all 36 snapshots, no
+    clock drawn; lives 4 beside "04".
+  - **dc-trial-kind-3** (`v34162`): `menu_state.trial` (0x8C78B451) changing in one run: 0 in
+    Emerald Coast's Trial Action Stage (the clock drawn, "00:09:56"), Quit, the main menu, then 1
+    at the Trial menu's mini-game list and in Ice Cap's board run (the score drawn at 0, no
+    clock).
+  - **dc-second-save-1** (`00000233`), the same presses: `menu_state.trial` 0 in Emerald Coast's
+    Trial Action Stage (three snapshots, the clock drawn, 9.36 s beside "00:09:39"), at Quit and
+    the main menu, then 1 at the mini-game list and in Ice Cap's board run (24 snapshots, no
+    clock); there the score read 0 beside its 0 (five), then 10 beside its 10 (nineteen) after a
+    ramp, the rings 0, 5, 6, 9 beside their numbers; lives 4 beside "04" throughout.
+
+  The trial byte read 0 in all 75 snapshots of the attract run too, so that run decodes as before.
+  Every snapshot of these runs (106) was decoded with this source: the place, act, rings, lives,
+  clock or score each matched its screen. Shipped from them: lives (the change in dc-lives-2, with
+  dc-second-save-1 and the attract run's "04"), the score where the HUD draws it (0 to 10 in both
+  saves) and the clock left out there (the trial byte changing in both saves). Earlier runs
+  (dc-lives-1, dc-trial-kind-1 and 2) were the recipes being worked out and are not counted.
+- Unit tests: `source.test.ts` (every game mode's phase, each bound's edges, the score or the
+  clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
+  `places.test.ts` (the registry), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).
