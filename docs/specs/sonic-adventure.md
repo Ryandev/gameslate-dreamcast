@@ -13,3 +13,7 @@ backs"), the maintainer, 2026-12-14.
   a trial, while the Trial menu's last pick is Mini Game);
   outside a stage it says Menus and shows none of a stage's values. (#1, 2026-12-14; the
   score's place, 2026-12-15)
+- **SA-03** What ships with a known gap says so in a short Caveats section of the game's README,
+  a line or two each, before Limitations and pointing to it, and what no screen has shown is
+  marked "(untested)" (the maintainer's decision of 2026-12-16, the core's `memory-offsets.md`;
+  the design audit of 2026-12-16).

@@ -66,7 +66,7 @@ types and enums in its headers; facts only, no code ported). Its target `1ST_REA
 screen before its value ships (Verification). Almar's Guides' CodeBreaker codes for the US disc
 were a second lead for the lives, rings and time.
 
-There is no asset code yet: no icons or map are built from the disc.
+There is no asset code yet: no icons or map are built from the disc (Limitations says what it would take).
 
 Decomp search (2026-12-14): reshaped/sonic-adventure decompiles Sonic Adventure (JP, US, EU) and
 its US target hashes match the maintainer's disc; this pack reads its addresses.
@@ -101,10 +101,30 @@ rings, the lives and the score where the HUD draws one.
 
 None: every group the decoder reads ships (`evidence.ts`).
 
+## Caveats
+
+What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail.
+
+- **Rings and lives are words:** the HUD's ring and the character's face aren't drawn yet; no
+  picture is built from the disc.
+- **The title screen** reads as the menus.
+- **Sand Hill in the story (untested):** it shows the score, not the clock, when the Trial menu's
+  last pick was Mini Game. That's the decomp's rule; no run has been there.
+- **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
+  Big shows his lives, though the HUD draws none there.
+- **The clock** can read a second off for one poll.
+
 ## Limitations
 
 - **Not shown:** the score off a board mini game, where the HUD draws none (the results
   screen's tally isn't read).
+- **Not shown:** pictures: the Stage counters' rings and lives are words, where the HUD draws the
+  ring and the character's face. There is no asset code yet. Building them means reading the
+  player's `.gdi` (its data track's ISO 9660 file system), finding the HUD's texture archive (a
+  PVM of PVR textures, which one no run has checked), and decoding PVR (twiddled 16-bit colour, perhaps
+  VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
+  against the screen. Left for now: two pictures don't yet justify a disc reader written from
+  nothing.
 - **Not shown:** a map and the player's position, the Chao, emblems, the upgrades and missions;
   the boss's health.
 - **Can be wrong:** the title screen reads as the menus (`menu`), since the game draws it inside

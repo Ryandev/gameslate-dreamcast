@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
@@ -47,5 +48,30 @@ describe('saPack', () => {
                 hideMissing: true,
             },
         ]);
+    });
+});
+
+describe('the README', () => {
+    it('SA-03: its Caveats, before Limitations and pointing to it, name each gap a player meets', () => {
+        const readme = fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+        const start = readme.indexOf('\n## Caveats\n');
+        const end = readme.indexOf('\n## Limitations\n');
+        expect(start).toBeGreaterThan(0);
+        expect(end).toBeGreaterThan(start);
+        const caveats = readme.slice(start, end);
+        expect(caveats).toContain('](#limitations)');
+        const items = caveats.split('\n- ').slice(1);
+        const item = (topic: RegExp) => {
+            const found = items.filter(i => topic.test(i));
+            expect(found, String(topic)).toHaveLength(1);
+            return found[0] ?? '';
+        };
+        expect(item(/^\*\*Rings and lives are words/)).toMatch(/no\s+picture/);
+        expect(item(/^\*\*The title screen/)).toMatch(/menus/);
+        expect(item(/^\*\*Sand Hill in the story/)).toMatch(/\(untested\)/);
+        expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);
+        expect(item(/^\*\*The clock/)).toMatch(/a second off/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(1);
+        expect(items).toHaveLength(5);
     });
 });
