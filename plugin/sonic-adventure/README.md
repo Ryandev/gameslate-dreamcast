@@ -202,7 +202,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   dc-second-save-1 and the attract run's "04"), the score where the HUD draws it (0 to 10 in both
   saves) and the clock left out there (the trial byte changing in both saves). Earlier runs
   (dc-lives-1, dc-trial-kind-1 and 2) were the recipes being worked out and are not counted.
-- Unit tests: `source.test.ts` (every game mode's phase, each bound's edges, the score or the
+- Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).

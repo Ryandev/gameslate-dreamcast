@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { getStagePlace, SA_PLACES, SA_STAGES } from './places.js';
+import { getPlaceName, SA_PLACES, SA_STAGES, stagePlaceId } from './places.js';
 
 const registry = z
     .object({
@@ -27,8 +27,15 @@ describe('places', () => {
         expect([...SA_STAGES.keys()]).toEqual(
             Array.from({ length: 43 }, (_, i) => i).filter(i => ![11, 13, 14].includes(i)),
         );
-        expect(getStagePlace(1).name).toBe('Emerald Coast');
-        expect(getStagePlace(27)).toEqual(getStagePlace(26));
-        expect(() => getStagePlace(14)).toThrow(/stage 14 is no stage/);
+        expect(getPlaceName(stagePlaceId(1))).toBe('Emerald Coast');
+        expect(stagePlaceId(27)).toBe(stagePlaceId(26));
+    });
+
+    it('SA-04: names a stage number with no place by its number, rather than refuse it', () => {
+        expect(stagePlaceId(14)).toBe('stage-14');
+        expect(getPlaceName('stage-14')).toBe('stage 14');
+        expect(stagePlaceId(-1)).toBe('stage--1');
+        expect(getPlaceName('stage--1')).toBe('stage -1');
+        expect(() => getPlaceName('nowhere')).toThrow(/no place nowhere/);
     });
 });

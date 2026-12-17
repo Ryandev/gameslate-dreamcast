@@ -153,28 +153,49 @@ describe('saState', () => {
         expect(stateOf(values).counters).toMatchObject(counters);
     });
 
+    /* the maintainer, 2026-12-17: "if they have stats above 999 show it" */
     it.each([
-        ['a stage that is none', { stage: 11 }, /stage 11 is no stage/],
-        ['a character that is none', { character: 8 }, /character 8 is no character/],
-        ['negative rings', { rings: -1 }, /rings -1 is outside/],
-        ['lives below a game over', { lives: -2 }, /lives -2 is outside/],
-        ['a clock past 59 seconds', { seconds: 60 }, /time_seconds 60 is outside/],
-        ['a clock past 59 frames', { frames: 60 }, /time_frames 60 is outside/],
-        ['an act past the eighth', { act: 8 }, /act_current 8 is outside/],
-        ['a clock past 99 minutes', { minutes: 100 }, /time_minutes 100 is outside/],
-        ['negative seconds', { seconds: -1 }, /time_seconds -1 is outside/],
-        ['negative frames', { frames: -1 }, /time_frames -1 is outside/],
-        ['a negative act', { act: -1 }, /act_current -1 is outside/],
-        ['a negative stage', { stage: -1 }, /stage -1 is no stage/],
-        ['lives past 127 (a Sint8 read wrongly)', { lives: -128 }, /lives -128 is outside/],
+        ['negative rings', { rings: -1 }, { rings: -1 }],
+        ['lives below a game over', { lives: -2 }, { lives: -2 }],
+        ['lives at the Sint8 floor', { lives: -128 }, { lives: -128 }],
+        ['a clock past 99 minutes', { minutes: 100 }, { time: 6_000_000 }],
+        ['a clock past 59 seconds', { seconds: 60 }, { time: 60_000 }],
+        ['a clock past 59 frames', { frames: 60 }, { time: 1_000 }],
+        ['negative seconds', { seconds: -1 }, { time: -1_000 }],
+        ['negative frames', { frames: -1 }, { time: -17 }],
+        ['an act past the eighth', { act: 8 }, { act: 9 }],
+        ['a negative act', { act: -1 }, { act: 0 }],
         [
             'a negative score where the HUD draws it',
             { gameMode: 9, stage: 38, menuTrial: 1, score: -5 },
-            /score -5 is outside/,
+            { score: -5 },
         ],
-        ['a Trial menu pick that is none', { menuTrial: 2 }, /menu_state.trial 2 is no Trial menu pick/],
-    ])('says %s, rather than show it', (_, values, why) => {
-        expect(() => stateOf(values)).toThrow(why);
+    ])('SA-04: shows %s as the game holds it', (_, values, counters) => {
+        const state = stateOf(values);
+        expect(state).not.toBeNull();
+        expect(state.counters).toMatchObject(counters);
+    });
+
+    it.each([
+        ['a stage that is none', 11],
+        ['a negative stage', -1],
+        ['a stage past the table', 99],
+    ])('SA-04: shows %s by its number and keeps the rest of the state', (_, stage) => {
+        const state = stateOf({ stage, act: 1, character: 2, rings: 7 });
+        expect(state.locationId).toBe(`stage-${stage}`);
+        expect(state.variant).toBe('tails');
+        expect(state.counters).toMatchObject({ rings: 7 });
+    });
+
+    it('SA-04: leaves out only a character that is none, keeping the rest of the state', () => {
+        const state = stateOf({ stage: 1, character: 8, rings: 7, lives: 3 });
+        expect(state.locationId).toBe('emerald-coast');
+        expect(state).not.toHaveProperty('variant');
+        expect(state.counters).toMatchObject({ rings: 7, lives: 3 });
+    });
+
+    it('says a Trial menu pick that is none: it decides what the HUD draws, not a player value', () => {
+        expect(() => stateOf({ menuTrial: 2 })).toThrow(/menu_state.trial 2 is no Trial menu pick/);
     });
 });
 

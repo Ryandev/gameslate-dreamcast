@@ -1,5 +1,5 @@
 import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
-import { SA_PLACES } from './places.js';
+import { getPlaceName } from './places.js';
 import { SA_CHARACTERS, SA_GAME_ID } from './source.js';
 
 const CHARACTER_NAMES: Readonly<Record<(typeof SA_CHARACTERS)[number], string>> = {
@@ -44,15 +44,13 @@ const catalogue: Catalogue = {
 /** Where the player is, for the AI: the place and act, who, then what the HUD shows. */
 export function describeState(state: GameState): string[] {
     const c = state.counters ?? {};
-    const place = SA_PLACES.get(state.locationId);
-    /* every id the source reports is a place's: a miss is a bug */
-    if (!place) throw new Error(`sonic-adventure: no place ${state.locationId}`);
+    const place = getPlaceName(state.locationId);
     const who = SA_CHARACTERS.find(id => id === state.variant);
     /* the source names only these: another is a bug */
     if (state.variant !== undefined && !who)
         throw new Error(`sonic-adventure: no character ${state.variant}`);
     return [
-        c['act'] !== undefined ? `At ${place.name}, act ${c['act']}` : `At ${place.name}`,
+        c['act'] !== undefined ? `At ${place}, act ${c['act']}` : `At ${place}`,
         ...(who ? [`Playing as ${CHARACTER_NAMES[who]}`] : []),
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),

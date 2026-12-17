@@ -17,3 +17,9 @@ backs"), the maintainer, 2026-12-14.
   a line or two each, before Limitations and pointing to it, and what no screen has shown is
   marked "(untested)" (the maintainer's decision of 2026-12-16, the core's `memory-offsets.md`;
   the design audit of 2026-12-16).
+- **SA-04** A value the game holds is shown as the game holds it, even past what normal play
+  allows: the rings, lives, clock, score and act. A stage number the game has no stage for is
+  named by its number ("stage 99") and a character number it has no character for is left out,
+  the rest of the state kept; only the game's own mode, demo and Trial-pick bytes, which say what
+  the screen is, are refused when they hold no value the game has. (the maintainer's decision of
+  2026-12-17, the core's `fail-loud.md`, "The game's own value")

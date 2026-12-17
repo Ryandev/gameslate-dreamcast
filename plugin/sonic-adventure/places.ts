@@ -73,9 +73,22 @@ export const SA_PLACES: ReadonlyMap<string, SaPlace> = new Map(
     [SA_MENUS, ...SA_STAGES.values()].map(p => [p.id, p]),
 );
 
-/** The place a stage id is; throws on an id that is no stage (a wrong read, not a place). */
-export function getStagePlace(stage: number): SaPlace {
-    const place = SA_STAGES.get(stage);
-    if (!place) throw new Error(`sonic-adventure: stage ${stage} is no stage`);
-    return place;
+/* A stage number with no place (a hacked game's, past the game's table) is shown as its number,
+ * and the rest of the state kept: the index exception of the fail-loud rule's "The game's own
+ * value" (decided 2026-12-17). */
+const RAW_STAGE_ID = /^stage-(-?\d+)$/;
+
+/** The location id a stage number is: its place's, or `stage-<n>` for a number with no place. */
+export function stagePlaceId(stage: number): string {
+    return SA_STAGES.get(stage)?.id ?? `stage-${stage}`;
+}
+
+/** The name a location id reads as: its place's, `stage <n>` for a stage number with no place;
+ * throws on any other id (the source makes no other). */
+export function getPlaceName(id: string): string {
+    const place = SA_PLACES.get(id);
+    if (place) return place.name;
+    const raw = RAW_STAGE_ID.exec(id);
+    if (!raw) throw new Error(`sonic-adventure: no place ${id}`);
+    return `stage ${raw[1]}`;
 }

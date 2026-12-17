@@ -2,7 +2,7 @@ import type { Bytes, GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
 import { SA_GAME_MODES as M, SA_HUD as H, SA_SYMBOLS as S } from './addresses.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
-import { getStagePlace, SA_MENUS } from './places.js';
+import { SA_MENUS, stagePlaceId } from './places.js';
 
 export const SA_GAME_ID = 'sonic-adventure';
 /** The US disc: IP.BIN's product number and version, as the core reads them. */
@@ -20,17 +20,11 @@ export const SA_CHARACTERS = [
     'big',
 ] as const;
 
-/* what the HUD's clock can show: 99'59"59 */
-const MAX_MINUTES = 99;
-const MAX_SECONDS = 59;
+/* The HUD's values are shown as the game holds them, even past normal play (a hacked save's
+ * 200 lives or a clock past 99'59"59): the fail-loud rule's "The game's own value", decided
+ * 2026-12-17. The build id was checked before any read, so an odd number is the game's. */
 const FRAMES_PER_SECOND = 60;
 const MS_PER_SECOND = 1000;
-/* lives are a Sint8: a loss at 0 goes to -1 (the game over), a gain past 127 stays at 127 */
-const MIN_LIVES = -1;
-const MAX_LIVES = 127;
-const MAX_RINGS = 0x7fff;
-const MAX_SCORE = 0x7fffffff;
-const MAX_ACT = 7;
 /* MENU_TRIAL_MINI_GAME (src/object/common.h) */
 const MENU_TRIAL_MINI_GAME = 1;
 
@@ -115,18 +109,11 @@ export function saPhase(raw: SaRaw): GameState['phase'] {
     return phase;
 }
 
-/** A field read within the range the game holds it in, or a throw naming the field. */
-function bounded(name: string, value: number, min: number, max: number): number {
-    if (value < min || value > max)
-        throw new Error(`sonic-adventure: ${name} ${value} is outside ${min}..${max}`);
-    return value;
-}
-
 /** The HUD's clock, in whole milliseconds. */
 export function saTimeMs(hud: Bytes): number {
-    const minutes = bounded('time_minutes', hud.readInt8(H.time_minutes), 0, MAX_MINUTES);
-    const seconds = bounded('time_seconds', hud.readInt8(H.time_seconds), 0, MAX_SECONDS);
-    const frames = bounded('time_frames', hud.readInt8(H.time_frames), 0, FRAMES_PER_SECOND - 1);
+    const minutes = hud.readInt8(H.time_minutes);
+    const seconds = hud.readInt8(H.time_seconds);
+    const frames = hud.readInt8(H.time_frames);
     return (
         (minutes * 60 + seconds) * MS_PER_SECOND +
         Math.floor((frames * MS_PER_SECOND) / FRAMES_PER_SECOND)
@@ -176,23 +163,22 @@ function clockShown(raw: SaRaw): boolean {
 function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
     const hud = raw.hud;
     const out: Record<string, number> = {};
-    if (tracked.has('rings'))
-        out['rings'] = bounded('rings', hud.readInt16LE(H.rings), 0, MAX_RINGS);
-    if (tracked.has('lives'))
-        out['lives'] = bounded('lives', hud.readInt8(H.lives), MIN_LIVES, MAX_LIVES);
+    if (tracked.has('rings')) out['rings'] = hud.readInt16LE(H.rings);
+    /* a Sint8: a loss at 0 goes to -1, the game over */
+    if (tracked.has('lives')) out['lives'] = hud.readInt8(H.lives);
     if (tracked.has('time') && clockShown(raw)) out['time'] = saTimeMs(hud);
     /* the score is drawn only on a board run picked as a mini game; elsewhere the game keeps it
      * for the results screen alone, unseen while playing */
     if (tracked.has('score') && boardScoreShown(raw))
-        out['score'] = bounded('score', hud.readInt32LE(H.score), 0, MAX_SCORE);
+        out['score'] = hud.readInt32LE(H.score);
     return out;
 }
 
-/** The character played, as a variant id; throws on a number that is no character. */
-export function saCharacter(character: number): string {
-    const id = SA_CHARACTERS[character];
-    if (id === undefined) throw new Error(`sonic-adventure: character ${character} is no character`);
-    return id;
+/** The character played, as a variant id, or undefined for a number that is no character: a
+ * variant must be one the catalogue declares, so that one field is left out and the rest of the
+ * state kept (the index exception of "The game's own value"). */
+export function findSaCharacter(character: number): string | undefined {
+    return SA_CHARACTERS[character];
 }
 
 /** The state for one read: the groups `tracked` leaves out aren't in it (unknown, not 0). */
@@ -216,14 +202,14 @@ export function saState(
         };
     }
     const counters = hudCounters(raw, tracked);
-    const act = bounded('act_current', raw.act, 0, MAX_ACT) + 1;
     /* Sky Chase's two acts are two places already */
-    if (hasActs(raw.stage) && !SKY_CHASE.has(raw.stage)) counters['act'] = act;
+    if (hasActs(raw.stage) && !SKY_CHASE.has(raw.stage)) counters['act'] = raw.act + 1;
+    const variant = tracked.has('character') ? findSaCharacter(raw.character) : undefined;
     return {
         phase,
         provenance,
-        locationId: getStagePlace(raw.stage).id,
-        ...(tracked.has('character') ? { variant: saCharacter(raw.character) } : {}),
+        locationId: stagePlaceId(raw.stage),
+        ...(variant !== undefined ? { variant } : {}),
         position: null,
         counters,
         objectives: {},

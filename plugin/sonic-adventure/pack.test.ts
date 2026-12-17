@@ -22,6 +22,7 @@ describe('describeState', () => {
         ],
         ['the menus', { locationId: 'menus' }, ['At Menus']],
         ['no character', { counters: { act: 1, rings: 0 } }, ['At Emerald Coast, act 1', '0 rings']],
+        ['a stage number with no place (SA-04)', { locationId: 'stage-99' }, ['At stage 99']],
     ])('tells the AI %s', (_, over, lines) => {
         expect(describeState(state(over))).toEqual(lines);
     });
