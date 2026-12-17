@@ -158,6 +158,8 @@ describe('saState', () => {
         ['negative rings', { rings: -1 }, { rings: -1 }],
         ['lives below a game over', { lives: -2 }, { lives: -2 }],
         ['lives at the Sint8 floor', { lives: -128 }, { lives: -128 }],
+        /* lives are a Sint8 (addresses.ts): a hack's byte 0xC8 is the game's -56, not 200 */
+        ['lives at the byte 0xC8', { lives: 0xc8 }, { lives: -56 }],
         ['a clock past 99 minutes', { minutes: 100 }, { time: 6_000_000 }],
         ['a clock past 59 seconds', { seconds: 60 }, { time: 60_000 }],
         ['a clock past 59 frames', { frames: 60 }, { time: 1_000 }],
@@ -181,10 +183,11 @@ describe('saState', () => {
         ['a negative stage', -1],
         ['a stage past the table', 99],
     ])('SA-04: shows %s by its number and keeps the rest of the state', (_, stage) => {
-        const state = stateOf({ stage, act: 1, character: 2, rings: 7 });
+        const state = stateOf({ stage, act: 1, character: 2, rings: 7, minutes: 3 });
         expect(state.locationId).toBe(`stage-${stage}`);
         expect(state.variant).toBe('tails');
-        expect(state.counters).toMatchObject({ rings: 7 });
+        /* no act or clock: a stage with no stage has no known kind */
+        expect(state.counters).toEqual({ rings: 7, lives: 4 });
     });
 
     it('SA-04: leaves out only a character that is none, keeping the rest of the state', () => {

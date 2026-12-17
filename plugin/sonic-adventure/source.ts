@@ -2,7 +2,7 @@ import type { Bytes, GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
 import { SA_GAME_MODES as M, SA_HUD as H, SA_SYMBOLS as S } from './addresses.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
-import { SA_MENUS, stagePlaceId } from './places.js';
+import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
 
 export const SA_GAME_ID = 'sonic-adventure';
 /** The US disc: IP.BIN's product number and version, as the core reads them. */
@@ -21,7 +21,7 @@ export const SA_CHARACTERS = [
 ] as const;
 
 /* The HUD's values are shown as the game holds them, even past normal play (a hacked save's
- * 200 lives or a clock past 99'59"59): the fail-loud rule's "The game's own value", decided
+ * -56 lives, the Sint8 byte 0xC8, or a clock past 99'59"59): the fail-loud rule's "The game's own value", decided
  * 2026-12-17. The build id was checked before any read, so an odd number is the game's. */
 const FRAMES_PER_SECOND = 60;
 const MS_PER_SECOND = 1000;
@@ -134,8 +134,10 @@ const ICE_CAP = 8;
 const ICE_CAP_BOARD_ACT = 2;
 
 /** Whether the stage has acts, as an action stage or a mini-game: in a field `act_current` is
- * the field's area, not an act. */
+ * the field's area, not an act. A stage number with no stage has no known kind, so neither its
+ * act nor its clock is shown (unknown, not a guess). */
 function hasActs(stage: number): boolean {
+    if (!SA_STAGES.has(stage)) return false;
     return stage <= ACTION_LAST || (stage > FIELD_LAST && stage <= MINI_GAME_LAST);
 }
 
