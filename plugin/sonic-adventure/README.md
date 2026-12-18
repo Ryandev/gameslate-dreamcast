@@ -93,7 +93,7 @@ rings, the lives and the score where the HUD draws one.
 | Feature | Where | State |
 |---|---|---|
 | Stage and act | the location, all tabs; the Act counter | read live |
-| Character | the location's variant | read live |
+| Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
 | Rings, lives, time | the Stage counters | read live |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 

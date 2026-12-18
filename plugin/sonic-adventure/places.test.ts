@@ -41,6 +41,8 @@ describe('places', () => {
 
     it("SA-04: no place's id reads as a stage number, so `stage-<n>` never names a place", () => {
         expect(isRawStageId('stage-14')).toBe(true);
+        expect(isRawStageId('stage--1')).toBe(true);
+        expect(isRawStageId('emerald-coast')).toBe(false);
         expect([...SA_PLACES.keys()].filter(isRawStageId)).toEqual([]);
     });
 });
