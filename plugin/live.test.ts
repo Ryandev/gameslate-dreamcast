@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCatalogue } from '@gameslate/sdk';
+import { checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import { expect, it } from 'vitest';
@@ -13,6 +13,12 @@ import { fakeSaMemory, fakeSaRam } from './sonic-adventure/fixtures/fake-ram.js'
  * for its own work, not a raised global default.
  */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+/*
+ * A clock that never moves: this test isn't about the sandbox's time budgets, and on the real
+ * clock a load or poll slow on a loaded machine was cut off as over its budget (2026-12-18).
+ * The core holds each budget with its own test. The plugin's code here must end by itself.
+ */
+const stillClock = (): number => 0;
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it(
@@ -29,6 +35,7 @@ it(
         const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
             coreVersion: 'test',
             log: () => {},
+            now: stillClock,
         });
         if (typeof plugin === 'string') throw new Error(plugin);
         const memory = fakeSaMemory(
@@ -51,6 +58,12 @@ it(
         expect(plugin.live.packs.map(p => p.id)).toEqual(['sonic-adventure']);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+        /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
+         * core's spoiler level would hold the gated thing back and the text would give it away */
+        for (const pack of plugin.live.packs) expect(spoilerProblems(pack.catalogue)).toEqual([]);
+        /* design rule 12: a count toward a whole opens the checklist of what's left */
+        for (const pack of plugin.live.packs)
+            expect(progressCountProblems(pack.catalogue)).toEqual([]);
     },
     BUILD_AND_SANDBOX_TIMEOUT_MS,
 );
