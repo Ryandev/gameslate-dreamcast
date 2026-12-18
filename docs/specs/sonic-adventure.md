@@ -19,7 +19,7 @@ backs"), the maintainer, 2026-12-14.
   the design audit of 2026-12-16).
 - **SA-04** A value the game holds is shown as the game holds it, even past what normal play
   allows: the rings, lives, clock, score and act. A stage number the game has no stage for is
-  named by its number ("stage 99"), with no act or clock since its kind is unknown, and a character number it has no character for is left out,
-  the rest of the state kept; only the game's own mode, demo and Trial-pick bytes, which say what
+  named by its number ("stage 99"), with no act or clock since its kind is unknown, and a character number it has no character for is
+  named by its number ("character #8"), the rest of the state kept; only the game's own mode, demo and Trial-pick bytes, which say what
   the screen is, are refused when they hold no value the game has. (the maintainer's decision of
   2026-12-17, the core's `fail-loud.md`, "The game's own value")

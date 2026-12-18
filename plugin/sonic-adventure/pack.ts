@@ -21,6 +21,8 @@ const catalogue: Catalogue = {
         { id: 'time', label: 'Time', format: 'duration' },
         { id: 'score', label: 'Score' },
         { id: 'act', label: 'Act' },
+        /* only a character number the game has no character for (source.ts, findSaCharacter) */
+        { id: 'character', label: 'Character' },
     ],
     variants: SA_CHARACTERS.map(id => ({ id, label: CHARACTER_NAMES[id] })),
     flagSets: [],
@@ -52,6 +54,7 @@ export function describeState(state: GameState): string[] {
     return [
         c['act'] !== undefined ? `At ${place}, act ${c['act']}` : `At ${place}`,
         ...(who ? [`Playing as ${CHARACTER_NAMES[who]}`] : []),
+        ...(c['character'] !== undefined ? [`Playing as character #${c['character']}`] : []),
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),

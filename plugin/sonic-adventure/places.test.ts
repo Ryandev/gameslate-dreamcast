@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { getPlaceName, SA_PLACES, SA_STAGES, stagePlaceId } from './places.js';
+import { getPlaceName, isRawStageId, SA_PLACES, SA_STAGES, stagePlaceId } from './places.js';
 
 const registry = z
     .object({
@@ -37,5 +37,10 @@ describe('places', () => {
         expect(stagePlaceId(-1)).toBe('stage--1');
         expect(getPlaceName('stage--1')).toBe('stage -1');
         expect(() => getPlaceName('nowhere')).toThrow(/no place nowhere/);
+    });
+
+    it("SA-04: no place's id reads as a stage number, so `stage-<n>` never names a place", () => {
+        expect(isRawStageId('stage-14')).toBe(true);
+        expect([...SA_PLACES.keys()].filter(isRawStageId)).toEqual([]);
     });
 });

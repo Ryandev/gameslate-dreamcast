@@ -190,11 +190,19 @@ describe('saState', () => {
         expect(state.counters).toEqual({ rings: 7, lives: 4 });
     });
 
-    it('SA-04: leaves out only a character that is none, keeping the rest of the state', () => {
+    it('SA-04: shows a character that is none by its number, keeping the rest of the state', () => {
         const state = stateOf({ stage: 1, character: 8, rings: 7, lives: 3 });
+        expect(state).not.toBeNull();
         expect(state.locationId).toBe('emerald-coast');
         expect(state).not.toHaveProperty('variant');
-        expect(state.counters).toMatchObject({ rings: 7, lives: 3 });
+        expect(state.counters).toMatchObject({ character: 8, rings: 7, lives: 3 });
+    });
+
+    it('SA-04: sends a character the game has by name only, not by its number too', () => {
+        const state = stateOf({ stage: 1, character: 2 });
+        expect(state).not.toBeNull();
+        expect(state.variant).toBe('tails');
+        expect(state.counters).not.toHaveProperty('character');
     });
 
     it('says a Trial menu pick that is none: it decides what the HUD draws, not a player value', () => {

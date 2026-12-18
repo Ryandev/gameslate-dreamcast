@@ -83,6 +83,11 @@ export function stagePlaceId(stage: number): string {
     return SA_STAGES.get(stage)?.id ?? `stage-${stage}`;
 }
 
+/** Whether a location id is a stage number's with no place (`stage-<n>`), not a place's. */
+export function isRawStageId(id: string): boolean {
+    return RAW_STAGE_ID.test(id);
+}
+
 /** The name a location id reads as: its place's, `stage <n>` for a stage number with no place;
  * throws on any other id (the source makes no other). */
 export function getPlaceName(id: string): string {

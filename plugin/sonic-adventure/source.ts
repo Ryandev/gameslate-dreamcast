@@ -177,8 +177,9 @@ function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<
 }
 
 /** The character played, as a variant id, or undefined for a number that is no character: a
- * variant must be one the catalogue declares, so that one field is left out and the rest of the
- * state kept (the index exception of "The game's own value"). */
+ * variant must be one the catalogue declares, so that number goes out as the `character` counter
+ * instead ("character #8"), and the rest of the state is kept (the index exception of "The game's
+ * own value"). */
 export function findSaCharacter(character: number): string | undefined {
     return SA_CHARACTERS[character];
 }
@@ -207,6 +208,7 @@ export function saState(
     /* Sky Chase's two acts are two places already */
     if (hasActs(raw.stage) && !SKY_CHASE.has(raw.stage)) counters['act'] = raw.act + 1;
     const variant = tracked.has('character') ? findSaCharacter(raw.character) : undefined;
+    if (tracked.has('character') && variant === undefined) counters['character'] = raw.character;
     return {
         phase,
         provenance,
