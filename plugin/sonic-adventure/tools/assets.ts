@@ -1,0 +1,152 @@
+import type { AssetList, AssetOutput, InputFile, MapLayer } from '@gameslate/sdk';
+import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { findDisc, type Disc } from '../../dreamcast/disc.js';
+import { memoryOf, type Memory } from '../../dreamcast/memory.js';
+import { decompressPrs } from '../../dreamcast/prs.js';
+import { SA_STAGES, type SaPlace } from '../places.js';
+import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
+import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.js';
+import { actLayer, actMap, placeLocation } from './maps.js';
+
+/*
+ * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
+ * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land.
+ * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
+ */
+
+export const SA_PRODUCT = 'MK-51000';
+export const SA_VERSION = 'V1.005';
+const BOOT_FILE = '1ST_READ.BIN';
+const MAP = 'map.';
+
+/* stage_group (src/stage/stage.c): action stages and bosses to 25, mini-games 35 to 38, whose
+ * acts the HUD counts; the rest are fields and gardens, whose acts are areas */
+const ACTION_LAST = 25;
+const MINI_GAME_FIRST = 35;
+const MINI_GAME_LAST = 38;
+/* the Egg Carrier's outside and inside, two stages of one place */
+const EGG_CARRIER_SIDES: ReadonlyMap<number, string> = new Map([
+    [29, 'Outside'],
+    [32, 'Inside'],
+]);
+
+const noDisc = (inputs: readonly InputFile[]): string =>
+    `no Sonic Adventure US disc (${SA_PRODUCT} ${SA_VERSION}) as a .gdi with its tracks among ${inputs.length} files`;
+
+/** Each place with land, by its location id, and the stages that are it. */
+export function mapPlaces(): Array<{ place: SaPlace; stages: number[] }> {
+    const byId = new Map<string, { place: SaPlace; stages: number[] }>();
+    for (const [stage, place] of SA_STAGES) {
+        if (!SA_LAND_ACTS.has(stage)) continue;
+        const entry = byId.get(place.id) ?? { place, stages: [] };
+        entry.stages.push(stage);
+        byId.set(place.id, entry);
+    }
+    return [...byId.values()];
+}
+
+/** The places with no land to draw, for the build's notes. */
+export function placesWithoutLand(): SaPlace[] {
+    const drawn = new Set(mapPlaces().map(p => p.place.id));
+    return [...new Map([...SA_STAGES.values()].filter(p => !drawn.has(p.id)).map(p => [p.id, p])).values()];
+}
+
+/** An act's layer name: Act n in an action stage or a mini-game, Area n in a field (the
+ * Egg Carrier's saying which side), the place's own name where it has one layer. */
+export function actName(stage: number, act: number, layers: number): string {
+    if (layers === 1) return '';
+    if (stage <= ACTION_LAST || (stage >= MINI_GAME_FIRST && stage <= MINI_GAME_LAST)) return `Act ${act + 1}`;
+    const side = EGG_CARRIER_SIDES.get(stage);
+    return side ? `${side}, area ${act + 1}` : `Area ${act + 1}`;
+}
+
+/** One layer to draw: a land table, and every stage and act whose land it is. */
+export interface PlaceLayer {
+    readonly mem: Memory;
+    readonly table: number;
+    /** the first stage and act naming it, which names the layer */
+    readonly stage: number;
+    readonly act: number;
+    readonly rooms: number[];
+}
+
+/** A place's layers: one per land table its stages' acts name, in stage and act order. An act
+ * whose land another's is (Station Square's three numbers, Sand Hill's two acts) is a room of
+ * that layer. */
+export function placeLayers(memOf: (stage: number) => Memory, place: SaPlace, stages: readonly number[]): PlaceLayer[] {
+    const byTable = new Map<string, PlaceLayer>();
+    for (const stage of stages) {
+        const mem = memOf(stage);
+        for (let act = 0; act < (SA_LAND_ACTS.get(stage) ?? 0); act++) {
+            const table = landTableOf(mem, stage, act);
+            if (table === undefined) throw new Error(`${place.name}: stage ${stage} act ${act} has no land on this disc`);
+            const key = `${SA_LAND_MODULES.get(stage)?.file}:${table}`;
+            const known = byTable.get(key);
+            if (known) known.rooms.push(saRoomId(stage, act));
+            else byTable.set(key, { mem, table, stage, act, rooms: [saRoomId(stage, act)] });
+        }
+    }
+    return [...byTable.values()];
+}
+
+/** A place's map: a floorplan and a layer for each of its lands, and the location naming them. */
+export function buildPlaceMap(memOf: (stage: number) => Memory, place: SaPlace, stages: readonly number[]): AssetOutput[] {
+    const all = placeLayers(memOf, place, stages);
+    const outputs: AssetOutput[] = [];
+    const layers: MapLayer[] = [];
+    all.forEach(({ mem, table, stage, act, rooms }, i) => {
+        const id = `${place.id}.${stage}-${act}`;
+        const name = actName(stage, act, all.length) || place.name;
+        const map = actMap(readLand(mem, table));
+        if (!map) throw new Error(`${place.name}: ${name} has no ground to draw`);
+        outputs.push({ kind: 'floorplan', id, drawing: map.drawing });
+        layers.push(actLayer({ id, name, rooms }, map, i + 1));
+    });
+    outputs.push({ kind: 'location', id: place.id, location: placeLocation(place.name, layers) });
+    return outputs;
+}
+
+/** RAM as the game has it in each stage, the boot file and every module read from the disc once:
+ * the boot file, and the stage's module where `splits.txt` loads it. */
+function memoriesOf(disc: Disc): (stage: number) => Memory {
+    const boot = { name: BOOT_FILE, origin: SA_BOOT_ORIGIN, data: disc.read(BOOT_FILE) };
+    const byModule = new Map<string, Memory>();
+    return stage => {
+        const module = SA_LAND_MODULES.get(stage);
+        if (!module) throw new Error(`stage ${stage} has no module with land`);
+        const known = byModule.get(module.file);
+        if (known) return known;
+        const mem = memoryOf([boot, { name: module.file, origin: module.origin, data: decompressPrs(disc.read(module.file)) }]);
+        byModule.set(module.file, mem);
+        return mem;
+    };
+}
+
+/** One run's extractor: the disc found and each module unpacked once for all its maps (a
+ * sandbox reads a file at most three times its size). */
+export function saExtractor(): AssetExtractor {
+    let found: { inputs: readonly InputFile[]; memOf: ((stage: number) => Memory) | undefined } | undefined;
+    const memoriesFor = (inputs: readonly InputFile[]) => {
+        if (found?.inputs !== inputs) {
+            const disc = findDisc(inputs, SA_PRODUCT, SA_VERSION);
+            found = { inputs, memOf: disc ? memoriesOf(disc) : undefined };
+        }
+        return found.memOf;
+    };
+    return {
+        listAssets(inputs: readonly InputFile[]): AssetList {
+            if (!memoriesFor(inputs)) return { assets: [], notes: [noDisc(inputs)] };
+            return {
+                assets: mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
+                notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
+            };
+        },
+        buildAsset(id: string, inputs: readonly InputFile[]): AssetOutput[] {
+            const memOf = memoriesFor(inputs);
+            if (!memOf) throw new Error(noDisc(inputs));
+            const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
+            if (!place) throw new Error(`no asset ${id}`);
+            return buildPlaceMap(memOf, place.place, place.stages);
+        },
+    };
+}

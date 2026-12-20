@@ -77,7 +77,9 @@ describe('the README', () => {
         expect(item(/^\*\*Sand Hill in the story/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);
         expect(item(/^\*\*The clock/)).toMatch(/a second off/);
+        expect(item(/^\*\*The map shows the top floor only/)).toMatch(/hidden/);
+        expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(1);
-        expect(items).toHaveLength(5);
+        expect(items).toHaveLength(7);
     });
 });

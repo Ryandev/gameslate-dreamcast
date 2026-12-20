@@ -1,8 +1,9 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
-import { SA_GAME_MODES as M, SA_HUD as H, SA_SYMBOLS as S } from './addresses.js';
+import { SA_GAME_MODES as M, SA_HUD as H, SA_SYMBOLS as S, SA_TASK_WORK as W } from './addresses.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
 import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
+import { hasLand, saRoomId } from './rooms.js';
 
 export const SA_GAME_ID = 'sonic-adventure';
 /** The US disc: IP.BIN's product number and version, as the core reads them. */
@@ -38,6 +39,34 @@ export interface SaRaw {
     readonly menuTrial: number;
     /** the hud block from hud_hidden to score (SA_HUD) */
     readonly hud: Bytes;
+    /** player 1's task work from its angles to its position (SA_TASK_WORK), or null while the
+     * slot is empty (no player: the menus, a load) */
+    readonly player: Bytes | null;
+}
+
+/* main RAM, 16 MiB, as its physical address (the low 29 bits) and the cached (P1) mirror the
+ * core reads it through: a pointer the game holds may be in any mirror */
+const PHYSICAL = 0x1fffffff;
+const RAM_PHYSICAL = 0x0c000000;
+const RAM_BYTES = 0x01000000;
+const P1 = 0x80000000;
+
+/** The P1 address of a pointer into main RAM; throws for one that points anywhere else (a
+ * misread, never a player to leave out). */
+export function ramAddress(pointer: number): number {
+    const physical = pointer & PHYSICAL;
+    if (physical < RAM_PHYSICAL || physical >= RAM_PHYSICAL + RAM_BYTES)
+        throw new Error(`sonic-adventure: player_work[0] 0x${pointer.toString(16)} is outside main RAM`);
+    return (P1 | physical) >>> 0;
+}
+
+/** Player 1's work, or null for an empty slot. */
+function readPlayerWork(memory: GameMemory): Bytes | null | undefined {
+    const slot = memory.read(BigInt(S.player_work), 4);
+    if (!slot) return undefined;
+    const pointer = slot.readUInt32LE(0);
+    if (pointer === 0) return null;
+    return memory.read(BigInt(ramAddress(pointer)), W.bytes) ?? undefined;
 }
 
 /** One consistent read of everything the pack decodes, or null while memory can't be read. */
@@ -51,7 +80,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const character = memory.read(BigInt(S.character_current), 2);
         const trial = memory.read(BigInt(S.menu_trial), 1);
         const hud = memory.read(BigInt(S.hud), H.bytes);
-        if (!mode || !demo || !stage || !character || !trial || !hud) return null;
+        const player = readPlayerWork(memory);
+        if (!mode || !demo || !stage || !character || !trial || !hud || player === undefined) return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
         const menuTrial = trial.readUInt8(0);
@@ -65,6 +95,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             character: character.readUInt16LE(0),
             menuTrial,
             hud,
+            player,
         };
     });
     return sampled?.value ?? null;
@@ -184,6 +215,24 @@ export function findSaCharacter(character: number): string | undefined {
     return SA_CHARACTERS[character];
 }
 
+const ANGLE_TURN = 0x10000;
+const DEGREES_TURN = 360;
+
+/** Where player 1 stands, on the act's map: in an act with land (a layer to put them on) while
+ * their slot holds a task. The yaw is the low 16 bits of ang.y, a turn being 0x10000. */
+export function saPosition(raw: SaRaw): GameState['position'] {
+    if (!raw.player || !hasLand(raw.stage, raw.act)) return null;
+    const p = raw.player;
+    const yaw = p.readInt32LE(W.ang_y) & (ANGLE_TURN - 1);
+    return {
+        x: p.readFloatLE(W.pos),
+        y: p.readFloatLE(W.pos + 4),
+        z: p.readFloatLE(W.pos + 8),
+        headingDeg: (yaw * DEGREES_TURN) / ANGLE_TURN,
+        roomId: saRoomId(raw.stage, raw.act),
+    };
+}
+
 /** The state for one read: the groups `tracked` leaves out aren't in it (unknown, not 0). */
 export function saState(
     raw: SaRaw,
@@ -214,7 +263,7 @@ export function saState(
         provenance,
         locationId: stagePlaceId(raw.stage),
         ...(variant !== undefined ? { variant } : {}),
-        position: null,
+        position: tracked.has('position') ? saPosition(raw) : null,
         counters,
         objectives: {},
         flags: {},
@@ -224,7 +273,7 @@ export function saState(
 export const saSource: GamePlugin = {
     gameId: SA_GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats'],
+    capabilities: ['location', 'stats', 'map_2d'],
     supportedBuildIds: new Map([[SA_US_BUILD, { region: 'Sonic Adventure (US, MK-51000 V1.005)' }]]),
     executableHints: [],
     createSession: memory => ({

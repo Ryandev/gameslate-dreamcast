@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SA_SYMBOLS as S } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';
-import { fakeSaMemory, fakeSaRam, type FakeSaRam } from './fixtures/fake-ram.js';
-import { readSaRaw, saPhase, saSource, saState, saTimeMs } from './source.js';
+import { fakeSaMemory, fakeSaRam, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
+import { ramAddress, readSaRaw, saPhase, saSource, saState, saTimeMs } from './source.js';
+import { saRoomId } from './rooms.js';
 
 const raw = (values: FakeSaRam) => {
     const read = readSaRaw(fakeSaMemory(fakeSaRam(values)));
@@ -210,6 +211,54 @@ describe('saState', () => {
     });
 });
 
+describe('saPosition', () => {
+    it('SA-06: puts player 1 where their task work says, facing its yaw, on the act’s layer', () => {
+        const state = stateOf({ stage: 4, act: 2, x: -120.5, y: 30.25, z: 4000, yaw: 0x4000 });
+        expect(state).not.toBeNull();
+        expect(state.position).toEqual({
+            x: -120.5,
+            y: 30.25,
+            z: 4000,
+            headingDeg: 90,
+            roomId: saRoomId(4, 2),
+        });
+    });
+
+    it.each([
+        ['a whole turn and more, as the game lets ang.y run', 0x10000 + 0x2000, 45],
+        ['a negative angle', -0x4000, 270],
+        ['facing ahead', 0, 0],
+    ])('SA-06: turns %s into degrees within one turn', (_, yaw, deg) => {
+        expect(stateOf({ yaw }).position?.headingDeg).toBe(deg);
+    });
+
+    it.each([
+        ['no player in the slot (a load)', { playerPointer: 0 }],
+        ['Sky Chase, which has no land to draw', { stage: 36 }],
+        ['the menus', { gameMode: 10, stage: 1 }],
+        ['an attract demo, which is not the player', { demoPlaying: 1 }],
+        ['an act the stage has no land for', { stage: 1, act: 5 }],
+    ])('SA-06: sends no position for %s', (_, values) => {
+        const state = stateOf(values);
+        expect(state).not.toBeNull();
+        expect(state.position).toBeNull();
+    });
+
+    it('SA-06: leaves the position out until its evidence ships', () => {
+        expect(saState(raw({ x: 5 }), 1, new Set()).position).toBeNull();
+    });
+
+    it('SA-06: follows a pointer through any mirror of main RAM', () => {
+        expect(ramAddress(0x0c500000)).toBe(PLAYER_TASK);
+        expect(ramAddress(0xac500000)).toBe(PLAYER_TASK);
+        expect(stateOf({ playerPointer: 0xac500000, x: 7 }).position?.x).toBe(7);
+    });
+
+    it.each([0x00001000, 0x0d000000, 0x8b000000])('SA-06: refuses a player pointer 0x%s outside main RAM', pointer => {
+        expect(() => raw({ playerPointer: pointer })).toThrow(/outside main RAM/);
+    });
+});
+
 describe('saTimeMs', () => {
     it("turns the HUD's frames into whole milliseconds", () => {
         expect(saTimeMs(raw({ minutes: 99, seconds: 59, frames: 59 }).hud)).toBe(5_999_983);
@@ -230,6 +279,13 @@ describe('saSource', () => {
             ?.poll();
     };
 
+    it('SA-06: sends where player 1 stands, as shipped', () => {
+        const memory = fakeSaMemory(fakeSaRam({ stage: 1, act: 0, x: 12, y: 3, z: -40, yaw: 0x8000 }));
+        const state = saSource.createSession(memory)?.poll();
+        expect(state).toBeTruthy();
+        expect(state?.position).toEqual({ x: 12, y: 3, z: -40, headingDeg: 180, roomId: saRoomId(1, 0) });
+    });
+
     it('reads nothing while RAM can’t be read', () => {
         expect(pollWith(null)).toBeNull();
     });
@@ -241,6 +297,8 @@ describe('saSource', () => {
         ['the character', S.character_current],
         ['the Trial menu pick', S.menu_trial],
         ['the HUD', S.hud],
+        ['the player slot', S.player_work],
+        ["the player's task work", PLAYER_TASK],
     ])('reads nothing while %s can’t be read, rather than half a state', (_, address) => {
         expect(pollWith(BigInt(address))).toBeNull();
     });

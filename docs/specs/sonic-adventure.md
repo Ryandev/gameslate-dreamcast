@@ -23,3 +23,16 @@ backs"), the maintainer, 2026-12-14.
   told to the AI by its number ("character #8": no panel shows the character), the rest of the state kept; only the game's own mode, demo and Trial-pick bytes, which say what
   the screen is, are refused when they hold no value the game has. (the maintainer's decision of
   2026-12-17, the core's `fail-loud.md`, "The game's own value")
+
+Maps and live position, from the maintainer's "finish up sonic as a starting point as the decomps
+are available too" (2026-12-20):
+
+- **SA-05** The cog builds a map of every place with land (each action stage, boss, field,
+  mini-game and Chao garden) from the player's own US disc, on their PC: a layer per act or
+  area, drawn from the act's land seen from above (the highest floor at each spot, shaded by
+  height, water under it). Nothing derived from the disc is committed. A place with no land
+  (Sky Chase) gets no map and the build says so. (2026-12-20)
+- **SA-06** On the Map, player 1 is shown where they stand and facing where they face, on the
+  layer of the act they're in, whenever the game has a player in an act with land; in the
+  menus, an attract demo, a load or Sky Chase no position is sent. A player pointer outside main RAM is a
+  misread and is refused. (2026-12-20)

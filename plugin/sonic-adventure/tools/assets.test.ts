@@ -1,0 +1,125 @@
+import type { FloorplanDrawing, LocationMeta } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
+import { fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
+import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
+import { SA_STAGES } from '../places.js';
+import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
+import { SA_SURFACE } from './lands.js';
+import { GROUND_EDGE, WATER } from './maps.js';
+
+const floor = (x: number, y = 0) => ({ x, z: 0, size: 200, y });
+const inputsWith = (stages: ReadonlyMap<number, readonly FakeAct[]>) => fakeDisc({ files: fakeSaFiles(stages) });
+
+function build(id: string, stages: ReadonlyMap<number, readonly FakeAct[]>) {
+    const outputs = saExtractor().buildAsset(id, inputsWith(stages));
+    const location = outputs.flatMap(o => (o.kind === 'location' ? [o.location] : []));
+    const floorplans = new Map(outputs.flatMap(o => (o.kind === 'floorplan' ? [[o.id, o.drawing] as const] : [])));
+    return { location: location[0], floorplans, outputs };
+}
+const layersOf = (location: LocationMeta | undefined) => location?.map?.layers ?? [];
+const shapes = (d: FloorplanDrawing | undefined) => JSON.stringify(d);
+
+describe('saExtractor', () => {
+    it('SA-05: offers a map of every place with land, and says which places have none', () => {
+        const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
+        expect(list.assets.map(a => a.id)).toEqual(mapPlaces().map(p => `map.${p.place.id}`));
+        expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast' });
+        expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
+    });
+
+    it('SA-05: every stage the game has land for is on some map; none without is', () => {
+        const mapped = mapPlaces().flatMap(p => p.stages);
+        expect(mapped.sort((a, b) => a - b)).toEqual([...SA_LAND_ACTS.keys()].sort((a, b) => a - b));
+        expect(placesWithoutLand().every(p => [...SA_STAGES].filter(([, q]) => q.id === p.id).every(([s]) => !SA_LAND_ACTS.has(s)))).toBe(true);
+    });
+
+    it('SA-05: says when the inputs hold no US disc, and refuses to build', () => {
+        const other = fakeDisc({ files: {}, version: 'V1.000' });
+        expect(saExtractor().listAssets(other, 'folder')).toEqual({ assets: [], notes: [expect.stringMatching(/no Sonic Adventure US disc/)] });
+        expect(() => saExtractor().buildAsset('map.emerald-coast', other)).toThrow(/no Sonic Adventure US disc/);
+    });
+
+    it("SA-05: draws an action stage's acts as layers, each on the act's own room", () => {
+        const { location, floorplans } = build('map.emerald-coast', new Map([[1, [[floor(0)], [floor(1000, 50)], [floor(-500)]]]]));
+        expect(location?.name).toBe('Emerald Coast');
+        expect(layersOf(location).map(l => [l.id, l.name, l.rooms, l.svg])).toEqual([
+            ['emerald-coast.1-0', 'Act 1', [saRoomId(1, 0)], 'maps/emerald-coast.1-0.svg'],
+            ['emerald-coast.1-1', 'Act 2', [saRoomId(1, 1)], 'maps/emerald-coast.1-1.svg'],
+            ['emerald-coast.1-2', 'Act 3', [saRoomId(1, 2)], 'maps/emerald-coast.1-2.svg'],
+        ]);
+        expect([...floorplans.keys()]).toEqual(layersOf(location).map(l => l.id));
+        expect(shapes(floorplans.get('emerald-coast.1-0'))).not.toBe(shapes(floorplans.get('emerald-coast.1-1')));
+    });
+
+    it('SA-05: puts each act sharing land with another on that layer, as one more room', () => {
+        const square = [floor(0)];
+        const stations = new Map<number, FakeAct[]>([
+            [26, [square, [floor(900)], [floor(1800)], [floor(2700)], [floor(3600)], [floor(4500)]]],
+            [27, [0, 1, 2, 3, 4, 5].map(act => ({ stage: 26, act }))],
+            /* the third number's first area is land of its own */
+            [28, [[floor(-900)], ...[1, 2, 3, 4, 5].map(act => ({ stage: 26, act }))]],
+        ]);
+        const layers = layersOf(build('map.station-square', stations).location);
+        expect(layers.map(l => [l.name, l.rooms])).toEqual([
+            ['Area 1', [saRoomId(26, 0), saRoomId(27, 0)]],
+            ...[1, 2, 3, 4, 5].map(act => [`Area ${act + 1}`, [26, 27, 28].map(stage => saRoomId(stage, act))]),
+            ['Area 1', [saRoomId(28, 0)]],
+        ]);
+        const sand = layersOf(build('map.sand-hill', new Map([[38, [[floor(0)], 0]]])).location);
+        expect(sand.map(l => [l.name, l.rooms])).toEqual([['Sand Hill', [saRoomId(38, 0), saRoomId(38, 1)]]]);
+    });
+
+    it('SA-05: draws water under the ground, and leaves out what the player cannot stand on', () => {
+        /* a sea far wider than the stage: drawn only within the stage's frame */
+        const water = { ...floor(0, -10), size: 200_000, flags: SA_SURFACE.water };
+        const decor = { ...floor(5000), flags: SA_SURFACE.drawn };
+        /* water the player stands on (solid too) is ground, not water */
+        const shallows = { ...floor(0), flags: SA_SURFACE.water | SA_SURFACE.solid };
+        const onlyShallows = shapes(build('map.hedgehog-hammer', new Map([[0, [[shallows]]]])).floorplans.get('hedgehog-hammer.0-0'));
+        expect(onlyShallows).not.toContain(WATER);
+        expect(onlyShallows).toContain(GROUND_EDGE);
+        const { floorplans } = build('map.hedgehog-hammer', new Map([[0, [[floor(0), water, decor]]]]));
+        const drawn = shapes(floorplans.get('hedgehog-hammer.0-0'));
+        expect(drawn).toContain(WATER);
+        const without = shapes(build('map.hedgehog-hammer', new Map([[0, [[floor(0), decor]]]])).floorplans.get('hedgehog-hammer.0-0'));
+        expect(without).not.toContain(WATER);
+        expect(without).toBe(shapes(build('map.hedgehog-hammer', new Map([[0, [[floor(0)]]]])).floorplans.get('hedgehog-hammer.0-0')));
+    });
+
+    it('SA-05: refuses an act with land but no ground to draw, and one the disc gives no land', () => {
+        const wall = { ...floor(0), flags: SA_SURFACE.drawn };
+        expect(() => build('map.hedgehog-hammer', new Map([[0, [[wall]]]]))).toThrow(/no ground to draw/);
+        expect(() => build('map.emerald-coast', new Map([[1, [[floor(0)]]]]))).toThrow(/act 1 has no land/);
+    });
+});
+
+describe('actName', () => {
+    it.each([
+        [1, 0, 3, 'Act 1'],
+        [35, 2, 6, 'Act 3'],
+        [33, 1, 4, 'Area 2'],
+        [29, 0, 12, 'Outside, area 1'],
+        [32, 5, 12, 'Inside, area 6'],
+        [15, 0, 1, ''],
+    ])('names stage %i act %i of %i layers %j', (stage, act, layers, name) => {
+        expect(actName(stage, act, layers)).toBe(name);
+    });
+});
+
+describe('one run', () => {
+    it('reads the boot file and each module once for all the maps it builds', () => {
+        const inputs = inputsWith(new Map([[1, [[floor(0)], [floor(10)], [floor(20)]]], [2, [[floor(0)], [floor(10)], [floor(20)]]]]));
+        let reads = 0;
+        const counted = inputs.map(f => ({ ...f, read: (offset: number, length: number) => (reads++, f.read(offset, length)) }));
+        const run = saExtractor();
+        run.listAssets(counted, 'folder');
+        run.buildAsset('map.emerald-coast', counted);
+        const once = reads;
+        run.buildAsset('map.emerald-coast', counted);
+        expect(reads).toBe(once);
+        run.buildAsset('map.windy-valley', counted);
+        /* Windy Valley's module only */
+        expect(reads).toBe(once + 1);
+    });
+});

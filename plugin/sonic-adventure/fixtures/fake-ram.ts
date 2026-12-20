@@ -1,6 +1,6 @@
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import { SA_HUD as H, SA_SYMBOLS as S } from '../addresses.js';
+import { SA_HUD as H, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
 
 /* Hand-made RAM for tests: the globals the pack reads, set as a test says, no game data. */
@@ -23,7 +23,18 @@ export interface FakeSaRam {
     playTime?: number;
     score?: number;
     menuTrial?: number;
+    /** player_work[0] as the game holds it; a task is placed at PLAYER_TASK unless it says 0 or
+     * another pointer */
+    playerPointer?: number;
+    x?: number;
+    y?: number;
+    z?: number;
+    /** ang.y, the whole Sint32 */
+    yaw?: number;
 }
+
+/* where the fake player's task_work sits (a spot the pack reads nothing else from) */
+export const PLAYER_TASK = 0x8c500000;
 
 /** Main RAM from 0x8C000000 holding `values`, little-endian. */
 export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
@@ -44,6 +55,11 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     view.setInt32(at(S.hud + H.play_time), values.playTime ?? 1000, true);
     view.setInt32(at(S.hud + H.score), values.score ?? 0, true);
     view.setUint8(at(S.menu_trial), values.menuTrial ?? 0);
+    view.setUint32(at(S.player_work), values.playerPointer ?? PLAYER_TASK, true);
+    view.setInt32(at(PLAYER_TASK + W.ang_y), values.yaw ?? 0, true);
+    view.setFloat32(at(PLAYER_TASK + W.pos), values.x ?? 0, true);
+    view.setFloat32(at(PLAYER_TASK + W.pos + 4), values.y ?? 0, true);
+    view.setFloat32(at(PLAYER_TASK + W.pos + 8), values.z ?? 0, true);
     return ram;
 }
 

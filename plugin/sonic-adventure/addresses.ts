@@ -33,6 +33,18 @@ export const SA_SYMBOLS = {
     /* the hud block, one read: hud_hidden (Sint8, below 0 while an event is in control) through
      * score (int) */
     hud: 0x8c752bdd,
+    /* struct task_work *player_work[PLAYER_COUNT] (src/player/player.h): each player slot's task
+     * work, null while the slot is empty; slot 0 is the player's */
+    player_work: 0x8c78c608,
+} as const;
+
+/** struct task_work (src/system/task.h): mode, submode, id, tick (1 byte each), flags, timer
+ * (Sint16), vars (12 bytes), ang (struct angles: Angle x, y, z, Sint32 each, 0x10000 a turn),
+ * pos (NJS_POINT3: Float x, y, z). */
+export const SA_TASK_WORK = {
+    ang_y: 0x18,
+    pos: 0x20,
+    bytes: 0x2c,
 } as const;
 
 /** Offsets into the hud block read from SA_SYMBOLS.hud, each its own global in symbols.txt. */

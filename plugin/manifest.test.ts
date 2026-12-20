@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import assets from './assets.js';
 
 /*
- * (The template's check that every game an assets module builds has an input left with
- * plugin/assets.ts: this plugin builds no assets yet. Bring both back with the first extractor.)
- *
  * What the manifest must agree with that `validate` and `support` can't see. They check the rest:
  * the builds the code reads (both ways), and `icons` against the pictures a pack shows.
  */
@@ -36,5 +34,14 @@ describe('plugin manifest', () => {
     /* the release checks the tag against both, but only once the tag is pushed */
     it('carries the package version', () => {
         expect(manifest.version).toBe(pkg.version);
+    });
+
+    /* the app offers Build only for a game with input folders: five gameslate-n64 games had
+     * extractors and none, so players couldn't build their maps (2026-12-06) */
+    it('gives every game the assets module builds an input to build from', () => {
+        const without = [...assets.extractors.keys()].filter(
+            id => (manifest.games.find(g => g.id === id)?.inputs.length ?? 0) === 0,
+        );
+        expect(without).toEqual([]);
     });
 });

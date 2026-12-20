@@ -1,0 +1,287 @@
+import type { FloorplanDrawing, FloorplanLayer, LocationMeta, MapLandmark, MapLayer } from '@gameslate/sdk';
+import type { Triangle } from '../../dreamcast/ninja.js';
+import { affineMatrix, calibration, computeAffine, drawing, loopsPath, VIEW_H, VIEW_W, type Affine, type Extent } from '../../map/drawing.js';
+import { cellLoops, cellTops, gridSize, sideNeighbours, trianglesToCells, type Loop } from '../../map/raster.js';
+import { SA_SURFACE, type LandPiece } from './lands.js';
+
+/*
+ * An act's map, from its land: the ground the player can stand on, seen from above (the highest
+ * floor in each cell of a grid), in four shades by height, with water under it. A land entry is
+ * ground when the game collides with it (world.h's WORLD_SOLID); of its triangles, those facing
+ * up or down more than sideways are floors (a wall or a loop's side seen from above is a line).
+ */
+
+/** Grid cells along an act's longer side: Sonic's stages run for kilometres along roads a few
+ * metres wide, so finer than a Zelda room's 160. */
+const CELLS_ACROSS = 400;
+/** The smallest span a map frames, in world units: a boss arena still gets room around it. */
+const MIN_SPAN = 600;
+/** A floor's normal is at least this far from level, as a share of its length (60°). */
+const FLOOR_UP = 0.5;
+/** The height shades, lowest first: rank, not range, so one deep pit doesn't flatten the rest. */
+/** The height shades, lowest first, in slate so blue keeps meaning water; each keeps the player
+ * marker's white edge at 3:1 or more (the UI review of 2026-12-20). */
+export const GROUND_SHADES = ['#30343f', '#454b5a', '#5f6678', '#7d8496'] as const;
+/** The ground's outer edge, where the player falls off: the one bright line. */
+export const GROUND_EDGE = '#dfe8fa';
+/** Between two heights, a step or a slope: a quiet line, the fills already differ. */
+export const BAND_EDGE = '#6e7586';
+const BAND_EDGE_WIDTH = 0.75;
+const GROUND_EDGE_WIDTH = 1.5;
+/** Water's fill, unedged: the ground's edge draws the shore, and a sea clipped to the frame would
+ * draw the frame. */
+export const WATER = '#1b4f8c';
+/** A piece of a height band smaller than this, in cells, is a seam or a decal, not a place: 24
+ * cells is a staircase a few pixels across along a diagonal seam, a hair of a 400-cell act. */
+const MIN_PIECE_CELLS = 24;
+/** A hole in the ground smaller than this is a crack or a grate; larger may be a pit. */
+const MIN_HOLE_CELLS = 9;
+const HYSTERESIS_MS = 500;
+/** The player's yaw (task_work.ang.y, 0x10000 a turn) faces along (cos, sin) in (x, z), found
+ * from the attract run's movement (README, Verification); the map draws +x right and +z down, so
+ * yaw 0 is screen east (90°) and a larger yaw turns clockwise. */
+export const HEADING_OFFSET_DEG = 90;
+export const HEADING_SIGN = 1;
+
+const isFloor = ([a, b, c]: Triangle): boolean => {
+    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz);
+    return length > 0 && Math.abs(ny) >= FLOOR_UP * length;
+};
+
+/** The floor triangles of an act's land: solid entries' up- or down-facing triangles. */
+export const groundOf = (land: readonly LandPiece[]): Triangle[] =>
+    land.filter(p => p.flags & SA_SURFACE.solid).flatMap(p => p.triangles.filter(isFloor));
+
+/** Water's triangles: entries the game swims the player in. */
+export const waterOf = (land: readonly LandPiece[]): Triangle[] =>
+    land.filter(p => p.flags & SA_SURFACE.water && !(p.flags & SA_SURFACE.solid)).flatMap(p => p.triangles.filter(isFloor));
+
+type Point = Triangle[number];
+
+/* the polygon's part on the kept side of one edge of the frame (Sutherland-Hodgman) */
+function clipEdge(poly: readonly Point[], inside: (p: Point) => boolean, cross: (p: Point, q: Point) => Point): Point[] {
+    const out: Point[] = [];
+    poly.forEach((p, i) => {
+        const q = poly[(i + 1) % poly.length] ?? p;
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) out.push(cross(p, q));
+    });
+    return out;
+}
+
+const along = (p: Point, q: Point, t: number): Point => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t });
+const atX = (x: number) => (p: Point, q: Point) => along(p, q, (x - p.x) / (q.x - p.x));
+const atZ = (z: number) => (p: Point, q: Point) => along(p, q, (z - p.z) / (q.z - p.z));
+
+/** The triangles' parts within the frame: a sea that runs for miles past the stage is drawn only
+ * where the stage is, and rasters in the stage's cells, not the sea's. */
+export function clipToExtent(tris: readonly Triangle[], e: Extent): Triangle[] {
+    const out: Triangle[] = [];
+    for (const t of tris) {
+        let poly: Point[] = [...t];
+        poly = clipEdge(poly, p => p.x >= e.xMin, atX(e.xMin));
+        poly = clipEdge(poly, p => p.x <= e.xMax, atX(e.xMax));
+        poly = clipEdge(poly, p => p.z >= e.zMin, atZ(e.zMin));
+        poly = clipEdge(poly, p => p.z <= e.zMax, atZ(e.zMax));
+        const [first] = poly;
+        for (let k = 2; first && k < poly.length; k++) {
+            const [b, c] = [poly[k - 1], poly[k]];
+            if (b && c) out.push([first, b, c]);
+        }
+    }
+    return out;
+}
+
+function extentOf(tris: readonly Triangle[]): Extent | undefined {
+    let e: Extent | undefined;
+    for (const t of tris) {
+        for (const p of t) {
+            if (!e) e = { xMin: p.x, xMax: p.x, zMin: p.z, zMax: p.z };
+            e.xMin = Math.min(e.xMin, p.x);
+            e.xMax = Math.max(e.xMax, p.x);
+            e.zMin = Math.min(e.zMin, p.z);
+            e.zMax = Math.max(e.zMax, p.z);
+        }
+    }
+    return e;
+}
+
+/** How far either side of a band's even split, as a share of the cells, its edge may move to sit
+ * in a step between heights: a gentle slope split mid-way speckles the map. */
+const BAND_SLACK = 0.1;
+
+/** The ground with its small holes filled: empty cells walled in by ground on every side, in
+ * pieces under MIN_HOLE_CELLS (cracks between floors' triangles, a drain's grate), at the lowest
+ * height around them. */
+export function fillPinholes(tops: ReadonlyMap<number, number>): Map<number, number> {
+    const out = new Map(tops);
+    const tried = new Set<number>();
+    for (const key of tops.keys()) {
+        for (const start of sideNeighbours(key)) {
+            if (tops.has(start) || tried.has(start)) continue;
+            /* flood the empty cells from here until the hole is too big to be one */
+            const hole = [start];
+            const seen = new Set([start]);
+            let low = Infinity;
+            for (let k = 0; k < hole.length && hole.length < MIN_HOLE_CELLS; k++) {
+                for (const n of sideNeighbours(hole[k] ?? start)) {
+                    const y = tops.get(n);
+                    if (y !== undefined) low = Math.min(low, y);
+                    else if (!seen.has(n)) {
+                        seen.add(n);
+                        hole.push(n);
+                    }
+                }
+            }
+            seen.forEach(c => tried.add(c));
+            if (hole.length < MIN_HOLE_CELLS) for (const c of hole) out.set(c, low);
+        }
+    }
+    return out;
+}
+
+/** One band's connected pieces (cells joined by a side). */
+function pieces(cells: ReadonlySet<number>): number[][] {
+    const seen = new Set<number>();
+    const out: number[][] = [];
+    for (const start of cells) {
+        if (seen.has(start)) continue;
+        const piece = [start];
+        seen.add(start);
+        for (let k = 0; k < piece.length; k++) {
+            for (const n of sideNeighbours(piece[k] ?? start)) {
+                if (cells.has(n) && !seen.has(n)) {
+                    seen.add(n);
+                    piece.push(n);
+                }
+            }
+        }
+        out.push(piece);
+    }
+    return out;
+}
+
+/** Bands with each small piece (under MIN_PIECE_CELLS) moved into the band around it most: a
+ * floor's decals and seams, a hair above or below it, speckle the map otherwise. A piece with no
+ * other band beside it stays. */
+export function despeckle(bands: ReadonlyArray<ReadonlySet<number>>): Array<Set<number>> {
+    const out = bands.map(cells => new Set(cells));
+    const bandOf = new Map<number, number>();
+    out.forEach((cells, b) => cells.forEach(k => bandOf.set(k, b)));
+    out.forEach((cells, own) => {
+        for (const piece of pieces(cells)) {
+            if (piece.length >= MIN_PIECE_CELLS) continue;
+            const around = new Map<number, number>();
+            for (const key of piece) {
+                for (const n of sideNeighbours(key)) {
+                    const b = bandOf.get(n);
+                    if (b !== undefined && b !== own) around.set(b, (around.get(b) ?? 0) + 1);
+                }
+            }
+            const [major] = [...around].sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+            if (!major) continue;
+            for (const key of piece) {
+                cells.delete(key);
+                out[major[0]]?.add(key);
+                bandOf.set(key, major[0]);
+            }
+        }
+    });
+    return out;
+}
+
+/** Cells split into `bands` groups of about equal size by their height's rank, lowest first,
+ * each edge moved to the biggest step in height near the even split. */
+export function bandsByRank(tops: ReadonlyMap<number, number>, bands: number): Array<Set<number>> {
+    const ranked = [...tops].sort((a, b) => a[1] - b[1]);
+    const n = ranked.length;
+    const edges: number[] = [];
+    for (let b = 1; b < bands; b++) {
+        const even = Math.floor((b * n) / bands);
+        const lo = Math.max(1, even - Math.floor(n * BAND_SLACK));
+        const hi = Math.min(n - 1, even + Math.floor(n * BAND_SLACK));
+        let best = even;
+        let step = -1;
+        for (let k = lo; k <= hi; k++) {
+            const gap = (ranked[k]?.[1] ?? 0) - (ranked[k - 1]?.[1] ?? 0);
+            if (gap > step) [best, step] = [k, gap];
+        }
+        edges.push(Math.max(best, edges[edges.length - 1] ?? 0));
+    }
+    const out = Array.from({ length: bands }, () => new Set<number>());
+    ranked.forEach(([key], k) => out[edges.filter(e => k >= e).length]?.add(key));
+    return out;
+}
+
+/** Shapes filled, and edged in a thin line when given one; nothing for no shapes. */
+function filledLayer(a: Affine, loops: readonly Loop[], fill: string, edge?: string): FloorplanLayer[] {
+    if (!loops.length) return [];
+    const paths = [loopsPath(a, loops)];
+    return [{ fill, fillRule: 'evenodd', paths }, ...(edge ? [{ stroke: edge, strokeWidth: BAND_EDGE_WIDTH, paths }] : [])];
+}
+
+/** The ground's outer edge, over everything. */
+const outline = (a: Affine, loops: readonly Loop[]): FloorplanLayer[] =>
+    loops.length ? [{ stroke: GROUND_EDGE, strokeWidth: GROUND_EDGE_WIDTH, paths: [loopsPath(a, loops)] }] : [];
+
+export interface ActMap {
+    readonly affine: Affine;
+    readonly drawing: FloorplanDrawing;
+    /** the median floor height, where the calibration pins stand */
+    readonly refY: number;
+}
+
+/** An act's drawing, framed on its ground; undefined for an act with no ground (Sky Chase's,
+ * whose land is the sky). */
+export function actMap(land: readonly LandPiece[]): ActMap | undefined {
+    const ground = groundOf(land);
+    const extent = extentOf(ground);
+    if (!extent) return undefined;
+    const water = clipToExtent(waterOf(land), extent);
+    const affine = computeAffine(extent, MIN_SPAN);
+    const g = gridSize(extent.xMax - extent.xMin, extent.zMax - extent.zMin, CELLS_ACROSS);
+    const tops = fillPinholes(cellTops(ground, g));
+    const heights = [...tops.values()].sort((a, b) => a - b);
+    const refY = heights[Math.floor(heights.length / 2)];
+    if (refY === undefined) return undefined;
+    const layers: FloorplanLayer[] = [
+        ...filledLayer(affine, cellLoops(trianglesToCells(water, g), g), WATER),
+        ...despeckle(bandsByRank(tops, GROUND_SHADES.length)).flatMap((cells, i) =>
+            filledLayer(affine, cellLoops(cells, g), GROUND_SHADES[i] ?? BAND_EDGE, BAND_EDGE),
+        ),
+        ...outline(affine, cellLoops(new Set(tops.keys()), g)),
+    ];
+    return { affine, drawing: drawing(layers), refY };
+}
+
+export interface ActLayerSpec {
+    /** the layer's and its floorplan's id */
+    readonly id: string;
+    readonly name: string;
+    /** the state's roomId for each stage and act this layer draws (stage × 8 + act) */
+    readonly rooms: readonly number[];
+}
+
+/** An act's layer: its drawing's frame, the player's heading as the game turns, and the core's
+ * calibration pins. */
+export function actLayer(spec: ActLayerSpec, map: ActMap, priority: number, pins: readonly MapLandmark[] = []): MapLayer {
+    return {
+        id: spec.id,
+        name: spec.name,
+        priority,
+        rooms: [...spec.rooms],
+        svg: `maps/${spec.id}.svg`,
+        affine: affineMatrix(map.affine),
+        headingOffsetDeg: HEADING_OFFSET_DEG,
+        headingSign: HEADING_SIGN,
+        landmarks: [...calibration(map.affine, map.refY), ...pins],
+    };
+}
+
+export const placeLocation = (name: string, layers: MapLayer[]): LocationMeta => ({
+    name,
+    map: { viewBox: [VIEW_W, VIEW_H], hysteresisMs: HYSTERESIS_MS, layers },
+});

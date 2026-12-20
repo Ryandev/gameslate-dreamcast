@@ -6,18 +6,18 @@ builds:
     label: US disc (MK-51000, version 1.005)
     verification: shared_save
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: per_room
   controls:
-    panZoom: false
+    panZoom: true
     rotate2d: false
     tilt3d: false
   player:
-    position: false
-    heading: false
-    roomOrFloor: false
+    position: true
+    heading: true
+    roomOrFloor: true
   actors:
     enemies: none
     npcs: none
@@ -66,15 +66,39 @@ types and enums in its headers; facts only, no code ported). Its target `1ST_REA
 screen before its value ships (Verification). Almar's Guides' CodeBreaker codes for the US disc
 were a second lead for the lives, rings and time.
 
-There is no asset code yet: no icons or map are built from the disc (Limitations says what it would take).
+The maps are built on the player's PC from their own disc (the cog's build, `plugin/assets.ts`):
+the `.gdi` and its track files, in one of the manifest's folders (Limitations says which), read
+in the core's sandbox. From the disc's ISO 9660 file system it reads `1ST_READ.BIN` (the boot
+file, whose `world_lands` table at 0x8C19E9FC names each stage's and act's land table) and the
+stage's module (`SONICADV/STG01.PRS` and so on, PRS-packed, unpacked by `dreamcast/prs.ts`,
+derived from the decomp's MIT-licensed prskit), loaded where the decomp's `splits.txt` puts it.
+Each land table's entries are Ninja models (`dreamcast/ninja.ts`: `NJS_OBJECT`, `NJS_MODEL`,
+`NJS_MESHSET`, from the decomp's headers; the order a node turns in and how a strip is read are
+facts from its `njRotateY.c` and `collision/polygon.c`, no code taken). Nothing
+read from the disc is committed. About 26 s for all 33 maps on the PC.
 
 Decomp search (2026-12-14): reshaped/sonic-adventure decompiles Sonic Adventure (JP, US, EU) and
 its US target hashes match the maintainer's disc; this pack reads its addresses.
 
 ## Map
 
-No map yet (`status: open`): the pack reads the stage or field and the act, and the location
-list names each, but nothing draws it.
+Every place with land has a map, built from the disc (`status: partial`): the 13 action
+stages, the bosses, the adventure fields (Station Square, Mystic Ruins, the Egg Carrier
+outside and inside, the Past), the mini-games but Sky Chase (whose land is the sky), and the
+Chao gardens and race. A layer for each act ("Act 1") or field area ("Area 2"; the Egg Carrier's
+"Outside, area 1" and "Inside, area 1"): 85 acts in 33 maps. An act whose land is another's is
+that layer's room too (Station Square's three stage numbers share their six areas; Sand Hill's
+two acts one land).
+
+The drawing is the ground the player can stand on, seen from above: the land entries the game
+collides with (`WORLD_SOLID`), their triangles facing up or down, the highest floor at each spot
+of a 400-cell grid along the act's longer side, in four shades of blue by height (by rank, so
+one deep pit doesn't flatten the rest), with water (entries flagged water and not solid) under
+it in deep blue. Walls aren't drawn.
+
+The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
+facing where they face, while the game has a player in an act with land; not in an attract demo,
+the menus or a load.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -96,6 +120,8 @@ rings, the lives and the score where the HUD draws one.
 | Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
 | Rings, lives, time | the Stage counters | read live |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
+| Map | the Map tab, a layer per act or area, built by the cog's build from the disc | built locally |
+| Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
 
 ### Untracked
 
@@ -113,6 +139,13 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
   Big shows his lives, though the HUD draws none there.
 - **The clock** can read a second off for one poll.
+- **The map shows the top floor only:** a path under another (a loop, a tunnel, Speed Highway's
+  roads under the buildings) is hidden by the one above it, and some acts show gaps where the
+  run crosses ground their land doesn't hold (Emerald Coast's first act between its beaches:
+  perhaps objects the stage places, not read yet), and Perfect Chaos's flooded city, whose
+  ground is mostly water, draws as a few small pieces.
+- **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
+  below.
 
 ## Limitations
 
@@ -125,8 +158,16 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
   against the screen. Left for now: two pictures don't yet justify a disc reader written from
   nothing.
-- **Not shown:** a map and the player's position, the Chao, emblems, the upgrades and missions;
-  the boss's health.
+- **Not shown:** the Chao, emblems, the upgrades and missions; the boss's health. On the map:
+  walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the stage's
+  objects, from its SET files, aren't read yet);
+  the lower of two floors at one spot (the drawing is the highest floor, so a path under
+  another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
+- **Not shown:** a map, when the build can't find the disc: it finds it only as a `.gdi` with its track files
+  at the top of one of the manifest's folders (ChimeraOS's `~/.local/share/chimera/content/dreamcast`,
+  `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
+  isn't found: the core offers a plugin only a folder's top level, so move the `.gdi` and its
+  tracks up a folder, or point the build at the disc's own folder.
 - **Can be wrong:** the title screen reads as the menus (`menu`), since the game draws it inside
   its menus' mode (`GAME_MODE_MENU_RUN`) and telling them apart needs the menus' own task, not
   read yet; Sand Hill in the story shows the score, not the clock, when the Trial menu's last
@@ -202,7 +243,26 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   dc-second-save-1 and the attract run's "04"), the score where the HUD draws it (0 to 10 in both
   saves) and the clock left out there (the trial byte changing in both saves). Earlier runs
   (dc-lives-1, dc-trial-kind-1 and 2) were the recipes being worked out and are not counted.
+- **Map and position on the gaming PC (2026-12-20, `MK-51000.V1.005`).**
+  - The build: `gameslate extract-assets sonic-adventure --input-dir` the disc's folder, with this
+    plugin, in the core's sandbox: 33 maps, 85 layers, none failed, 26 s.
+  - **dc-pos-1** (`v34162`, the Emerald Coast recipe, then the stick pushed up, right, up, left,
+    up between snapshots, eight snapshots 3 s apart): the position moved from the beach by Tails
+    into the shallows, as the screens showed, and every position sits on the drawn ground of Act
+    1's layer. After each of the four straight runs, the yaw agreed with the direction run, within
+    the turn still under way.
+  - The heading's sense, from the attract run's dumps (dc-attract-1): in each pair of consecutive
+    snapshots where the player ran, the direction moved lay between the yaw before and the yaw
+    after, as (cos, sin) of the yaw in (x, z).
+  - The frame: the distinct positions in every earlier run's dumps (Speed Highway, Ice Cap,
+    Emerald Coast, Sand Hill, Mystic Ruins, the Egg Carrier) were checked against the act's land
+    from the disc, read as the game's collision reads it: most lie on a floor triangle under them.
+    The rest were read in the menus (no position is sent there) or in the air (Speed Highway's run
+    down the building, Ice Cap's board jumps).
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
-  `places.test.ts` (the registry), and
+  `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
+  `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, names),
+  `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
+  (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).
