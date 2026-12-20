@@ -22,12 +22,18 @@ export const SA_EVIDENCE_GROUPS = [
     'score',
     /* player_work[0]'s pos and ang.y: where player 1 stands and faces, on the act's map */
     'position',
+    /* saves[save_slot].emblems: the emblems taken, as Trial's Emblem Results shows them */
+    'emblems',
+    /* event_flags: the upgrades and lures taken (untested on screen: README Caveats) */
+    'upgrades',
 ] as const;
 
 export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
 
 /* the README's Verification: the attract run of 2026-12-14 (character, rings, time), the shared
- * save's runs of 2026-12-15 (lives, score), the map's runs of 2026-12-20 (position) */
+ * save's runs of 2026-12-15 (lives, score), the map's runs of 2026-12-20 (position), the shared
+ * saves' Emblem Results of 2026-12-20 (emblems). upgrades ships untested (decided 2026-12-16: an
+ * unambiguous source, marked in the README's Caveats) */
 export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
     'character',
     'rings',
@@ -35,6 +41,8 @@ export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>
     'time',
     'score',
     'position',
+    'emblems',
+    'upgrades',
 ]);
 
 /** Every group on: for decoder tests, and for the evidence runs that will lift them. */

@@ -36,7 +36,28 @@ export const SA_SYMBOLS = {
     /* struct task_work *player_work[PLAYER_COUNT] (src/player/player.h): each player slot's task
      * work, null while the slot is empty; slot 0 is the player's */
     player_work: 0x8c78c608,
+    /* struct save saves[SAVE_COUNT] (src/save/save.h, SAVE_COUNT 3): the card's files */
+    saves: 0x8c7989a0,
+    /* int (src/save/card.h): which of saves the game plays */
+    save_slot: 0x8c161ca4,
+    /* Uint8 event_flags[FLAG_COUNT] (src/progress/progress.h, FLAG_COUNT 512): a byte a flag,
+     * which event_flag_check reads as != 0 */
+    event_flags: 0x8c799920,
 } as const;
+
+/** struct save (src/save/save.h), its offsets and size from offsetof and sizeof over the
+ * decomp's headers (gcc -m32, the decomp's own clangd target, i686: no field of struct save is
+ * wider than 4 bytes, so SHC lays it out alike): Uint8 emblems[EMBLEM_BYTES] (17), emblem n
+ * being bit n % 8 of byte n / 8 (src/progress/emblem.c's emblem_check). */
+export const SA_SAVE = {
+    emblems: 0x240,
+    emblem_bytes: 17,
+    bytes: 0x4a0,
+    count: 3,
+} as const;
+
+/** progress.h's FLAG_COUNT. */
+export const SA_EVENT_FLAG_COUNT = 512;
 
 /** struct task_work (src/system/task.h): mode, submode, id, tick (1 byte each), flags, timer
  * (Sint16), vars (12 bytes), ang (struct angles: Angle x, y, z, Sint32 each, 0x10000 a turn),

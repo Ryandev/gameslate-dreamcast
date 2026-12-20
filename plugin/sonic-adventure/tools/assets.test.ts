@@ -2,6 +2,7 @@ import type { FloorplanDrawing, LocationMeta } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
+import { SA_STEPS } from './sets.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { SA_STAGES } from '../places.js';
 import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
@@ -104,6 +105,31 @@ describe('actName', () => {
         [15, 0, 1, ''],
     ])('names stage %i act %i of %i layers %j', (stage, act, layers, name) => {
         expect(actName(stage, act, layers)).toBe(name);
+    });
+});
+
+describe('the pins', () => {
+    it("SA-07: pins each act's layer from the disc's set files", () => {
+        const files = fakeSaFiles(new Map([[1, [[floor(0)], [floor(10)], [floor(20)]]]]), [
+            {
+                stage: 1,
+                act: 1,
+                steps: [SA_STEPS.itemBox],
+                files: { 'SONICADV/SET0101S.BIN': [{ kind: 0, pos: [3, 4, 5], scl: [2, 0, 0] }] },
+            },
+        ]);
+        const inputs = fakeDisc({ files });
+        let reads = 0;
+        const counted = inputs.map(f => ({ ...f, read: (offset: number, length: number) => (reads++, f.read(offset, length)) }));
+        const run = saExtractor();
+        const outputs = run.buildAsset('map.emerald-coast', counted);
+        /* a second build in the run reads nothing again, the set file included */
+        const once = reads;
+        run.buildAsset('map.emerald-coast', counted);
+        expect(reads).toBe(once);
+        const layers = outputs.flatMap(o => (o.kind === 'location' ? (o.location.map?.layers ?? []) : []));
+        const pinned = layers.map(l => (l.landmarks ?? []).filter(p => p.category !== undefined));
+        expect(pinned).toEqual([[], [{ id: 'item-boxes_1-1_0', world: [3, 4, 5], label: '5 rings', category: 'item-boxes', context: 'In an item box.' }], []]);
     });
 });
 

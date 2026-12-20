@@ -24,10 +24,10 @@ map:
     rivalsOrPlayers: none
   pins:
     exits: false
-    collectiblesOrItems: false
+    collectiblesOrItems: true
     objectives: false
     pointsOfInterest: false
-    autoHideCollected: false
+    autoHideCollected: true
     customNotes: false
     wayfinding: false
 panels:
@@ -92,13 +92,29 @@ two acts one land).
 
 The drawing is the ground the player can stand on, seen from above: the land entries the game
 collides with (`WORLD_SOLID`), their triangles facing up or down, the highest floor at each spot
-of a 400-cell grid along the act's longer side, in four shades of blue by height (by rank, so
+of a 400-cell grid along the act's longer side, in four shades of slate by height (by rank, so
 one deep pit doesn't flatten the rest), with water (entries flagged water and not solid) under
 it in deep blue. Walls aren't drawn.
 
 The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
 facing where they face, while the game has a player in an act with land; not in an attract demo,
 the menus or a load.
+
+The pins come from what each act places: its set files on the disc (`SETssaaC.BIN`, one per
+character, read where the decomp's `loader.c` names them) and the act's object list in the
+module, each kind known by its step's address in the decomp's US symbols (`tools/sets.ts`,
+`tools/pins.ts`). Three categories, in the map's filter:
+
+- **Field emblems**: the adventure fields' emblems, each hidden once taken: its bit in the played
+  save's emblems (`emblem_step`'s number, the field's first plus the pickup's `scl.x`).
+- **Upgrades**: each character's upgrades and Big's lures where the game places them, shown only
+  to the character they're for (the game shows them to no other), each hidden once taken: the
+  event flag `level_item.c` sets.
+- **Item boxes** (off until picked in the filter): each named by what it holds, on the ground
+  or floating. They come back, so they stay.
+
+A spot one character's file places and another's doesn't is hidden while the other is played;
+the character comes from the state's variant.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -122,6 +138,9 @@ rings, the lives and the score where the HUD draws one.
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 | Map | the Map tab, a layer per act or area, built by the cog's build from the disc | built locally |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
+| Emblem pins | the Map tab, Field emblems in the filter: the fields' emblems, gone once taken | built locally, taken read live |
+| Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
+| Item box pins | the Map tab, Item boxes (off at first): each box, named by what it holds | built locally |
 
 ### Untracked
 
@@ -146,6 +165,13 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   ground is mostly water, draws as a few small pieces.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
   below.
+- **Upgrades taken (untested):** an upgrade's or lure's pin goes once its event flag is set. The
+  flags read as the shared saves suggest, but no screen has shown a pin's upgrade taken.
+- **Not every upgrade has a pin:** Amy's two and a lure no act places aren't in any act's set
+  file, so they have no pin; the stages' own emblems (the A, B and C missions) aren't pins.
+- **Item boxes** stay on the map after they're opened: the game keeps no record of them.
+- **The last story** shows Sonic's pins in Station Square and Mystic Ruins: the game places that
+  story's own set files there, which aren't read yet.
 
 ## Limitations
 
@@ -158,9 +184,12 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
   against the screen. Left for now: two pictures don't yet justify a disc reader written from
   nothing.
-- **Not shown:** the Chao, emblems, the upgrades and missions; the boss's health. On the map:
-  walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the stage's
-  objects, from its SET files, aren't read yet);
+- **Not shown:** the Chao and missions (the stages' A, B and C emblems); the boss's health. On
+  the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
+  objects the set files place are read for the pins, not for the ground);
+  pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
+  the upgrades given rather than placed (Amy's) and a lure no act places; the last story's own
+  set files (`…L.BIN`), so its pins are Sonic's;
   the lower of two floors at one spot (the drawing is the highest floor, so a path under
   another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
 - **Not shown:** a map, when the build can't find the disc: it finds it only as a `.gdi` with its track files
@@ -259,10 +288,29 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     from the disc, read as the game's collision reads it: most lie on a floor triangle under them.
     The rest were read in the menus (no position is sent there) or in the air (Speed Highway's run
     down the building, Ice Cap's board jumps).
+- **Emblems and upgrades on the gaming PC (2026-12-20, `MK-51000.V1.005`).**
+  - Offsets: `saves` (0x8C7989A0), `save_slot` (0x8C161CA4) and `event_flags` (0x8C799920) from
+    the decomp's US symbols; `struct save`'s size and its `emblems` offset by `offsetof` and
+    `sizeof` over the decomp's own headers (`addresses.ts`).
+  - **dc-emblems-1** (`00000233`, then `v34162`): power-on to the Trial menu (the
+    `sonic-adventure-trial-*` recipe's presses), Down twice to Emblem Results, A, then Right
+    twice, a RAM dump and a screenshot at each step. The Sonic page's A, B and C slots for his
+    ten stages, in the order the page lists them, matched the save's bits (`emblem.c`'s
+    numbering: A, B and C a block of 32 apart, a stage by Sonic's stage mask) in both saves: every
+    slot taken in `v34162`, and in `00000233` each slot the page shows taken set and each it shows
+    empty clear; the count `v34162`'s File 1 showed matched its bits.
+  - The event flags in the same dumps: every byte 0 or 1; every upgrade's flag and some lures'
+    set in `v34162`, a few in `00000233`. Not yet matched to a screen (Caveats).
+  - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
+    map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
+    second): every emblem and upgrade pin on the drawn ground.
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
   `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, names),
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
-  (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built), and
+  (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
+  field emblem pinned by its bit), `tools/sets.test.ts` and `tools/pins.test.ts` (the set
+  files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
+  flags' conditions), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).

@@ -7,10 +7,12 @@ import { SA_STAGES, type SaPlace } from '../places.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.js';
 import { actLayer, actMap, placeLocation } from './maps.js';
+import { actPins, type SetFiles } from './pins.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
- * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land.
+ * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
+ * pinned from its set files.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -89,8 +91,9 @@ export function placeLayers(memOf: (stage: number) => Memory, place: SaPlace, st
     return [...byTable.values()];
 }
 
-/** A place's map: a floorplan and a layer for each of its lands, and the location naming them. */
-export function buildPlaceMap(memOf: (stage: number) => Memory, place: SaPlace, stages: readonly number[]): AssetOutput[] {
+/** A place's map: a floorplan and a layer for each of its lands, pinned from the set files of
+ * the act that names it, and the location naming them. */
+export function buildPlaceMap(memOf: (stage: number) => Memory, files: SetFiles, place: SaPlace, stages: readonly number[]): AssetOutput[] {
     const all = placeLayers(memOf, place, stages);
     const outputs: AssetOutput[] = [];
     const layers: MapLayer[] = [];
@@ -100,18 +103,28 @@ export function buildPlaceMap(memOf: (stage: number) => Memory, place: SaPlace, 
         const map = actMap(readLand(mem, table));
         if (!map) throw new Error(`${place.name}: ${name} has no ground to draw`);
         outputs.push({ kind: 'floorplan', id, drawing: map.drawing });
-        layers.push(actLayer({ id, name, rooms }, map, i + 1));
+        layers.push(actLayer({ id, name, rooms }, map, i + 1, actPins(mem, stage, act, files)));
     });
     outputs.push({ kind: 'location', id: place.id, location: placeLocation(place.name, layers) });
     return outputs;
 }
 
 /** RAM as the game has it in each stage, the boot file and every module read from the disc once:
- * the boot file, and the stage's module where `splits.txt` loads it. */
-function memoriesOf(disc: Disc): (stage: number) => Memory {
+ * the boot file, and the stage's module where `splits.txt` loads it; and the set files, each
+ * read once too. */
+function memoriesOf(disc: Disc): { memOf: (stage: number) => Memory; files: SetFiles } {
     const boot = { name: BOOT_FILE, origin: SA_BOOT_ORIGIN, data: disc.read(BOOT_FILE) };
     const byModule = new Map<string, Memory>();
-    return stage => {
+    const setFiles = new Map<string, Uint8Array>();
+    const files: SetFiles = {
+        has: path => disc.files.has(path),
+        read: path => {
+            const data = setFiles.get(path) ?? disc.read(path);
+            setFiles.set(path, data);
+            return data;
+        },
+    };
+    const memOf = (stage: number): Memory => {
         const module = SA_LAND_MODULES.get(stage);
         if (!module) throw new Error(`stage ${stage} has no module with land`);
         const known = byModule.get(module.file);
@@ -120,18 +133,19 @@ function memoriesOf(disc: Disc): (stage: number) => Memory {
         byModule.set(module.file, mem);
         return mem;
     };
+    return { memOf, files };
 }
 
 /** One run's extractor: the disc found and each module unpacked once for all its maps (a
  * sandbox reads a file at most three times its size). */
 export function saExtractor(): AssetExtractor {
-    let found: { inputs: readonly InputFile[]; memOf: ((stage: number) => Memory) | undefined } | undefined;
+    let found: { inputs: readonly InputFile[]; disc: ReturnType<typeof memoriesOf> | undefined } | undefined;
     const memoriesFor = (inputs: readonly InputFile[]) => {
         if (found?.inputs !== inputs) {
             const disc = findDisc(inputs, SA_PRODUCT, SA_VERSION);
-            found = { inputs, memOf: disc ? memoriesOf(disc) : undefined };
+            found = { inputs, disc: disc ? memoriesOf(disc) : undefined };
         }
-        return found.memOf;
+        return found.disc;
     };
     return {
         listAssets(inputs: readonly InputFile[]): AssetList {
@@ -142,11 +156,11 @@ export function saExtractor(): AssetExtractor {
             };
         },
         buildAsset(id: string, inputs: readonly InputFile[]): AssetOutput[] {
-            const memOf = memoriesFor(inputs);
-            if (!memOf) throw new Error(noDisc(inputs));
+            const disc = memoriesFor(inputs);
+            if (!disc) throw new Error(noDisc(inputs));
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
-            return buildPlaceMap(memOf, place.place, place.stages);
+            return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);
         },
     };
 }

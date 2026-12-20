@@ -79,7 +79,11 @@ describe('the README', () => {
         expect(item(/^\*\*The clock/)).toMatch(/a second off/);
         expect(item(/^\*\*The map shows the top floor only/)).toMatch(/hidden/);
         expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(1);
-        expect(items).toHaveLength(7);
+        expect(item(/^\*\*Upgrades taken/)).toMatch(/\(untested\)/);
+        expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
+        expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(2);
+        expect(item(/^\*\*The last story/)).toMatch(/Sonic's pins/);
+        expect(items).toHaveLength(11);
     });
 });

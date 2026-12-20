@@ -1,17 +1,7 @@
 import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
+import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
 import { getPlaceName } from './places.js';
-import { SA_CHARACTERS, SA_GAME_ID } from './source.js';
-
-const CHARACTER_NAMES: Readonly<Record<(typeof SA_CHARACTERS)[number], string>> = {
-    sonic: 'Sonic',
-    eggman: 'Dr. Eggman',
-    tails: 'Tails',
-    knuckles: 'Knuckles',
-    tikal: 'Tikal',
-    amy: 'Amy',
-    'e-102': 'E-102 Gamma',
-    big: 'Big',
-};
+import { CHARACTER_NAMES, SA_CHARACTERS, SA_GAME_ID } from './source.js';
 
 const catalogue: Catalogue = {
     items: [],
@@ -25,7 +15,7 @@ const catalogue: Catalogue = {
         { id: 'character', label: 'Character' },
     ],
     variants: SA_CHARACTERS.map(id => ({ id, label: CHARACTER_NAMES[id] })),
-    flagSets: [],
+    flagSets: [EMBLEM_SET, EVENT_SET],
     inventoryLayouts: [
         /* a stage's own values: outside a stage they don't apply */
         {
@@ -41,6 +31,8 @@ const catalogue: Catalogue = {
     reference: [],
     chips: [],
     pinRules: [],
+    /* the map's pins from each act's set files (tools/pins.ts) */
+    pinCategories: SA_PIN_CATEGORIES.map(c => ({ ...c })),
 };
 
 /** Where the player is, for the AI: the place and act, who, then what the HUD shows. */

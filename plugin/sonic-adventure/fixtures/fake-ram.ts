@@ -1,6 +1,6 @@
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import { SA_HUD as H, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
+import { SA_HUD as H, SA_SAVE, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
 
 /* Hand-made RAM for tests: the globals the pack reads, set as a test says, no game data. */
@@ -31,6 +31,12 @@ export interface FakeSaRam {
     z?: number;
     /** ang.y, the whole Sint32 */
     yaw?: number;
+    /** save_slot, the int */
+    saveSlot?: number;
+    /** each save's emblem bytes, from its first */
+    saveEmblems?: ReadonlyArray<readonly number[]>;
+    /** event_flags' bytes, by flag */
+    events?: Readonly<Record<number, number>>;
 }
 
 /* where the fake player's task_work sits (a spot the pack reads nothing else from) */
@@ -60,6 +66,11 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     view.setFloat32(at(PLAYER_TASK + W.pos), values.x ?? 0, true);
     view.setFloat32(at(PLAYER_TASK + W.pos + 4), values.y ?? 0, true);
     view.setFloat32(at(PLAYER_TASK + W.pos + 8), values.z ?? 0, true);
+    view.setInt32(at(S.save_slot), values.saveSlot ?? 0, true);
+    (values.saveEmblems ?? []).forEach((bytes, slot) =>
+        bytes.forEach((b, i) => view.setUint8(at(S.saves + slot * SA_SAVE.bytes + SA_SAVE.emblems + i), b)),
+    );
+    for (const [flag, b] of Object.entries(values.events ?? {})) view.setUint8(at(S.event_flags + Number(flag)), b);
     return ram;
 }
 

@@ -1,6 +1,14 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
-import { SA_GAME_MODES as M, SA_HUD as H, SA_SYMBOLS as S, SA_TASK_WORK as W } from './addresses.js';
+import {
+    SA_EVENT_FLAG_COUNT,
+    SA_GAME_MODES as M,
+    SA_HUD as H,
+    SA_SAVE,
+    SA_SYMBOLS as S,
+    SA_TASK_WORK as W,
+} from './addresses.js';
+import { EMBLEM_SET, EVENT_SET } from './pins.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
 import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
 import { hasLand, saRoomId } from './rooms.js';
@@ -20,6 +28,20 @@ export const SA_CHARACTERS = [
     'e-102',
     'big',
 ] as const;
+
+export type SaCharacter = (typeof SA_CHARACTERS)[number];
+
+/** Each character's name as the game writes it. */
+export const CHARACTER_NAMES: Readonly<Record<SaCharacter, string>> = {
+    sonic: 'Sonic',
+    eggman: 'Dr. Eggman',
+    tails: 'Tails',
+    knuckles: 'Knuckles',
+    tikal: 'Tikal',
+    amy: 'Amy',
+    'e-102': 'E-102 Gamma',
+    big: 'Big',
+};
 
 /* The HUD's values are shown as the game holds them, even past normal play (a hacked save's
  * -56 lives, the Sint8 byte 0xC8, or a clock past 99'59"59): the fail-loud rule's "The game's own value", decided
@@ -42,6 +64,10 @@ export interface SaRaw {
     /** player 1's task work from its angles to its position (SA_TASK_WORK), or null while the
      * slot is empty (no player: the menus, a load) */
     readonly player: Bytes | null;
+    /** the played save's emblem bits (SA_SAVE.emblems) */
+    readonly emblems: Bytes;
+    /** event_flags, a byte a flag */
+    readonly events: Bytes;
 }
 
 /* main RAM, 16 MiB, as its physical address (the low 29 bits) and the cached (P1) mirror the
@@ -69,6 +95,14 @@ function readPlayerWork(memory: GameMemory): Bytes | null | undefined {
     return memory.read(BigInt(ramAddress(pointer)), W.bytes) ?? undefined;
 }
 
+/** The played save's emblem bits; throws for a save_slot that names no save. */
+function readSaveEmblems(memory: GameMemory): Bytes | undefined {
+    const slot = memory.read(BigInt(S.save_slot), 4)?.readInt32LE(0);
+    if (slot === undefined) return undefined;
+    if (slot < 0 || slot >= SA_SAVE.count) throw new Error(`sonic-adventure: save_slot ${slot} names no save`);
+    return memory.read(BigInt(S.saves + slot * SA_SAVE.bytes + SA_SAVE.emblems), SA_SAVE.emblem_bytes) ?? undefined;
+}
+
 /** One consistent read of everything the pack decodes, or null while memory can't be read. */
 export function readSaRaw(memory: GameMemory): SaRaw | null {
     const frame = () =>
@@ -81,7 +115,9 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const trial = memory.read(BigInt(S.menu_trial), 1);
         const hud = memory.read(BigInt(S.hud), H.bytes);
         const player = readPlayerWork(memory);
-        if (!mode || !demo || !stage || !character || !trial || !hud || player === undefined) return null;
+        const emblems = readSaveEmblems(memory);
+        const events = memory.read(BigInt(S.event_flags), SA_EVENT_FLAG_COUNT);
+        if (!mode || !demo || !stage || !character || !trial || !hud || player === undefined || !emblems || !events) return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
         const menuTrial = trial.readUInt8(0);
@@ -96,6 +132,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             menuTrial,
             hud,
             player,
+            emblems,
+            events,
         };
     });
     return sampled?.value ?? null;
@@ -233,6 +271,20 @@ export function saPosition(raw: SaRaw): GameState['position'] {
     };
 }
 
+const byteList = (bytes: Bytes): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < bytes.length; i++) out.push(bytes.readUInt8(i));
+    return out;
+};
+
+/** The save's emblem bits and the event flags, as the pins' conditions read them (pins.ts). */
+function saFlagSets(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Pick<GameState, 'flagSets'> {
+    const sets: Record<string, number[]> = {};
+    if (tracked.has('emblems')) sets[EMBLEM_SET] = byteList(raw.emblems);
+    if (tracked.has('upgrades')) sets[EVENT_SET] = byteList(raw.events);
+    return Object.keys(sets).length ? { flagSets: sets } : {};
+}
+
 /** The state for one read: the groups `tracked` leaves out aren't in it (unknown, not 0). */
 export function saState(
     raw: SaRaw,
@@ -265,6 +317,7 @@ export function saState(
         ...(variant !== undefined ? { variant } : {}),
         position: tracked.has('position') ? saPosition(raw) : null,
         counters,
+        ...saFlagSets(raw, tracked),
         objectives: {},
         flags: {},
     };

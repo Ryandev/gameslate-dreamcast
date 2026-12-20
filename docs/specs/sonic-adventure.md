@@ -36,3 +36,9 @@ are available too" (2026-12-20):
   layer of the act they're in, whenever the game has a player in an act with land; in the
   menus, an attract demo, a load or Sky Chase no position is sent. A player pointer outside main RAM is a
   misread and is refused. (2026-12-20)
+- **SA-07** On the Map, each act's emblems, upgrades (and Big's lures) and item boxes are pinned
+  where the player's own disc places them, each in its filter category (item boxes off at
+  first). An emblem or upgrade pin is hidden once the played save or the event flags say it's
+  taken, an upgrade or lure is shown only to the character it's for, and a pin one character's
+  set file places and another's doesn't is hidden while the other is played. Item boxes, which
+  come back, stay. (2026-12-20)

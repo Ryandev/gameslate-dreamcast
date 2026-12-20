@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_LAND_ACTS, SA_STAGE_ACTS } from '../rooms.js';
+import type { MapLandmark } from '@gameslate/sdk';
+import { SA_CHARACTERS } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
+import type { SetFiles } from './pins.js';
+import { eventFlag, SA_UPGRADES } from '../pins.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
 
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
@@ -18,6 +22,20 @@ function stageMemory(folder: string, stage: number): Memory {
     if (!module) return memoryOf([boot]);
     const file = path.join(folder, module.file.replace('/', '_'));
     return memoryOf([boot, { name: module.file, origin: module.origin, data: decompressPrs(fs.readFileSync(file)) }]);
+}
+
+/** The disc's files as the folder holds them, `SONICADV/X.BIN` saved as `SONICADV_X.BIN`. */
+function folderFiles(folder: string): SetFiles {
+    const at = (p: string) => path.join(folder, p.replace('/', '_'));
+    return { has: p => fs.existsSync(at(p)), read: p => new Uint8Array(fs.readFileSync(at(p))) };
+}
+
+function allPins(folder: string): MapLandmark[] {
+    return mapPlaces().flatMap(({ place, stages }) =>
+        buildPlaceMap(stage => stageMemory(folder, stage), folderFiles(folder), place, stages).flatMap(o =>
+            o.kind === 'location' ? (o.location.map?.layers ?? []).flatMap(l => l.landmarks ?? []) : [],
+        ),
+    );
 }
 
 describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
@@ -42,10 +60,38 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     /* not a budget: room for a loaded machine to draw 85 acts */
     it('SA-05: draws every place with land', { timeout: BUILD_ALL_MS }, () => {
         for (const { place, stages } of mapPlaces()) {
-            const outputs = buildPlaceMap(stage => stageMemory(folder, stage), place, stages);
+            const outputs = buildPlaceMap(stage => stageMemory(folder, stage), folderFiles(folder), place, stages);
             const rooms = outputs.flatMap(o => (o.kind === 'location' ? (o.location.map?.layers ?? []).flatMap(l => l.rooms ?? []) : []));
             const expected = stages.flatMap(s => [...Array(SA_LAND_ACTS.get(s) ?? 0).keys()].map(a => s * SA_STAGE_ACTS + a));
             expect(rooms.sort((a, b) => a - b), place.name).toEqual(expected.sort((a, b) => a - b));
         }
+    });
+
+    /* not a budget: room for a loaded machine to read every act's set files */
+    it('SA-07: pins each field emblem, by the save bit emblem_step reads, and hides some pins by character', { timeout: BUILD_ALL_MS }, () => {
+        /* each layer's calibration points share their ids (maps.ts); the pins are the rest */
+        const pins = allPins(folder).filter(p => p.category !== undefined);
+        expect(pins.length).toBeGreaterThan(0);
+        const emblemBits = pins.filter(p => p.category === 'emblems').map(p => JSON.stringify(p.collectedBy));
+        /* emblem.c: EMBLEM_STATION_SQUARE (118) to EMBLEM_MYSTIC_RUINS + 3 (129) */
+        const fieldBits = [...Array(12).keys()].map(i => {
+            const n = 118 + i;
+            return JSON.stringify({ bit: { set: 'emblems', index: n >> 3, mask: 1 << (n & 7) } });
+        });
+        expect(new Set(emblemBits)).toEqual(new Set(fieldBits));
+        /* every upgrade the disc places shows as itself: level_item_pick swaps none */
+        const upgrades = pins.filter(p => p.category === 'upgrades' && p.label !== 'Lure');
+        expect(upgrades.length).toBeGreaterThan(0);
+        for (const p of upgrades) {
+            const u = SA_UPGRADES.find(x => x.name === p.label);
+            expect(p.collectedBy, p.id).toEqual(u && eventFlag(u.flag));
+        }
+        const variants = new Set<string>(SA_CHARACTERS);
+        for (const pin of pins) {
+            for (const v of JSON.stringify(pin.hiddenWhen ?? {}).matchAll(/"variant":"([^"]+)"/g)) expect(variants.has(v[1] ?? ''), pin.id).toBe(true);
+            expect(pin.world.every(Number.isFinite), pin.id).toBe(true);
+        }
+        expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
+        expect(pins.some(p => p.category === 'item-boxes' && p.hiddenWhen !== undefined)).toBe(true);
     });
 });

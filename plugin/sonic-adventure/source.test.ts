@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SA_SYMBOLS as S } from './addresses.js';
+import { SA_SAVE, SA_SYMBOLS as S } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';
 import { fakeSaMemory, fakeSaRam, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
 import { ramAddress, readSaRaw, saPhase, saSource, saState, saTimeMs } from './source.js';
@@ -132,6 +132,35 @@ describe('saState', () => {
         const counters = stateOf({ ...values, minutes: 5, act: 3 }).counters;
         expect(counters).not.toHaveProperty('time');
         expect(counters).toHaveProperty('rings');
+    });
+
+    it("SA-07: sends the played save's emblem bits and the event flags, for the pins", () => {
+        /* the saves seeded apart, so the test tells which one was read */
+        const first = Array.from({ length: SA_SAVE.emblem_bytes }, (_, i) => i + 1);
+        const second = Array.from({ length: SA_SAVE.emblem_bytes }, (_, i) => 0x80 | i);
+        const state = stateOf({ gameMode: 5, stage: 33, saveSlot: 1, saveEmblems: [first, second], events: { 142: 1, 511: 2 } });
+        expect(state.flagSets).toBeDefined();
+        expect(state.flagSets?.['emblems']).toEqual(second);
+        const events = state.flagSets?.['events'] ?? [];
+        expect(events).toHaveLength(512);
+        expect(events[142]).toBe(1);
+        expect(events[511]).toBe(2);
+        expect(events.filter(b => b !== 0)).toHaveLength(2);
+    });
+
+    it('SA-07: leaves the emblems and event flags out until their evidence ships', () => {
+        const state = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['position']));
+        expect(state.locationId).toBe('emerald-coast');
+        expect(state.flagSets).toBeUndefined();
+        const emblemsOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['emblems']));
+        expect(Object.keys(emblemsOnly.flagSets ?? {})).toEqual(['emblems']);
+        const upgradesOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['upgrades']));
+        expect(Object.keys(upgradesOnly.flagSets ?? {})).toEqual(['events']);
+    });
+
+    it('says a save_slot that names no save', () => {
+        expect(() => raw({ saveSlot: SA_SAVE.count })).toThrow(/save_slot 3/);
+        expect(() => raw({ saveSlot: -1 })).toThrow(/save_slot -1/);
     });
 
     it('names no act in a field, where act_current is its area', () => {
@@ -286,6 +315,14 @@ describe('saSource', () => {
         expect(state?.position).toEqual({ x: 12, y: 3, z: -40, headingDeg: 180, roomId: saRoomId(1, 0) });
     });
 
+    it('SA-07: sends the emblem bits and event flags, as shipped', () => {
+        const memory = fakeSaMemory(fakeSaRam({ saveEmblems: [[0, 4]], events: { 9: 1 } }));
+        const state = saSource.createSession(memory)?.poll();
+        expect(state).toBeTruthy();
+        expect(state?.flagSets?.['emblems']?.slice(0, 2)).toEqual([0, 4]);
+        expect(state?.flagSets?.['events']?.[9]).toBe(1);
+    });
+
     it('reads nothing while RAM can’t be read', () => {
         expect(pollWith(null)).toBeNull();
     });
@@ -299,6 +336,9 @@ describe('saSource', () => {
         ['the HUD', S.hud],
         ['the player slot', S.player_work],
         ["the player's task work", PLAYER_TASK],
+        ['the save slot', S.save_slot],
+        ["the played save's emblems", S.saves + SA_SAVE.emblems],
+        ['the event flags', S.event_flags],
     ])('reads nothing while %s can’t be read, rather than half a state', (_, address) => {
         expect(pollWith(BigInt(address))).toBeNull();
     });
