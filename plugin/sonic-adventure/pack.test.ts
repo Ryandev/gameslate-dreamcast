@@ -44,7 +44,7 @@ describe('saPack', () => {
     /* every HUD value is tracked now (evidence.ts): each shows where the HUD draws it and is
      * hidden where it doesn't (the score off a board run, the clock in a field) */
     it("SA-02: shows the HUD's values together, hiding the ones the HUD doesn't draw", () => {
-        const layouts = saPack.catalogue.inventoryLayouts ?? [];
+        const layouts = (saPack.catalogue.inventoryLayouts ?? []).filter(l => l.id === 'hud');
         expect(layouts).toEqual([
             {
                 kind: 'counters',
@@ -54,6 +54,24 @@ describe('saPack', () => {
                 hideMissing: true,
             },
         ]);
+    });
+});
+
+describe('the Inventory', () => {
+    it('SA-08: shows the Emblems out of 130, the characters and the upgrades, the checklist behind the count', () => {
+        const cat = saPack.catalogue;
+        expect(cat.counters.find(c => c.id === 'emblems')).toMatchObject({ label: 'Emblems', max: 130 });
+        const layout = (id: string) => (cat.inventoryLayouts ?? []).find(l => l.id === id);
+        expect(layout('progress')).toMatchObject({ kind: 'counters', counters: ['emblems'] });
+        expect(layout('characters')).toMatchObject({
+            kind: 'slotGrid',
+            slots: ['character-sonic', 'character-tails', 'character-knuckles', 'character-amy', 'character-e-102', 'character-big'],
+        });
+        const upgrades = layout('upgrades');
+        expect(upgrades?.kind === 'slotGrid' ? upgrades.slots : []).toHaveLength(13);
+        const emblems = cat.collectibles.find(s => s.id === 'emblems');
+        expect(emblems?.counter).toBe('emblems');
+        expect(emblems?.entries).toHaveLength(130);
     });
 });
 
@@ -81,9 +99,10 @@ describe('the README', () => {
         expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
         expect(item(/^\*\*Upgrades taken/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
+        expect(item(/^\*\*Stories and the other characters' emblems/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(2);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
         expect(item(/^\*\*The last story/)).toMatch(/Sonic's pins/);
-        expect(items).toHaveLength(11);
+        expect(items).toHaveLength(12);
     });
 });

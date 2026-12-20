@@ -33,14 +33,14 @@ map:
 panels:
   vitals: [rings, lives, time, score, act]
   inventory:
-    items: none
+    items: partial
     equipment: false
     counters: true
     icons: none
   missions:
-    main: false
-    side: false
-    collectibles: false
+    main: true
+    side: true
+    collectibles: true
   reference: []
   timelines: false
   ai:
@@ -141,6 +141,11 @@ rings, the lives and the score where the HUD draws one.
 | Emblem pins | the Map tab, Field emblems in the filter: the fields' emblems, gone once taken | built locally, taken read live |
 | Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
 | Item box pins | the Map tab, Item boxes (off at first): each box, named by what it holds | built locally |
+| Emblems | Inventory's Progress: the Emblems counter, out of 130; a tap opens every emblem, by group (each character's stages, Mini-games, Chao Race, Stories, Fields) | read live |
+| Characters | Inventory's Characters: each character, held once playable | read live |
+| Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
+| Stories | Missions, Stories: each character's story, open once they're playable, its stages ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
+| Stage emblems | Missions, each character's emblems: a mission per action stage, its C, B and A emblems as steps, each with what it asks | read live |
 
 ### Untracked
 
@@ -169,6 +174,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   flags read as the shared saves suggest, but no screen has shown a pin's upgrade taken.
 - **Not every upgrade has a pin:** Amy's two and a lure no act places aren't in any act's set
   file, so they have no pin; the stages' own emblems (the A, B and C missions) aren't pins.
+- **Stories and the other characters' emblems (untested):** the stories, the characters playable
+  and every character's stage emblems but Sonic's come from the decomp's flags and numbering; the
+  shared saves agree with them, but no screen has shown them yet.
 - **Item boxes** stay on the map after they're opened: the game keeps no record of them.
 - **The last story** shows Sonic's pins in Station Square and Mystic Ruins: the game places that
   story's own set files there, which aren't read yet.
@@ -184,7 +192,13 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
   against the screen. Left for now: two pictures don't yet justify a disc reader written from
   nothing.
-- **Not shown:** the Chao and missions (the stages' A, B and C emblems); the boss's health. On
+- **Not shown:** the Chao; the boss's health; the A mission's target time or rings (Missions
+  says "the stage's target time", which the game's `mission_times` holds per stage, not read);
+  the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
+  bosses among a story's steps (their names would tell what's ahead, and a step can't be held
+  back on its own), and the steps' order is the save's, not always the story's; pictures for
+  the Characters and Upgrades grids, which show names (no portrait or icon is built from the
+  disc yet). On
   the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
   objects the set files place are read for the pins, not for the ground);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
@@ -301,6 +315,12 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     empty clear; the count `v34162`'s File 1 showed matched its bits.
   - The event flags in the same dumps: every byte 0 or 1; every upgrade's flag and some lures'
     set in `v34162`, a few in `00000233`. Not yet matched to a screen (Caveats).
+  - The stories and emblems, from the same dumps (no new run; a screen run is on the
+    runsheet): in `v34162` every story's clear flag, the last story's and each story's emblem
+    set; in `00000233` the stories cleared (Sonic's, E-102's) are the ones whose story emblems are
+    set. Each other character's stage emblems agree with the decomp's numbering in both saves:
+    a stage's C emblem set exactly where that character's story records the stage cleared, and
+    no B or A without the C below it.
   - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
     map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
     second): every emblem and upgrade pin on the drawn ground.
@@ -312,5 +332,6 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
   field emblem pinned by its bit), `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
-  flags' conditions), and
+  flags' conditions), `progress.test.ts` (each emblem's number, the flags, what each grade asks),
+  `missions.test.ts` (every emblem once, the stories and stage missions), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).

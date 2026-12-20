@@ -9,6 +9,7 @@ import {
     SA_TASK_WORK as W,
 } from './addresses.js';
 import { EMBLEM_SET, EVENT_SET } from './pins.js';
+import { SA_ITEM_FLAGS } from './progress.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
 import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
 import { hasLand, saRoomId } from './rooms.js';
@@ -281,8 +282,22 @@ const byteList = (bytes: Bytes): number[] => {
 function saFlagSets(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Pick<GameState, 'flagSets'> {
     const sets: Record<string, number[]> = {};
     if (tracked.has('emblems')) sets[EMBLEM_SET] = byteList(raw.emblems);
-    if (tracked.has('upgrades')) sets[EVENT_SET] = byteList(raw.events);
+    if (tracked.has('events')) sets[EVENT_SET] = byteList(raw.events);
     return Object.keys(sets).length ? { flagSets: sets } : {};
+}
+
+/** The Emblems counter: the game counts every set bit of the save's emblems. */
+function emblemCount(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
+    if (!tracked.has('emblems')) return {};
+    let count = 0;
+    for (const byte of byteList(raw.emblems)) for (let b = byte; b !== 0; b >>= 1) count += b & 1;
+    return { emblems: count };
+}
+
+/** The characters playable and the upgrades taken, as Inventory's items (progress.ts). */
+function saInventory(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Pick<GameState, 'inventory'> {
+    if (!tracked.has('events')) return {};
+    return { inventory: SA_ITEM_FLAGS.filter(([, flag]) => raw.events.readUInt8(flag) !== 0).map(([id]) => id) };
 }
 
 /** The state for one read: the groups `tracked` leaves out aren't in it (unknown, not 0). */
@@ -316,8 +331,9 @@ export function saState(
         locationId: stagePlaceId(raw.stage),
         ...(variant !== undefined ? { variant } : {}),
         position: tracked.has('position') ? saPosition(raw) : null,
-        counters,
+        counters: { ...counters, ...emblemCount(raw, tracked) },
         ...saFlagSets(raw, tracked),
+        ...saInventory(raw, tracked),
         objectives: {},
         flags: {},
     };

@@ -42,3 +42,9 @@ are available too" (2026-12-20):
   taken, an upgrade or lure is shown only to the character it's for, and a pin one character's
   set file places and another's doesn't is hidden while the other is played. Item boxes, which
   come back, stay. (2026-12-20)
+- **SA-08** Inventory shows the Emblems counter (out of 130, every emblem the played save holds),
+  the characters playable and the upgrades taken; its checklist lists each of the 130 emblems
+  once, by its save bit. Missions shows each character's story, open once they're playable, its
+  stages (not its bosses) ticked as the event flags record them cleared, and the last story once
+  all six have ended; and for each character a mission per action stage with emblems, its C, B
+  and A emblems as steps in the order a run wins them, each saying what it asks. (2026-12-20)

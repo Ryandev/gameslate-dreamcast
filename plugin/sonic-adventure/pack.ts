@@ -1,10 +1,13 @@
 import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
+import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSION_SECTIONS, SA_MISSIONS } from './missions.js';
 import { getPlaceName } from './places.js';
+import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.js';
+import { SA_UPGRADES } from './pins.js';
 import { CHARACTER_NAMES, SA_CHARACTERS, SA_GAME_ID } from './source.js';
 
 const catalogue: Catalogue = {
-    items: [],
+    items: SA_ITEMS,
     counters: [
         { id: 'rings', label: 'Rings' },
         { id: 'lives', label: 'Lives' },
@@ -13,6 +16,8 @@ const catalogue: Catalogue = {
         { id: 'act', label: 'Act' },
         /* only a character number the game has no character for (source.ts, findSaCharacter) */
         { id: 'character', label: 'Character' },
+        /* the save's emblems, every bit as the game counts them */
+        { id: 'emblems', label: 'Emblems', max: EMBLEM_TOTAL },
     ],
     variants: SA_CHARACTERS.map(id => ({ id, label: CHARACTER_NAMES[id] })),
     flagSets: [EMBLEM_SET, EVENT_SET],
@@ -25,9 +30,13 @@ const catalogue: Catalogue = {
             counters: ['rings', 'lives', 'time', 'score'],
             hideMissing: true,
         },
+        { kind: 'counters', id: 'progress', title: 'Progress', counters: ['emblems'] },
+        { kind: 'slotGrid', id: 'characters', title: 'Characters', columns: 3, slots: SA_STORY_CHARACTERS.map(characterItemId) },
+        { kind: 'slotGrid', id: 'upgrades', title: 'Upgrades', columns: 3, slots: SA_UPGRADES.map(u => upgradeItemId(u.name)) },
     ],
-    missions: [],
-    collectibles: [],
+    missions: SA_MISSIONS,
+    missionSections: SA_MISSION_SECTIONS,
+    collectibles: [{ id: 'emblems', title: 'Emblems', noun: 'Emblem', counter: 'emblems', entries: emblemEntries() }],
     reference: [],
     chips: [],
     pinRules: [],

@@ -24,19 +24,22 @@ export const SA_PIN_CATEGORIES = [
 /** emblem.c's emblem_step: the first of each field's four pickups' emblem numbers, by the stage
  * the pickup is placed in (a field's later stage numbers take its first's; the Past takes Mystic
  * Ruins'). The Egg Carrier's inside (32) isn't among its cases, so takes the default. */
+/** emblem.c's default: any other stage takes Station Square's. */
+const DEFAULT_FIELD_EMBLEM = 118;
 const FIELD_EMBLEMS: ReadonlyMap<number, number> = new Map([
-    [26, 118],
-    [27, 118],
-    [28, 118],
+    [26, DEFAULT_FIELD_EMBLEM],
+    [27, DEFAULT_FIELD_EMBLEM],
+    [28, DEFAULT_FIELD_EMBLEM],
     [29, 122],
     [30, 122],
     [31, 122],
     [33, 126],
     [34, 126],
 ]);
-/** emblem.c's default: any other stage takes Station Square's. */
-const DEFAULT_FIELD_EMBLEM = 118;
-const FIELD_EMBLEM_PICKUPS = 4;
+export const FIELD_EMBLEM_PICKUPS = 4;
+/** Each field's first emblem number, for the Emblems checklist: Station Square, the Egg Carrier,
+ * Mystic Ruins. */
+export const FIELD_FIRST_EMBLEMS = { stationSquare: DEFAULT_FIELD_EMBLEM, eggCarrier: 122, mysticRuins: 126 } as const;
 
 export const emblemBit = (n: number): Condition => ({ bit: { set: EMBLEM_SET, index: n >> 3, mask: 1 << (n & 7) } });
 /** event_flag_check's test: the flag's byte isn't 0. */

@@ -26,7 +26,7 @@ date; `yarn gameslate-plugin support plugin --built dist/dreamcast --write` rewr
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [Sonic Adventure](plugin/sonic-adventure/README.md) | `MK-51000.V1.005` (shared saves) | 2D surfaces · per-room | pan/zoom | player (heading+room) | items, auto-hide | counters; no missions | — |
+| [Sonic Adventure](plugin/sonic-adventure/README.md) | `MK-51000.V1.005` (shared saves) | 2D surfaces · per-room | pan/zoom | player (heading+room) | items, auto-hide | items (partial); missions (main+side+collectibles) | — |
 
 <!-- gameslate:support-table:end -->
 

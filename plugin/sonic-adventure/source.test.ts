@@ -72,7 +72,7 @@ describe('saState', () => {
             variant: 'tails',
         });
         /* an action stage's HUD draws no score: the game keeps it for the results alone */
-        expect(state.counters).toEqual({ act: 2, rings: 42, lives: 5, time: 62_500 });
+        expect(state.counters).toEqual({ act: 2, rings: 42, lives: 5, time: 62_500, emblems: 0 });
     });
 
     /* hud.c's hud_draw_timer: a board run (board.c's board_active) draws the score in the clock's
@@ -154,8 +154,34 @@ describe('saState', () => {
         expect(state.flagSets).toBeUndefined();
         const emblemsOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['emblems']));
         expect(Object.keys(emblemsOnly.flagSets ?? {})).toEqual(['emblems']);
-        const upgradesOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['upgrades']));
-        expect(Object.keys(upgradesOnly.flagSets ?? {})).toEqual(['events']);
+        const eventsOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['events']));
+        expect(Object.keys(eventsOnly.flagSets ?? {})).toEqual(['events']);
+    });
+
+    it('SA-08: counts every emblem bit of the played save, as the game counts them', () => {
+        const first = [0xff, 0xff];
+        const second = [0b1011, 0, 0, 0x80, ...Array.from({ length: 12 }, () => 0), 0x01];
+        const state = stateOf({ saveSlot: 1, saveEmblems: [first, second] });
+        expect(state.counters?.['emblems']).toBe(5);
+    });
+
+    it('SA-08: holds the characters playable and the upgrades taken as their event flags say', () => {
+        /* Sonic and Amy playable (65, 68), the Crystal Ring taken (142, a byte of 2), the Long Hammer not */
+        const state = stateOf({ events: { 65: 1, 68: 1, 142: 2, 349: 1 } });
+        expect(state.inventory).toEqual(['character-sonic', 'character-amy', 'upgrade-crystal-ring']);
+    });
+
+    it('SA-08: leaves out the count and the items until their groups ship', () => {
+        const state = saState(raw({ saveEmblems: [[1]], events: { 65: 1 } }), 1, new Set(['position']));
+        expect(state.locationId).toBe('emerald-coast');
+        expect(state.counters).not.toHaveProperty('emblems');
+        expect(state.inventory).toBeUndefined();
+        const eventsOnly = saState(raw({ saveEmblems: [[1]], events: { 65: 1 } }), 1, new Set(['events']));
+        expect(eventsOnly.inventory).toEqual(['character-sonic']);
+        expect(eventsOnly.counters).not.toHaveProperty('emblems');
+        const emblemsOnly = saState(raw({ saveEmblems: [[1]], events: { 65: 1 } }), 1, new Set(['emblems']));
+        expect(emblemsOnly.inventory).toBeUndefined();
+        expect(emblemsOnly.counters?.['emblems']).toBe(1);
     });
 
     it('says a save_slot that names no save', () => {
@@ -217,7 +243,7 @@ describe('saState', () => {
         expect(state.locationId).toBe(`stage-${stage}`);
         expect(state.variant).toBe('tails');
         /* no act or clock: a stage with no stage has no known kind */
-        expect(state.counters).toEqual({ rings: 7, lives: 4 });
+        expect(state.counters).toEqual({ rings: 7, lives: 4, emblems: 0 });
     });
 
     it('SA-04: shows a character that is none by its number, keeping the rest of the state', () => {

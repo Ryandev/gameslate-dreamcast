@@ -1,0 +1,213 @@
+import { SA_UPGRADES } from './pins.js';
+import type { SaCharacter } from './source.js';
+
+/*
+ * What the save says of a player's progress, from reshaped/sonic-adventure (facts only):
+ * src/progress/emblem.c (each emblem's number: the action stages' missions, the mini-games', the
+ * Chao Race's, the stories'), src/progress/progress.h (the event flags: who is playable, whose
+ * story has ended, which of a story's stages it has cleared), src/hud/hud.c's
+ * mission_check_action and src/player/race.c (what each grade asks: Tails races a faster rival
+ * for A), modules/al_race (the race's emblems) and modules/summary/staff_roll.c (a story's
+ * emblem as its credits end).
+ */
+
+/** The six characters with a story, in the game's order (progress.h's PLAYABLE and CLEAR flags,
+ * staff_roll.c's story order but Big before E-102 there, which the emblems don't follow). */
+export const SA_STORY_CHARACTERS = ['sonic', 'tails', 'knuckles', 'amy', 'e-102', 'big'] as const satisfies readonly SaCharacter[];
+export type SaStoryCharacter = (typeof SA_STORY_CHARACTERS)[number];
+
+/** progress.h: FLAG_PLAYABLE_SONIC (65) to FLAG_PLAYABLE_BIG (70), FLAG_CLEAR_SONIC (72) to
+ * FLAG_CLEAR_BIG (77), in SA_STORY_CHARACTERS' order. */
+const FLAG_PLAYABLE_FIRST = 65;
+const FLAG_CLEAR_FIRST = 72;
+export const playableFlag = (c: SaStoryCharacter): number => FLAG_PLAYABLE_FIRST + SA_STORY_CHARACTERS.indexOf(c);
+export const storyClearFlag = (c: SaStoryCharacter): number => FLAG_CLEAR_FIRST + SA_STORY_CHARACTERS.indexOf(c);
+/** FLAG_ALL_CLEAR: each of the six stories has ended; FLAG_CLEAR_LAST: the last story has. */
+export const FLAG_ALL_CLEAR = 71;
+export const FLAG_CLEAR_LAST = 78;
+
+/** progress.h's FLAG_<character>_CLEAR_<stage>: the stages each story records cleared, by stage
+ * number (stage.h's STAGE_ ids), in flag order. */
+export const SA_STORY_CLEARS: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonly [number, number]>>> = {
+    sonic: [
+        [1, 166],
+        [2, 167],
+        [9, 168],
+        [3, 169],
+        [4, 170],
+        [5, 171],
+        [8, 172],
+        [6, 173],
+        [7, 174],
+        [10, 175],
+        [15, 176],
+        [17, 177],
+        [18, 178],
+        [20, 179],
+        [22, 180],
+        [36, 181],
+        [37, 182],
+    ],
+    tails: [
+        [2, 225],
+        [9, 226],
+        [4, 227],
+        [8, 228],
+        [6, 229],
+        [38, 230],
+        [17, 231],
+        [21, 232],
+        [20, 233],
+        [36, 234],
+        [37, 235],
+        [1, 236],
+        [5, 237],
+    ],
+    knuckles: [
+        [9, 287],
+        [4, 288],
+        [5, 289],
+        [7, 290],
+        [16, 291],
+        [18, 292],
+        [17, 293],
+        [6, 294],
+    ],
+    amy: [
+        [3, 342],
+        [12, 343],
+        [10, 344],
+        [23, 345],
+    ],
+    'e-102': [
+        [1, 411],
+        [2, 412],
+        [5, 413],
+        [12, 414],
+        [10, 415],
+        [24, 416],
+        [25, 417],
+    ],
+    big: [
+        [1, 469],
+        [12, 470],
+        [3, 471],
+        [8, 472],
+        [18, 473],
+    ],
+};
+
+/** The save's mission grades: A is the hardest. */
+export const SA_GRADES = ['A', 'B', 'C'] as const;
+export type SaGrade = (typeof SA_GRADES)[number];
+/** A grade's emblem lies this far past A's: B one block of 32 on, C two. */
+const GRADE_BLOCK = 32;
+
+/** Each story character's action stages with emblems, in emblem order, and the stage's A emblem
+ * (B and C a block on each): the save's emblem numbers, as the decomp lays them out. */
+const STAGE_EMBLEMS: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonly [number, number]>>> = {
+    sonic: [
+        [1, 0],
+        [2, 1],
+        [3, 2],
+        [4, 3],
+        [5, 4],
+        [6, 5],
+        [7, 6],
+        [8, 7],
+        [9, 8],
+        [10, 9],
+    ],
+    tails: [
+        [2, 10],
+        [4, 11],
+        [6, 12],
+        [8, 13],
+        [9, 14],
+    ],
+    knuckles: [
+        [4, 15],
+        [5, 16],
+        [6, 17],
+        [7, 18],
+        [9, 19],
+    ],
+    amy: [
+        [3, 20],
+        [10, 21],
+        [12, 22],
+    ],
+    'e-102': [
+        [1, 23],
+        [2, 24],
+        [5, 25],
+        [10, 26],
+        [12, 27],
+    ],
+    big: [
+        [1, 28],
+        [3, 29],
+        [8, 30],
+        [12, 31],
+    ],
+};
+
+/** A character's action stages with emblems, in stage order. */
+export const emblemStages = (c: SaStoryCharacter): number[] => STAGE_EMBLEMS[c].map(([stage]) => stage);
+
+/** A character's emblem for a grade on an action stage. Throws for a stage with none. */
+export function stageEmblem(c: SaStoryCharacter, stage: number, grade: SaGrade): number {
+    const found = STAGE_EMBLEMS[c].find(([s]) => s === stage);
+    if (!found) throw new Error(`${c} has no emblems in stage ${stage}`);
+    return found[1] + SA_GRADES.indexOf(grade) * GRADE_BLOCK;
+}
+
+/** The mini-games' emblems, A then B (they have no C), by stage: Twinkle Circuit, Sky Chase's
+ * two acts, Sand Hill, Hedgehog Hammer. */
+export const SA_MINIGAME_EMBLEMS: ReadonlyArray<readonly [number, number, number]> = [
+    [35, 96, 101],
+    [36, 97, 102],
+    [37, 98, 103],
+    [38, 99, 104],
+    [0, 100, 105],
+];
+/** The Chao Race's emblems, one per race, in race order. */
+export const SA_RACE_EMBLEMS: readonly number[] = [106, 107, 108, 109, 110];
+/** Each story's emblem, given as its credits end, and the last story's. */
+export const SA_STORY_EMBLEMS: Readonly<Record<SaStoryCharacter | 'last', number>> = {
+    sonic: 111,
+    tails: 112,
+    knuckles: 113,
+    amy: 114,
+    'e-102': 115,
+    big: 116,
+    last: 117,
+};
+
+/** What each grade asks of a character on an action stage (hud.c's mission_check_action, the
+ * US branch), in plain words: a run wins only the next grade it lacks, C first. */
+export function gradeGoal(character: SaStoryCharacter, grade: SaGrade): string {
+    switch (grade) {
+        case 'C':
+            return 'Clear the stage.';
+        case 'B':
+            if (character === 'knuckles') return 'Clear it without taking a hint.';
+            if (character === 'big') return 'Catch a fish weighing 1000 or more.';
+            return 'Clear it with 50 rings or more.';
+        case 'A':
+            if (character === 'tails') return 'Win the race against a faster rival.';
+            if (character === 'big') return 'Catch a fish weighing 2000 or more.';
+            if (character === 'e-102') return 'Clear it with more time left than the target.';
+            return "Clear it inside the stage's target time.";
+    }
+}
+
+/** Inventory's item ids: a character, held while playable; an upgrade, held once taken. */
+export const characterItemId = (c: SaStoryCharacter): string => `character-${c}`;
+export const upgradeItemId = (name: string): string => `upgrade-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
+/** Each item and the event flag that says it's held. */
+export const SA_ITEM_FLAGS: ReadonlyArray<readonly [string, number]> = [
+    ...SA_STORY_CHARACTERS.map(c => [characterItemId(c), playableFlag(c)] as const),
+    ...SA_UPGRADES.map(u => [upgradeItemId(u.name), u.flag] as const),
+];

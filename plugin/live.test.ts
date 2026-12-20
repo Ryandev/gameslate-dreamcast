@@ -48,13 +48,13 @@ it(
             variant: 'knuckles',
         });
         /* the shipped groups: lives tracked; no score off a board mini game (the HUD draws none) */
-        expect(state?.counters).toEqual({ act: 2, rings: 12, lives: 4, time: 5000 });
+        expect(state?.counters).toEqual({ act: 2, rings: 12, lives: 4, time: 5000, emblems: 0 });
         const board = plugin.live.sources[0]
             ?.createSession(
                 fakeSaMemory(fakeSaRam({ gameMode: 9, stage: 38, menuTrial: 1, score: 30 })),
             )
             ?.poll();
-        expect(board?.counters).toEqual({ act: 1, rings: 0, lives: 4, score: 30 });
+        expect(board?.counters).toEqual({ act: 1, rings: 0, lives: 4, score: 30, emblems: 0 });
         expect(plugin.live.packs.map(p => p.id)).toEqual(['sonic-adventure']);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
