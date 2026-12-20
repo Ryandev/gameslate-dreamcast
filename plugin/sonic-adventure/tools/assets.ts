@@ -7,12 +7,14 @@ import { SA_STAGES, type SaPlace } from '../places.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.js';
 import { actLayer, actMap, placeLocation } from './maps.js';
+import { ENEMIES_ASSET } from '../enemies.js';
+import { enemyNotes, enemyStages } from './bestiary.js';
 import { actPins, type SetFiles } from './pins.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
- * pinned from its set files.
+ * pinned from its set files; and Ref's Enemies, the enemies each place's set files place.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -151,13 +153,20 @@ export function saExtractor(): AssetExtractor {
         listAssets(inputs: readonly InputFile[]): AssetList {
             if (!memoriesFor(inputs)) return { assets: [], notes: [noDisc(inputs)] };
             return {
-                assets: mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
+                assets: [
+                    ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
+                    { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
+                ],
                 notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
             };
         },
         buildAsset(id: string, inputs: readonly InputFile[]): AssetOutput[] {
             const disc = memoriesFor(inputs);
             if (!disc) throw new Error(noDisc(inputs));
+            if (id === ENEMIES_ASSET) {
+                const notes = enemyNotes(enemyStages(disc.memOf, disc.files, SA_LAND_ACTS));
+                return [{ kind: 'notes', id: ENEMIES_ASSET, json: JSON.stringify(notes) }];
+            }
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
             return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);

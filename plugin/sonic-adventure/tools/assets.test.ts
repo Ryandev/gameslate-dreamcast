@@ -2,7 +2,9 @@ import type { FloorplanDrawing, LocationMeta } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
+import { ActorNotesFileSchema } from '@gameslate/sdk';
 import { SA_STEPS } from './sets.js';
+import { ENEMIES_NOTES_FILE, SA_ENEMIES } from '../enemies.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { SA_STAGES } from '../places.js';
 import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
@@ -24,7 +26,7 @@ const shapes = (d: FloorplanDrawing | undefined) => JSON.stringify(d);
 describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {
         const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
-        expect(list.assets.map(a => a.id)).toEqual(mapPlaces().map(p => `map.${p.place.id}`));
+        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies']);
         expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast' });
         expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
     });
@@ -147,5 +149,24 @@ describe('one run', () => {
         run.buildAsset('map.windy-valley', counted);
         /* Windy Valley's module only */
         expect(reads).toBe(once + 1);
+    });
+});
+
+describe("Ref's Enemies", () => {
+    it('SA-09: builds the notes file the pack reads, naming each enemy a set file places', () => {
+        const rhinotank = SA_ENEMIES.find(e => e.name === 'Rhinotank');
+        if (!rhinotank) throw new Error('no Rhinotank');
+        const steps = rhinotank.steps.map(s => s.step);
+        const files = fakeSaFiles(new Map([[1, [[floor(0)], [floor(10)], [floor(20)]]]]), [
+            { stage: 1, act: 2, steps, files: { 'SONICADV/SET0102S.BIN': [{ kind: 0, pos: [0, 0, 0] }] } },
+        ]);
+        const outputs = saExtractor().buildAsset('enemies', fakeDisc({ files }));
+        expect(outputs.map(o => o.kind)).toEqual(['notes']);
+        const [out] = outputs;
+        if (out?.kind !== 'notes') throw new Error('no notes');
+        expect(`notes/${out.id}.json`).toBe(ENEMIES_NOTES_FILE);
+        const notes = ActorNotesFileSchema.parse(JSON.parse(out.json));
+        expect(Object.keys(notes.actors)).toEqual(['rhinotank']);
+        expect(notes.actors['rhinotank']?.stats?.[0]).toEqual({ label: 'Where', value: 'Emerald Coast' });
     });
 });

@@ -41,11 +41,11 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: []
+  reference: [enemies]
   timelines: false
   ai:
     stateFacts: true
-    chips: false
+    chips: true
     curatedHints: false
     wayfindNudges: false
 ---
@@ -126,7 +126,9 @@ Trial menu's Mini Game. Elsewhere the game keeps the score for the results scree
 app shows none.
 Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
 Menus and nothing of a stage shows. The AI is told the place and act, the character, the
-rings, the lives and the score where the HUD draws one.
+rings, the lives and the score where the HUD draws one; and, from the played save, the emblem
+count, the played character's next emblem in this stage and what it asks, or how many of a
+field's emblems are left.
 
 ### Feature checks
 
@@ -146,6 +148,8 @@ rings, the lives and the score where the HUD draws one.
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, its C, B and A emblems as steps, each with what it asks | read live |
+| Enemies | Ref, Enemies: each enemy the stages place, where it turns up, and a tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
 
 ### Untracked
 
@@ -192,6 +196,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
   against the screen. Left for now: two pictures don't yet justify a disc reader written from
   nothing.
+- **Not shown:** in Ref, enemies the guides don't agree on a name for (the flier that sends a
+  grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
+  rivals among them), and enemies the code makes rather than the set files place; no pictures
+  (the disc's textures aren't built); which enemies you've met (the game keeps no record).
 - **Not shown:** the Chao; the boss's health; the A mission's target time or rings (Missions
   says "the stage's target time", which the game's `mission_times` holds per stage, not read);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
@@ -321,6 +329,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     set. Each other character's stage emblems agree with the decomp's numbering in both saves:
     a stage's C emblem set exactly where that character's story records the stage cleared, and
     no B or A without the C below it.
+  - The enemies (2026-12-20, offline): each act's set files and object lists read from the
+    disc's copies in the scratchpad, every enemy in the table found placed, each by the step
+    the decomp's US symbols name (`tools/disc.test.ts`, SA-09).
   - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
     map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
     second): every emblem and upgrade pin on the drawn ground.
@@ -333,5 +344,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   field emblem pinned by its bit), `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
   flags' conditions), `progress.test.ts` (each emblem's number, the flags, what each grade asks),
-  `missions.test.ts` (every emblem once, the stories and stage missions), and
+  `missions.test.ts` (every emblem once, the stories and stage missions), `enemies.test.ts` and
+  `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
+  list from a hand-made act), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).

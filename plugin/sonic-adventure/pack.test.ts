@@ -1,7 +1,8 @@
 import fs from 'node:fs';
-import type { GameState } from '@gameslate/sdk';
+import { evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
+import { SA_STORY_CHARACTERS } from './progress.js';
 
 const state = (over: Partial<GameState>): GameState => ({
     phase: 'in_stage',
@@ -37,6 +38,72 @@ describe('describeState', () => {
         ['a character it has no name for', { variant: 'shadow' }, /no character shadow/],
     ])('says %s, rather than leave it out', (_, over, why) => {
         expect(() => describeState(state(over))).toThrow(why);
+    });
+});
+
+const bits = (...ns: number[]) => {
+    const bytes = Array.from({ length: 17 }, () => 0);
+    for (const n of ns) bytes[n >> 3] = (bytes[n >> 3] ?? 0) | (1 << (n & 7));
+    return bytes;
+};
+
+describe('describeState, the emblems here (SA-10)', () => {
+    it.each([
+        [
+            "Knuckles in Casinopolis with its C won: B next, and what it asks",
+            { locationId: 'casinopolis', variant: 'knuckles', counters: { emblems: 1 }, flagSets: { emblems: bits(83) } },
+            ['1 of 130 emblems', "Knuckles' next emblem in Casinopolis is B: clear it without taking a hint"],
+        ],
+        [
+            'Sonic in Emerald Coast with none: C next',
+            { variant: 'sonic', counters: { emblems: 0 }, flagSets: { emblems: bits() } },
+            ['0 of 130 emblems', "Sonic's next emblem in Emerald Coast is C: clear the stage"],
+        ],
+        [
+            'Big in Emerald Coast with all three',
+            { variant: 'big', counters: { emblems: 3 }, flagSets: { emblems: bits(28, 60, 92) } },
+            ['3 of 130 emblems', "Big has all three of Emerald Coast's emblems"],
+        ],
+        [
+            'Tails in Emerald Coast, where he has no emblems',
+            { variant: 'tails', counters: { emblems: 0 }, flagSets: { emblems: bits() } },
+            ['0 of 130 emblems'],
+        ],
+        [
+            "the Egg Carrier with two of its field emblems taken",
+            { locationId: 'egg-carrier', variant: 'amy', counters: { emblems: 2 }, flagSets: { emblems: bits(122, 125) } },
+            ['2 of 130 emblems', "2 of Egg Carrier's 4 field emblems left (the Map's Field emblems show where)"],
+        ],
+        [
+            "Station Square with one of its field emblems taken, the bits either side of its four not counted",
+            { locationId: 'station-square', variant: 'sonic', counters: { emblems: 3 }, flagSets: { emblems: bits(117, 118, 122) } },
+            ['3 of 130 emblems', "3 of Station Square's 4 field emblems left (the Map's Field emblems show where)"],
+        ],
+        [
+            "Mystic Ruins with two of its field emblems taken, the one before its four not counted",
+            { locationId: 'mystic-ruins', variant: 'big', counters: { emblems: 3 }, flagSets: { emblems: bits(125, 126, 129) } },
+            ['3 of 130 emblems', "2 of Mystic Ruins' 4 field emblems left (the Map's Field emblems show where)"],
+        ],
+        ['no emblems read', { variant: 'sonic' }, []],
+        ['the Past, which places none of its own', { locationId: 'the-past', variant: 'sonic', counters: { emblems: 0 }, flagSets: { emblems: bits() } }, ['0 of 130 emblems']],
+    ])('tells the AI %s', (_, over, lines) => {
+        const all = describeState(state(over));
+        expect(all.filter(l => /emblem/.test(l))).toEqual(lines);
+    });
+});
+
+describe('the chat chips (SA-10)', () => {
+    const chips = saPack.catalogue.chips;
+    it("offers the next emblem in play, and each character's own chip only to them", () => {
+        const next = chips.find(c => c.id === 'next-emblem');
+        for (const variant of SA_STORY_CHARACTERS) expect(evaluate(next?.when ?? { flag: 'x' }, state({ variant })), variant).toBe('met');
+        /* only a met condition offers a chip (sdk chips.ts): in the menus no character is read */
+        expect(evaluate(next?.when ?? { flag: 'x' }, state({ locationId: 'menus' }))).not.toBe('met');
+        const knuckles = chips.find(c => c.id === 'needs-knuckles');
+        expect(knuckles?.label).toBe('What does Knuckles need here?');
+        expect(evaluate(knuckles?.when ?? { flag: 'x' }, state({ variant: 'knuckles' }))).toBe('met');
+        expect(evaluate(knuckles?.when ?? { flag: 'x' }, state({ variant: 'sonic' }))).toBe('unmet');
+        expect(chips.filter(c => c.id.startsWith('needs-'))).toHaveLength(6);
     });
 });
 

@@ -1,10 +1,29 @@
 import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
+import { ENEMIES_NOTES_FILE } from './enemies.js';
+import { emblemFacts } from './facts.js';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
 import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSION_SECTIONS, SA_MISSIONS } from './missions.js';
 import { getPlaceName } from './places.js';
 import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.js';
 import { SA_UPGRADES } from './pins.js';
 import { CHARACTER_NAMES, SA_CHARACTERS, SA_GAME_ID } from './source.js';
+
+/* the chat's chips: in play (a character is read), the next emblem here; and what the played
+ * character has to do, each chip offered only to its own character */
+const SA_CHIPS: Catalogue['chips'] = [
+    {
+        id: 'next-emblem',
+        label: 'Next emblem here?',
+        prompt: 'Which emblem can I win next here, and what does it ask of me?',
+        when: { any: SA_STORY_CHARACTERS.map(variant => ({ variant })) },
+    },
+    ...SA_STORY_CHARACTERS.map(c => ({
+        id: `needs-${c}`,
+        label: `What does ${CHARACTER_NAMES[c]} need here?`,
+        prompt: `I'm playing as ${CHARACTER_NAMES[c]}. What is my goal here, and how do I reach it?`,
+        when: { variant: c },
+    })),
+];
 
 const catalogue: Catalogue = {
     items: SA_ITEMS,
@@ -38,13 +57,24 @@ const catalogue: Catalogue = {
     missionSections: SA_MISSION_SECTIONS,
     collectibles: [{ id: 'emblems', title: 'Emblems', noun: 'Emblem', counter: 'emblems', entries: emblemEntries() }],
     reference: [],
-    chips: [],
+    chips: SA_CHIPS,
+    /* Ref's Enemies: the enemies the player's own disc places, each with where it's met
+     * (tools/bestiary.ts). The game keeps no record of enemies met, so none has a seenWhen */
+    actorNotes: {
+        file: ENEMIES_NOTES_FILE,
+        reference: {
+            id: 'enemies',
+            title: 'Enemies',
+            intro: "Where each enemy turns up. To see their names, set Settings → Spoilers to Everything.",
+        },
+    },
     pinRules: [],
     /* the map's pins from each act's set files (tools/pins.ts) */
     pinCategories: SA_PIN_CATEGORIES.map(c => ({ ...c })),
 };
 
-/** Where the player is, for the AI: the place and act, who, then what the HUD shows. */
+/** Where the player is, for the AI: the place and act, who, what the HUD shows, then the
+ * emblems here (facts.ts). */
 export function describeState(state: GameState): string[] {
     const c = state.counters ?? {};
     const place = getPlaceName(state.locationId);
@@ -59,6 +89,7 @@ export function describeState(state: GameState): string[] {
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
+        ...emblemFacts(state, place),
     ];
 }
 

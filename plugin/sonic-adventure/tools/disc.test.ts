@@ -9,6 +9,8 @@ import { SA_CHARACTERS } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
 import type { SetFiles } from './pins.js';
 import { eventFlag, SA_UPGRADES } from '../pins.js';
+import { SA_ENEMIES } from '../enemies.js';
+import { enemyStages } from './bestiary.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
 
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
@@ -93,5 +95,16 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         }
         expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
         expect(pins.some(p => p.category === 'item-boxes' && p.hiddenWhen !== undefined)).toBe(true);
+    });
+
+    it('SA-09: finds every enemy in the table placed somewhere on the disc, each by a step its stage lists', () => {
+        const met = enemyStages(stage => stageMemory(folder, stage), folderFiles(folder), SA_LAND_ACTS);
+        expect([...met.keys()].map(e => e.name).sort()).toEqual(SA_ENEMIES.map(e => e.name).sort());
+        for (const enemy of SA_ENEMIES) {
+            for (const s of enemy.steps) {
+                /* a module's step is met only in its own stage */
+                if (s.stage !== undefined) expect(met.get(enemy), enemy.name).toContain(s.stage);
+            }
+        }
     });
 });
