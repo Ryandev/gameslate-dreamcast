@@ -17,3 +17,8 @@ Set the variables in `.env.local` and export them before a run:
 `docs/emulator-driving.md` (in the core repo)); a PS1 game replays a TAS in BizHawk where
 TASVideos has a movie for it (pokes and presses too), and has attract runs (no pokes or presses)
 where it hasn't.
+
+Sonic Adventure's menus, for a recipe: after A on a character in the Trial's character select,
+the character poses for more than 5 s before the stage list opens, so a shot 5 s after the pick
+shows the character select (sa4-targets-1 missed Emerald Coast's panel that way, 2026-12-21; its
+next Down, 3 s later, moved the open list on). Wait 10 s before the first shot.
