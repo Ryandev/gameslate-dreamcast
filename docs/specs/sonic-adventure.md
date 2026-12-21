@@ -3,9 +3,10 @@
 From Ryandev/gameslate-dreamcast#1 ("phase and location at least, then whatever the evidence
 backs"), the maintainer, 2026-12-14.
 
-- **SA-01** The app says where the game is: the logo and the attract demos (a demo is the title's
-  loop, not the player's play), the menus, a movie or a stage's event, loading, or a stage in
-  play; a game mode the game has no value for is refused, never guessed. (#1, 2026-12-14)
+- **SA-01** The app says where the game is: the logo, the title screen and the attract demos (a
+  demo is the title's loop, not the player's play), the menus, a movie or a stage's event,
+  loading, or a stage in play; a game mode the game has no value for is refused, never guessed.
+  (#1, 2026-12-14; the title screen apart from the menus, 2026-12-21)
 - **SA-02** In a stage the app names the stage and act and who is played, and shows the HUD's
   rings, lives, time and score, each only once its evidence ships (unknown otherwise, never 0) and
   the time, score and act only where the game has them (no clock in a field, Sky Chase or for

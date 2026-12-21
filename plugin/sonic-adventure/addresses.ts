@@ -83,6 +83,32 @@ export const SA_HUD = {
     bytes: 0x17,
 } as const;
 
+/** The menus' own task, in ADVERTISE.PRS (the menus' module, loaded for GAME_MODE_MENU and
+ * GAME_MODE_MENU_RUN only; in other modes these bytes are another module's): advertise_task from
+ * config/us/advertise/symbols.txt, a struct task * (src/system/task.h) whose extra holds a
+ * struct advertise_work (modules/advertise/screen.h). The offsets by offsetof over the decomp's
+ * headers (gcc -m32, REGION_US, 2026-12-21); 0x2c is also the decomp's own note on
+ * advertise_task_step's load, MOV.L @(44,R4). */
+export const SA_ADVERTISE = {
+    advertise_task: 0x8c9610cc,
+    /* struct task's extra */
+    task_extra: 0x2c,
+    /* struct advertise_work's screen (int): the screen the menus are at, SCREEN_CLOSE on as they close */
+    screen: 0x4,
+    /* its last_screen (int): the screen before, the one fading out as the menus close */
+    last_screen: 0x8,
+} as const;
+
+/** enum screen (modules/advertise/screen.h, US), the values the pack tells apart. The card
+ * screen is the game's title (card_screen.h); RAM's screen_creates table (0x8c941300) holds
+ * card_screen_create (0x8c9094e0) at index 6 in the shared saves' Emblem Results dumps. */
+export const SA_SCREENS = {
+    CARD: 6,
+    CLOSE: 14,
+    CLOSED: 15,
+    DONE: 16,
+} as const;
+
 /** enum game_mode, the US branch of src/main.h. */
 export const SA_GAME_MODES = {
     BOOT: 0,

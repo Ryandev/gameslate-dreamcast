@@ -1,10 +1,12 @@
-import type { Bytes, GameState } from '@gameslate/sdk';
+import { guard, type Bytes, type GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
 import {
+    SA_ADVERTISE as A,
     SA_EVENT_FLAG_COUNT,
     SA_GAME_MODES as M,
     SA_HUD as H,
     SA_SAVE,
+    SA_SCREENS,
     SA_SYMBOLS as S,
     SA_TASK_WORK as W,
 } from './addresses.js';
@@ -69,6 +71,8 @@ export interface SaRaw {
     readonly emblems: Bytes;
     /** event_flags, a byte a flag */
     readonly events: Bytes;
+    /** the menus' screen on show (menuScreenShown), read only in GAME_MODE_MENU_RUN, else null */
+    readonly menuScreen: number | null;
 }
 
 /* main RAM, 16 MiB, as its physical address (the low 29 bits) and the cached (P1) mirror the
@@ -78,13 +82,50 @@ const RAM_PHYSICAL = 0x0c000000;
 const RAM_BYTES = 0x01000000;
 const P1 = 0x80000000;
 
-/** The P1 address of a pointer into main RAM; throws for one that points anywhere else (a
- * misread, never a player to leave out). */
-export function ramAddress(pointer: number): number {
+/** The P1 address of a pointer into main RAM; throws, naming the pointer, for one that points
+ * anywhere else (a misread, never a player to leave out). */
+export function ramAddress(pointer: number, name = 'player_work[0]'): number {
     const physical = pointer & PHYSICAL;
     if (physical < RAM_PHYSICAL || physical >= RAM_PHYSICAL + RAM_BYTES)
-        throw new Error(`sonic-adventure: player_work[0] 0x${pointer.toString(16)} is outside main RAM`);
+        throw new Error(`sonic-adventure: ${name} 0x${pointer.toString(16)} is outside main RAM`);
     return (P1 | physical) >>> 0;
+}
+
+/** The screen the menus show: the one they're at, or, once they close (SCREEN_CLOSE to
+ * SCREEN_DONE, set straight after the last screen_set), the one fading out (screen.c's
+ * advertise_task_step). */
+export function menuScreenShown(screen: number, lastScreen: number): number {
+    return screen >= SA_SCREENS.CLOSE && screen <= SA_SCREENS.DONE ? lastScreen : screen;
+}
+
+/** Whether a pointer the game holds points into main RAM. */
+const inMainRam = (pointer: number): boolean => {
+    const physical = pointer & PHYSICAL;
+    return pointer !== 0 && physical >= RAM_PHYSICAL && physical < RAM_PHYSICAL + RAM_BYTES;
+};
+
+/** The menus' screen on show, in GAME_MODE_MENU_RUN: the menus' module is loaded then and its
+ * task live (main.c starts it in GAME_MODE_MENU, the step before). Any other mode leaves the
+ * module's bytes another's, so nothing is read: null. The menus' exit clears advertise_task
+ * (screen_kill) a moment before game_mode leaves MENU_RUN, so a bad pointer with game_mode moved
+ * on is a read across that frame: undefined, no sample. With game_mode still MENU_RUN it's a
+ * misread, and throws. */
+function readMenuScreen(memory: GameMemory, gameMode: number): number | null | undefined {
+    if (gameMode !== M.MENU_RUN) return null;
+    const stillMenus = (): boolean | undefined => {
+        const mode = memory.read(BigInt(S.game_mode), 4);
+        return mode ? mode.readInt32LE(0) === M.MENU_RUN : undefined;
+    };
+    const task = memory.read(BigInt(A.advertise_task), 4)?.readUInt32LE(0);
+    if (task === undefined) return undefined;
+    if (!inMainRam(task) && !stillMenus()) return undefined;
+    guard(task !== 0, 'sonic-adventure: the menus run with no advertise_task');
+    const extra = memory.read(BigInt(ramAddress(task, 'advertise_task') + A.task_extra), 4)?.readUInt32LE(0);
+    if (extra === undefined) return undefined;
+    if (!inMainRam(extra) && !stillMenus()) return undefined;
+    const work = memory.read(BigInt(ramAddress(extra, "advertise_task's extra") + A.screen), 8);
+    if (!work) return undefined;
+    return menuScreenShown(work.readInt32LE(0), work.readInt32LE(A.last_screen - A.screen));
 }
 
 /** Player 1's work, or null for an empty slot. */
@@ -118,14 +159,18 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const player = readPlayerWork(memory);
         const emblems = readSaveEmblems(memory);
         const events = memory.read(BigInt(S.event_flags), SA_EVENT_FLAG_COUNT);
-        if (!mode || !demo || !stage || !character || !trial || !hud || player === undefined || !emblems || !events) return null;
+        if (!mode) return null;
+        const gameMode = mode.readInt32LE(0);
+        const menuScreen = readMenuScreen(memory, gameMode);
+        if (!demo || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
+            return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
         const menuTrial = trial.readUInt8(0);
         if (menuTrial > MENU_TRIAL_MINI_GAME)
             throw new Error(`sonic-adventure: menu_state.trial ${menuTrial} is no Trial menu pick`);
         return {
-            gameMode: mode.readInt32LE(0),
+            gameMode,
             demoPlaying: demoWord === 1,
             stage: stage.readInt16LE(0),
             act: stage.readInt16LE(2),
@@ -135,6 +180,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             player,
             emblems,
             events,
+            menuScreen,
         };
     });
     return sampled?.value ?? null;
@@ -169,12 +215,14 @@ const PHASES: ReadonlyMap<number, GameState['phase']> = new Map([
 const STAGE_MODES: ReadonlySet<number> = new Set([M.ACTION, M.FIELD, M.TRIAL]);
 
 /** Where the game is. An attract demo plays a stage, but it's the title's loop, not the
- * player's play; an event in control of a stage (hud_hidden below 0) is a cutscene. */
+ * player's play; the menus' card screen is the title; an event in control of a stage (hud_hidden below 0) is a cutscene. */
 export function saPhase(raw: SaRaw): GameState['phase'] {
     const phase = PHASES.get(raw.gameMode);
     if (phase === undefined)
         throw new Error(`sonic-adventure: game_mode ${raw.gameMode} is no mode the game has`);
     if (raw.demoPlaying) return 'title';
+    /* the card screen is the game's title, which the menus draw (card_screen.h) */
+    if (raw.menuScreen === SA_SCREENS.CARD) return 'title';
     if (phase === 'in_stage' && raw.hud.readInt8(H.hud_hidden) < 0) return 'cutscene';
     return phase;
 }

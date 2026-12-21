@@ -1,7 +1,9 @@
+import { Bytes } from '@gameslate/sdk';
+import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
-import { SA_SAVE, SA_SYMBOLS as S } from './addresses.js';
+import { SA_ADVERTISE as A, SA_SAVE, SA_SYMBOLS as S } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';
-import { fakeSaMemory, fakeSaRam, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
+import { fakeSaMemory, fakeSaRam, MENUS_TASK, MENUS_WORK, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
 import { ramAddress, readSaRaw, SA_CHARACTERS, saPhase, saSource, saState, saTimeMs } from './source.js';
 import { saRoomId } from './rooms.js';
 
@@ -40,12 +42,57 @@ describe('saPhase', () => {
         ['the menus with a hidden HUD left over', { gameMode: 11, hudHidden: -1 }, 'menu'],
         ['the title with a hidden HUD left over', { gameMode: 2, hudHidden: -1 }, 'title'],
         ['an attract demo, a stage played by recorded pads', { gameMode: 4, demoPlaying: 1 }, 'title'],
+        /* enum screen (modules/advertise/screen.h): 6 the card screen, the game's title; 7 mode
+         * select; 3 a trial's stage list; 11 Emblem Results; 14 to 16 the menus closing */
+        ['the title screen, which the menus draw', { gameMode: 11, menuScreen: 6 }, 'title'],
+        ['the title fading out to a demo', { gameMode: 11, menuScreen: 14, lastScreen: 6 }, 'title'],
+        ['the title closed, its demo on the way', { gameMode: 11, menuScreen: 15, lastScreen: 6 }, 'title'],
+        ['the title done', { gameMode: 11, menuScreen: 16, lastScreen: 6 }, 'title'],
+        ['mode select, over the title', { gameMode: 11, menuScreen: 7 }, 'menu'],
+        ["a trial's stage list", { gameMode: 11, menuScreen: 3 }, 'menu'],
+        ['Emblem Results', { gameMode: 11, menuScreen: 11 }, 'menu'],
+        ['the stage list closing into a trial', { gameMode: 11, menuScreen: 14, lastScreen: 3 }, 'menu'],
+        ['the title going on to mode select', { gameMode: 11, menuScreen: 7, lastScreen: 6 }, 'menu'],
+        ['mode select going back to the title', { gameMode: 11, menuScreen: 6, lastScreen: 7 }, 'title'],
+        ['the last screen before the closing ones, after the title', { gameMode: 11, menuScreen: 13, lastScreen: 6 }, 'menu'],
+        ['a screen past the closing ones, after the title', { gameMode: 11, menuScreen: 17, lastScreen: 6 }, 'menu'],
+        ['the menus opening, their task not read yet', { gameMode: 10, menuScreen: 6 }, 'menu'],
     ])('SA-01: reads %s', (_, values, phase) => {
         expect(saPhase(raw(values))).toBe(phase);
     });
 
     it('SA-01: says a game mode the game has no such value for, rather than guess', () => {
         expect(() => saPhase(raw({ gameMode: 6 }))).toThrow(/game_mode 6 is no mode/);
+    });
+
+    it('SA-01: reads the menus\' screen only while the menus run: another mode\'s bytes there are no task', () => {
+        expect(raw({ gameMode: 9, menusPointer: 0xbf2061d8 }).menuScreen).toBeNull();
+        expect(raw({ gameMode: 11, menuScreen: 3 }).menuScreen).toBe(3);
+    });
+
+    it.each([
+        ['no task', { menusPointer: 0 }, /the menus run with no advertise_task/],
+        ['a task outside main RAM', { menusPointer: 0xbf2061d8 }, /advertise_task 0xbf2061d8 is outside main RAM/],
+        ['a task whose work is outside main RAM', { menusExtra: 0xbf2061d8 }, /advertise_task's extra 0xbf2061d8 is outside main RAM/],
+    ])('SA-01: says the menus run with %s, rather than guess the screen', (_, values, error) => {
+        expect(() => raw({ gameMode: 11, ...values })).toThrow(error);
+    });
+
+    it.each([
+        ['cleared', 0],
+        ['left pointing outside RAM', 0xbf2061d8],
+    ])('SA-01: reads nothing, rather than throw, when the menus end mid-read: their task %s and game_mode moved on', (_, menusPointer) => {
+        const memory = fakeSaMemory(fakeSaRam({ gameMode: 11, menusPointer }));
+        let modeReads = 0;
+        /* the first game_mode read sees the menus; by the next, the game has left them for a trial */
+        const left = new Bytes(new Uint8Array([9, 0, 0, 0]));
+        const torn: GameMemory = {
+            ...memory,
+            read: (address, length) => (address === BigInt(S.game_mode) && modeReads++ > 0 ? left : memory.read(address, length)),
+        };
+        expect(readSaRaw(torn)).toBeNull();
+        /* the same pointer with the game still in the menus is a misread */
+        expect(() => readSaRaw(memory)).toThrow(/advertise_task/);
     });
 
     it('says a demo flag that is no Bool', () => {
@@ -98,6 +145,7 @@ describe('saState', () => {
 
     it.each([
         ['the title', { gameMode: 2 }],
+        ['the title screen in the menus', { gameMode: 11, menuScreen: 6 }],
         ['an attract demo', { gameMode: 4, demoPlaying: 1 }],
         ['the opening movie', { gameMode: 8 }],
     ])("SA-02: puts %s in the menus, with nothing of a stage's", (_, values) => {
@@ -105,6 +153,11 @@ describe('saState', () => {
         expect(state.locationId).toBe('menus');
         expect(state.counters).toBeUndefined();
         expect(state.variant).toBeUndefined();
+    });
+
+    it('SA-01: sends the title screen as the title, in the menus', () => {
+        expect(stateOf({ gameMode: 11, menuScreen: 6 })).toMatchObject({ phase: 'title', locationId: 'menus' });
+        expect(stateOf({ gameMode: 11, menuScreen: 7 })).toMatchObject({ phase: 'menu', locationId: 'menus' });
     });
 
     it('keeps a stage’s own event in that stage', () => {
@@ -381,5 +434,19 @@ describe('saSource', () => {
         ['the event flags', S.event_flags],
     ])('reads nothing while %s can’t be read, rather than half a state', (_, address) => {
         expect(pollWith(BigInt(address))).toBeNull();
+    });
+
+    it.each([
+        ['the menus\' task', A.advertise_task],
+        ["the menus' task's extra", MENUS_TASK + A.task_extra],
+        ["the menus' work", MENUS_WORK + A.screen],
+    ])('SA-01: reads nothing in the menus while %s can’t be read', (_, address) => {
+        const memory = fakeSaMemory(fakeSaRam({ gameMode: 11, menuScreen: 6 }));
+        const poll = (failAt: number | null) =>
+            saSource
+                .createSession({ ...memory, read: (a, n) => (a === BigInt(failAt ?? -1) ? null : memory.read(a, n)) })
+                ?.poll();
+        expect(poll(null)?.phase).toBe('title');
+        expect(poll(address)).toBeNull();
     });
 });

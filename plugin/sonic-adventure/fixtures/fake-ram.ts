@@ -1,6 +1,6 @@
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import { SA_HUD as H, SA_SAVE, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
+import { SA_ADVERTISE as A, SA_HUD as H, SA_SAVE, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
 
 /* Hand-made RAM for tests: the globals the pack reads, set as a test says, no game data. */
@@ -37,7 +37,22 @@ export interface FakeSaRam {
     saveEmblems?: ReadonlyArray<readonly number[]>;
     /** event_flags' bytes, by flag */
     events?: Readonly<Record<number, number>>;
+    /** advertise_task as the game holds it; the menus' task is placed at MENUS_TASK, its work at
+     * MENUS_WORK, unless it says 0 or another pointer */
+    menusPointer?: number;
+    /** the menus' task's extra as the game holds it; MENUS_WORK unless said */
+    menusExtra?: number;
+    /** the menus' work's screen and last_screen (enum screen): mode select (7) and the card
+     * screen (6) unless said, so a read of the wrong one shows */
+    menuScreen?: number;
+    lastScreen?: number;
 }
+
+/* where the fake menus' task and its work sit (spots the pack reads nothing else from) */
+export const MENUS_TASK = 0x8c600000;
+export const MENUS_WORK = 0x8c600100;
+const SCREEN_MODE = 7;
+const SCREEN_CARD = 6;
 
 /* where the fake player's task_work sits (a spot the pack reads nothing else from) */
 export const PLAYER_TASK = 0x8c500000;
@@ -71,6 +86,10 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
         bytes.forEach((b, i) => view.setUint8(at(S.saves + slot * SA_SAVE.bytes + SA_SAVE.emblems + i), b)),
     );
     for (const [flag, b] of Object.entries(values.events ?? {})) view.setUint8(at(S.event_flags + Number(flag)), b);
+    view.setUint32(at(A.advertise_task), values.menusPointer ?? MENUS_TASK, true);
+    view.setUint32(at(MENUS_TASK + A.task_extra), values.menusExtra ?? MENUS_WORK, true);
+    view.setInt32(at(MENUS_WORK + A.screen), values.menuScreen ?? SCREEN_MODE, true);
+    view.setInt32(at(MENUS_WORK + A.last_screen), values.lastScreen ?? SCREEN_CARD, true);
     return ram;
 }
 

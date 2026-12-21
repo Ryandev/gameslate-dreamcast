@@ -125,7 +125,8 @@ draws in the clock's place on a board run (Sand Hill, Ice Cap's snowboard act) p
 Trial menu's Mini Game. Elsewhere the game keeps the score for the results screen alone, so the
 app shows none.
 Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
-Menus and nothing of a stage shows. The AI is told the place and act, the character, the
+Menus and nothing of a stage shows; the logo, the title and the demos read as the title, the
+menus over it (mode select on) as the menus. The AI is told the place and act, the character, the
 rings, the lives and the score where the HUD draws one; and, from the played save, the emblem
 count, the played character's next emblem in this stage and what it asks, as Missions words its
 step (the A step with its target time once the cog's build has run), or how many of a field's emblems are left.
@@ -162,7 +163,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 
 - **Pictures need the cog's build:** the ring and the faces come from your disc; until the build
   has run, Rings, Lives and Characters show words.
-- **The title screen** reads as the menus.
+- **The title screen (untested):** it reads as the title, apart from the menus over it, by the
+  menus' own screen; the read matched the menus' screens on the shared saves' dumps, but no
+  snapshot of the title has been read since.
 - **Sand Hill in the story (untested):** it shows the score, not the clock, when the Trial menu's
   last pick was Mini Game. That's the decomp's rule; no run has been there.
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
@@ -222,9 +225,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
   isn't found: the core offers a plugin only a folder's top level, so move the `.gdi` and its
   tracks up a folder, or point the build at the disc's own folder.
-- **Can be wrong:** the title screen reads as the menus (`menu`), since the game draws it inside
-  its menus' mode (`GAME_MODE_MENU_RUN`) and telling them apart needs the menus' own task, not
-  read yet; Sand Hill in the story shows the score, not the clock, when the Trial menu's last
+- **Can be wrong:** the title screen (the game draws it inside its menus' mode,
+  `GAME_MODE_MENU_RUN`, as the menus' card screen) reads as the title by the menus' own task,
+  whose screen no title snapshot has shown yet (it was added after the attract run); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
   pick was Mini Game (the HUD's rule in the decomp, `hud.c`'s `hud_draw_timer`; no run has been
   to the story's Sand Hill yet); the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
   (Twinkle Park, Twinkle Circuit) shows the time and lives though the HUD draws neither there,
@@ -356,6 +359,16 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
     map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
     second): every emblem and upgrade pin on the drawn ground.
+- **The title apart from the menus (2026-12-21, offline, from earlier runs' dumps).** The menus'
+  screen, `advertise_task` (0x8c9610cc in the decomp's `config/us/advertise/symbols.txt`), its
+  `extra` (0x2c) and that work's `screen` and `last_screen` (0x4, 0x8), by `offsetof` over the
+  decomp's headers (`addresses.ts`), read in the six RAM dumps of the menus kept from the runs
+  below: 11 (`SCREEN_EMBLEM_VIEW`) on the Emblem Results pages (dc-emblems-1 and dc-progress-1,
+  both saves) and 3 (`SCREEN_TRIAL_STAGE`) on Sonic's stage list (sa4-targets-1, both saves),
+  each with its screen. The same dumps' `screen_creates` table holds `card_screen_create` at 6,
+  the value read as the title. No dump of the title itself has been read with it: the attract
+  run's (dc-attract-1) are on the PC (Caveats). With no memory card, the card screen's own notice
+  before the title reads as the title too.
 - **A target times (2026-12-21, `MK-51000.V1.005`).** No screen of this version shows a target
   time, so the table was checked three ways, none of its values written here:
   - The offset: `mission_times` at 0x8c1bf660 in the decomp's US symbols, an `int[4][13]` of
