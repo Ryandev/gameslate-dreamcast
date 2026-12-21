@@ -1,7 +1,6 @@
 import { guard, type MissionLabels } from '@gameslate/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
-import { getPlaceName, stagePlaceId } from '../places.js';
-import { emblemStages, stageMissionId, type SaStoryCharacter } from '../progress.js';
+import { emblemStages, gradeStepText, stageStepId, type SaStoryCharacter } from '../progress.js';
 
 /*
  * Each stage's A target time, read from the player's own disc on their PC: the game's table, never
@@ -65,22 +64,24 @@ export function framesToClock(frames: number): string {
     return `${mm}:${ss}${cc}`;
 }
 
-const TARGET_WORDS: Readonly<Record<TimedCharacter, (clock: string) => string>> = {
-    sonic: clock => `under ${clock}`,
-    knuckles: clock => `in ${clock} or less`,
-    amy: clock => `in ${clock} or less`,
-    'e-102': clock => `more than ${clock} left`,
+const TARGET_GOALS: Readonly<Record<TimedCharacter, (clock: string) => string>> = {
+    sonic: clock => `Clear it in under ${clock}.`,
+    knuckles: clock => `Clear it in ${clock} or less.`,
+    amy: clock => `Clear it in ${clock} or less.`,
+    'e-102': clock => `Clear it with more than ${clock} left.`,
 };
 
-/** The A target in words: "under 1:05", "in 1:05 or less", "more than 1:05 left". */
-export const targetWords = (c: TimedCharacter, frames: number): string => TARGET_WORDS[c](framesToClock(frames));
+/** The A goal with its target: "Clear it in under 1:05.", "Clear it in 1:05 or less.",
+ * "Clear it with more than 1:05 left." (the time made up here). */
+export const targetGoal = (c: TimedCharacter, frames: number): string => TARGET_GOALS[c](framesToClock(frames));
 
-/** The stage missions' titles with their A target, by mission id:
- * "Emerald Coast (A: under 1:05)", the time made up here. */
+/** Each timed stage mission's A step with its target, by step id (sdk 0.24.0, MISSIONS-29):
+ * "A: Clear it in under 1:05.", where the step says "the stage's target time" before a build.
+ * The mission keeps the stage's name as its title. */
 export function missionTargetLabels(times: MissionTimes): MissionLabels {
     const labels: Record<string, string> = {};
     for (const [c, stages] of times) {
-        for (const [stage, frames] of stages) labels[stageMissionId(c, stage)] = `${getPlaceName(stagePlaceId(stage))} (A: ${targetWords(c, frames)})`;
+        for (const [stage, frames] of stages) labels[stageStepId(c, stage, 'A')] = gradeStepText('A', targetGoal(c, frames));
     }
     return labels;
 }

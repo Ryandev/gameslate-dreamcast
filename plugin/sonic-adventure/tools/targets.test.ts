@@ -1,10 +1,10 @@
-import { checkMissionLabels, MissionLabelsSchema } from '@gameslate/sdk';
+import { applyMissionLabels, checkMissionLabels, MissionLabelsSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { memoryOf } from '../../dreamcast/memory.js';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { fakeSaFiles } from '../fixtures/fake-lands.js';
 import { saPack } from '../pack.js';
-import { emblemStages, stageMissionId } from '../progress.js';
+import { emblemStages, stageMissionId, stageStepId } from '../progress.js';
 import { saExtractor, TARGETS_ASSET } from './assets.js';
 import { SA_BOOT_ORIGIN } from './lands.js';
 import { framesToClock, MISSION_TIME_ROWS, MISSION_TIME_STAGES, missionTargetLabels, readMissionTimes, SA_MISSION_TIMES } from './targets.js';
@@ -51,19 +51,28 @@ describe('mission target times', () => {
         expect(framesToClock(1)).toBe('0:00.01');
     });
 
-    it('SA-13: titles each timed stage mission with its A target, in the words its comparison takes', () => {
+    it('SA-13: words each timed stage mission’s A step with its target, as its comparison takes it', () => {
         const labels = missionTargetLabels(readMissionTimes(bootWith(madeUpTable())));
-        expect(labels[stageMissionId('sonic', 1)]).toBe('Emerald Coast (A: under 0:16)');
-        expect(labels[stageMissionId('knuckles', 4)]).toBe('Speed Highway (A: in 0:56 or less)');
-        expect(labels[stageMissionId('amy', 12)]).toBe('Hot Shelter (A: in 2:31 or less)');
-        expect(labels[stageMissionId('e-102', 10)]).toBe('Final Egg (A: more than 2:16 left)');
+        expect(labels[stageStepId('sonic', 1, 'A')]).toBe('A: Clear it in under 0:16.');
+        expect(labels[stageStepId('knuckles', 4, 'A')]).toBe('A: Clear it in 0:56 or less.');
+        expect(labels[stageStepId('amy', 12, 'A')]).toBe('A: Clear it in 2:31 or less.');
+        expect(labels[stageStepId('e-102', 10, 'A')]).toBe('A: Clear it with more than 2:16 left.');
         const half = missionTargetLabels(readMissionTimes(bootWith(madeUpTable((row, stage) => madeUpFrames(row, stage) + (row === 0 && stage === 1 ? 30 : 0)))));
-        expect(half[stageMissionId('sonic', 1)]).toBe('Emerald Coast (A: under 0:16.50)');
-        /* Tails races and Big fishes for A: no time, no label */
-        expect(Object.keys(labels).filter(id => id.startsWith('emblems-tails') || id.startsWith('emblems-big'))).toEqual([]);
-        expect(Object.keys(labels)).toHaveLength(MISSION_TIME_ROWS.reduce((n, [c]) => n + emblemStages(c).length, 0));
+        expect(half[stageStepId('sonic', 1, 'A')]).toBe('A: Clear it in under 0:16.50.');
+        /* the A steps only: no title, no C or B step; and Tails races and Big fishes for A: no time */
+        const expected = MISSION_TIME_ROWS.flatMap(([c]) => emblemStages(c).map(stage => stageStepId(c, stage, 'A')));
+        expect(Object.keys(labels).sort()).toEqual(expected.sort());
         expect(MissionLabelsSchema.parse(labels)).toEqual(labels);
         expect(() => checkMissionLabels(saPack.catalogue, labels)).not.toThrow();
+    });
+
+    it('SA-13: on Missions the A step says the time and the mission keeps the stage’s name', () => {
+        const labelled = applyMissionLabels(saPack.catalogue, missionTargetLabels(readMissionTimes(bootWith(madeUpTable()))));
+        const mission = labelled.missions.find(m => m.id === stageMissionId('sonic', 1));
+        expect(mission?.title).toBe('Emerald Coast');
+        expect(mission?.steps?.map(s => s.label)).toEqual(['C: Clear the stage.', 'B: Clear it with 50 rings or more.', 'A: Clear it in under 0:16.']);
+        const before = saPack.catalogue.missions.find(m => m.id === stageMissionId('sonic', 1));
+        expect(before?.steps?.at(-1)?.label).toBe("A: Clear it inside the stage's target time.");
     });
 
     it('SA-13: the cog’s build offers the targets and builds them as a labels output from the disc', () => {

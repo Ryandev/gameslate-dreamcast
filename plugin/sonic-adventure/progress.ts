@@ -233,6 +233,19 @@ export const SA_STORY_EMBLEMS: Readonly<Record<SaStoryCharacter | 'last', number
 
 /** A character's stage mission in Missions, by its id: its C, B and A emblems as steps. */
 export const stageMissionId = (c: SaStoryCharacter, stage: number): string => `emblems-${c}-${stage}`;
+/** One grade's step in a stage mission, by its id. */
+export const stageStepId = (c: SaStoryCharacter, stage: number, grade: SaGrade): string => `emblem-${c}-${stage}-${grade}`;
+
+/** A grade's step text as Missions shows it: "A: Clear it in under 1:05." */
+export const gradeStepText = (grade: SaGrade, goal: string): string => `${grade}: ${goal}`;
+
+/** The goal in a grade's step text, the grade taken off: what the AI is told the grade asks. A
+ * text without the grade first (a label built for another grade) is a bug. */
+export function gradeStepGoal(grade: SaGrade, text: string): string {
+    const prefix = gradeStepText(grade, '');
+    guard(text.startsWith(prefix), () => `sonic-adventure: step text "${text}" doesn't start with "${prefix}"`);
+    return text.slice(prefix.length);
+}
 
 /** What each grade asks of a character on an action stage (hud.c's mission_check_action, the
  * US branch), in plain words: a run wins only the next grade it lacks, C first. */

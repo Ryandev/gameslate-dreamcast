@@ -1,8 +1,8 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState, PackViewContext } from '@gameslate/sdk';
 import { EMBLEM_TOTAL } from './missions.js';
 import { EMBLEM_SET, FIELD_EMBLEM_PICKUPS, fieldEmblemNumber } from './pins.js';
 import { SA_STAGES } from './places.js';
-import { emblemStages, gradeGoal, SA_GRADES, SA_STORY_CHARACTERS, stageEmblem, stageMissionId, type SaGrade, type SaStoryCharacter } from './progress.js';
+import { emblemStages, gradeStepGoal, SA_GRADES, SA_STORY_CHARACTERS, stageEmblem, stageMissionId, stageStepId, type SaGrade, type SaStoryCharacter } from './progress.js';
 import { CHARACTER_NAMES } from './source.js';
 
 /*
@@ -28,18 +28,14 @@ const asClause = (text: string): string => text.charAt(0).toLowerCase() + text.s
 /* "Knuckles' next emblem", "Sonic's next emblem" */
 const possessive = (name: string): string => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
-/** The labels the cog's build made from the player's disc, by mission id: a stage mission's
- * title with its A target time (tools/targets.ts). Empty before a build. */
-export type MissionLabelsHere = Readonly<Record<string, string>>;
-
-function stageEmblemLine(c: SaStoryCharacter, stage: number, emblems: readonly number[], place: string, labels: MissionLabelsHere): string {
+/* the next grade's step as Missions shows it: the A step carries the disc's target time once the
+ * cog's build has labelled it (tools/targets.ts), the committed words before */
+function stageEmblemLine(c: SaStoryCharacter, stage: number, emblems: readonly number[], place: string, context: PackViewContext): string {
     const next = GRADES_EASIEST_FIRST.find(g => !hasBit(emblems, stageEmblem(c, stage, g)));
     const who = CHARACTER_NAMES[c];
     if (!next) return `${who} has all three of ${possessive(place)} emblems`;
-    const line = `${possessive(who)} next emblem in ${place} is ${next}: ${asClause(gradeGoal(c, next))}`;
-    /* the target is the disc's, so only the built title carries it */
-    const titled = next === 'A' ? labels[stageMissionId(c, stage)] : undefined;
-    return titled === undefined ? line : `${line} (Missions: ${titled})`;
+    const step = context.stepText(stageMissionId(c, stage), stageStepId(c, stage, next));
+    return `${possessive(who)} next emblem in ${place} is ${next}: ${asClause(gradeStepGoal(next, step))}`;
 }
 
 function fieldEmblemLine(stage: number, emblems: readonly number[], place: string): string {
@@ -49,7 +45,7 @@ function fieldEmblemLine(stage: number, emblems: readonly number[], place: strin
 }
 
 /** The emblem lines for the AI, from the played save's bits: none while they aren't read. */
-export function emblemFacts(state: GameState, place: string, labels: MissionLabelsHere = {}): string[] {
+export function emblemFacts(state: GameState, place: string, context: PackViewContext): string[] {
     const emblems = state.flagSets?.[EMBLEM_SET];
     if (emblems === undefined) return [];
     const count = state.counters?.['emblems'];
@@ -59,6 +55,6 @@ export function emblemFacts(state: GameState, place: string, labels: MissionLabe
     if (field !== undefined) return [...lines, fieldEmblemLine(field, emblems, place)];
     const c = SA_STORY_CHARACTERS.find(id => id === state.variant);
     const stage = c ? stages.find(s => emblemStages(c).includes(s)) : undefined;
-    if (c && stage !== undefined) lines.push(stageEmblemLine(c, stage, emblems, place, labels));
+    if (c && stage !== undefined) lines.push(stageEmblemLine(c, stage, emblems, place, context));
     return lines;
 }

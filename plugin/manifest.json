@@ -3,7 +3,7 @@
   "name": "Dreamcast",
   "version": "0.2.12",
   "sdkApi": 5,
-  "minSdk": "0.22.0",
+  "minSdk": "0.24.0",
   "credits": [
     {
       "name": "reshaped/sonic-adventure",

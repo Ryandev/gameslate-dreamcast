@@ -1,4 +1,4 @@
-import { themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@gameslate/sdk';
+import { noLabelsContext, themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@gameslate/sdk';
 import { ENEMIES_NOTES_FILE } from './enemies.js';
 import { emblemFacts } from './facts.js';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
@@ -78,8 +78,9 @@ const catalogue: Catalogue = {
 };
 
 /** Where the player is, for the AI: the place and act, who, what the HUD shows, then the
- * emblems here (facts.ts), with the A target the cog's build titled the stage's mission with. */
-export function describeState(state: GameState, context?: PackViewContext): string[] {
+ * emblems here (facts.ts), each step as Missions shows it (the A step with the target time the
+ * cog's build labelled it with). The core always passes the context; a test may not. */
+export function describeState(state: GameState, context: PackViewContext = noLabelsContext(catalogue)): string[] {
     const c = state.counters ?? {};
     const place = getPlaceName(state.locationId);
     const who = SA_CHARACTERS.find(id => id === state.variant);
@@ -94,7 +95,7 @@ export function describeState(state: GameState, context?: PackViewContext): stri
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(lives !== undefined ? [`${lives} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
-        ...emblemFacts(state, place, context?.missionLabels),
+        ...emblemFacts(state, place, context),
     ];
 }
 

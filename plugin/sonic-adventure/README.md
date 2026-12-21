@@ -127,8 +127,8 @@ app shows none.
 Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
 Menus and nothing of a stage shows. The AI is told the place and act, the character, the
 rings, the lives and the score where the HUD draws one; and, from the played save, the emblem
-count, the played character's next emblem in this stage and what it asks (with the A target time
-once the cog's build has run), or how many of a field's emblems are left.
+count, the played character's next emblem in this stage and what it asks, as Missions words its
+step (the A step with its target time once the cog's build has run), or how many of a field's emblems are left.
 
 ### Feature checks
 
@@ -148,7 +148,7 @@ once the cog's build has run), or how many of a field's emblems are left.
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
-| A target times | Missions, each character's emblems: the stage mission's title gives the A emblem's time ("Emerald Coast (A: under m:ss)"; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
+| A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
 | Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
 
@@ -203,8 +203,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   rivals among them), and enemies the code makes rather than the set files place; no pictures
   (the enemies are models); which enemies you've met (the game keeps no record).
 - **Not shown:** the Chao; the boss's health; the A target time before the cog's build has
-  run (the title is the stage's name alone and the step says "the stage's target time"), and in
-  the Emblems checklist's Where lines (a build can retitle a mission, not a step or a Where line);
+  run (the A step says "the stage's target time"; a build by 0.2.11 or 0.2.12 put the time in
+  the mission's title, where it stays until the cog's build runs again), and in the Emblems
+  checklist's Where lines (a build can label a mission or a step, not a Where line yet);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
@@ -396,7 +397,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, each story's steps in its order, the flags, what each grade asks),
   `missions.test.ts` (every emblem once, the stories and stage missions),
   `tools/targets.test.ts` (the A target times from a hand-made table: each character's row, the
-  words each takes, a misread table refused; on your own disc, `tools/disc.test.ts`, a time for
+  A step's words each takes, the title left the stage's name, a misread table refused; on your own disc, `tools/disc.test.ts`, a time for
   exactly each timed character's stages with emblems), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and

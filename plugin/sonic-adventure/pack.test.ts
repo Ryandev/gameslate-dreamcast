@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { createPackViewContext, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
-import { SA_STORY_CHARACTERS } from './progress.js';
+import { SA_STORY_CHARACTERS, stageEmblem, stageStepId, type SaStoryCharacter } from './progress.js';
+import { stagePlaceId } from './places.js';
 import { SA_ICON_IDS } from './icons.js';
 import { SA_CHARACTERS } from './source.js';
 
@@ -94,25 +95,49 @@ describe('describeState, the emblems here (SA-10)', () => {
     });
 });
 
-describe('describeState, the A target the build titled the mission with (SA-13)', () => {
-    /* a made-up target, never the game's */
+describe('describeState, the A step as the build labelled it (SA-13)', () => {
+    /* made-up targets, never the game's */
     const labels = {
-        /* decoys first: another character's mission on the stage, and Sonic's on another stage */
-        'emblems-e-102-1': 'Emerald Coast (A: more than 0:09 left)',
-        'emblems-sonic-2': 'Windy Valley (A: under 0:27)',
-        'emblems-sonic-1': 'Emerald Coast (A: under 0:16)',
+        /* decoys first: another character's A step on the stage, and Sonic's on another stage */
+        'emblem-e-102-1-A': 'A: Clear it with more than 0:09 left.',
+        'emblem-sonic-2-A': 'A: Clear it in under 0:27.',
+        /* and the same mission's B step, so a read of the wrong grade shows */
+        'emblem-sonic-1-B': 'B: Clear it in under 0:05.',
+        'emblem-sonic-1-A': 'A: Clear it in under 0:16.',
     };
     const sonic = (...won: number[]) => state({ variant: 'sonic', counters: { emblems: won.length }, flagSets: { emblems: bits(...won) } });
 
-    it('gives the A target with the next emblem when it is A', () => {
+    it('tells the A step as Missions shows it when the next emblem is A', () => {
         const lines = describeState(sonic(64, 32), createPackViewContext(saPack.catalogue, labels));
-        expect(lines).toContain("Sonic's next emblem in Emerald Coast is A: clear it inside the stage's target time (Missions: Emerald Coast (A: under 0:16))");
-        expect(lines.filter(l => /0:09|0:27/.test(l))).toEqual([]);
+        expect(lines).toContain("Sonic's next emblem in Emerald Coast is A: clear it in under 0:16");
+        expect(lines.filter(l => /0:09|0:27|0:05/.test(l))).toEqual([]);
+        /* a B step a build labelled reads as labelled too, when B is next */
+        expect(describeState(sonic(64), createPackViewContext(saPack.catalogue, labels))).toContain("Sonic's next emblem in Emerald Coast is B: clear it in under 0:05");
     });
 
-    it('leaves it out for C or B, and before a build', () => {
-        expect(describeState(sonic(64), createPackViewContext(saPack.catalogue, labels))).toContain("Sonic's next emblem in Emerald Coast is B: clear it with 50 rings or more");
+    /* each timed character's A wording through the AI's line, with another timed character's A
+     * step on the same stage as the decoy (made-up times) */
+    it.each<[SaStoryCharacter, number, string, string]>([
+        ['knuckles', 4, 'A: Clear it in 0:41 or less.', "Knuckles' next emblem in Speed Highway is A: clear it in 0:41 or less"],
+        ['amy', 12, 'A: Clear it in 0:42 or less.', "Amy's next emblem in Hot Shelter is A: clear it in 0:42 or less"],
+        ['e-102', 1, 'A: Clear it with more than 0:43 left.', "E-102 Gamma's next emblem in Emerald Coast is A: clear it with more than 0:43 left"],
+    ])('tells %s’s A step as Missions words it', (c, stage, label, line) => {
+        const context = createPackViewContext(saPack.catalogue, { [stageStepId(c === 'amy' ? 'e-102' : 'sonic', stage, 'A')]: 'A: Clear it in under 0:44.', [stageStepId(c, stage, 'A')]: label });
+        const won = [stageEmblem(c, stage, 'C'), stageEmblem(c, stage, 'B')];
+        const lines = describeState(state({ locationId: stagePlaceId(stage), variant: c, counters: { emblems: 2 }, flagSets: { emblems: bits(...won) } }), context);
+        expect(lines).toContain(line);
+        expect(lines.filter(l => /0:44/.test(l))).toEqual([]);
+    });
+
+    it('tells the committed words for C or B, and for A before a build', () => {
+        expect(describeState(sonic(64), createPackViewContext(saPack.catalogue, {}))).toContain("Sonic's next emblem in Emerald Coast is B: clear it with 50 rings or more");
         expect(describeState(sonic(64, 32), createPackViewContext(saPack.catalogue, {}))).toContain("Sonic's next emblem in Emerald Coast is A: clear it inside the stage's target time");
+        expect(describeState(sonic(64, 32))).toContain("Sonic's next emblem in Emerald Coast is A: clear it inside the stage's target time");
+    });
+
+    it('refuses an A step label that doesn’t start with its grade', () => {
+        const wrong = createPackViewContext(saPack.catalogue, { 'emblem-sonic-1-A': 'B: Clear it in under 0:16.' });
+        expect(() => describeState(sonic(64, 32), wrong)).toThrow('doesn\'t start with "A: "');
     });
 });
 

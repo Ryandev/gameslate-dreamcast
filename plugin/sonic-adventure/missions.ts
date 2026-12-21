@@ -20,6 +20,8 @@ import {
     storyClearFlag,
     stageEmblem,
     stageMissionId,
+    gradeStepText,
+    stageStepId,
     type SaGrade,
     type SaStoryCharacter,
 } from './progress.js';
@@ -94,8 +96,9 @@ function stageMissions(c: SaStoryCharacter): Mission[] {
              * ungated elsewhere) */
             availableWhen: eventFlag(playableFlag(c)),
             steps: GRADES_EASIEST_FIRST.map(grade => ({
-                id: `emblem-${c}-${stage}-${grade}`,
-                label: `${grade}: ${gradeGoal(c, grade)}`,
+                id: stageStepId(c, stage, grade),
+                /* the A time is the disc's: the cog's build labels the A step with it (tools/targets.ts) */
+                label: gradeStepText(grade, gradeGoal(c, grade)),
                 done: bit(grade),
             })),
         };
@@ -137,7 +140,7 @@ export function emblemEntries(): CollectibleEntry[] {
         emblemStages(c).flatMap(stage =>
             GRADES_EASIEST_FIRST.map(grade =>
                 entry({
-                    id: `emblem-${c}-${stage}-${grade}`,
+                    id: stageStepId(c, stage, grade),
                     name: emblemName(nameOf(stage), grade),
                     group: emblemsGroup(c),
                     n: stageEmblem(c, stage, grade),

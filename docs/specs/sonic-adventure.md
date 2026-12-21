@@ -63,13 +63,15 @@ are available too" (2026-12-20):
   stage number: its action stages in the Emblem Results page's order, and Sky Chase's acts and
   Sand Hill where Sonic's and Tails' stories play them; a step is only a stage that story plays.
   (2026-12-21)
-- **SA-13** Missions gives each stage mission whose A emblem asks a time that time in its title
-  ("Emerald Coast (A: under m:ss)"), read from the game's own table on the player's disc by the
+- **SA-13** Missions gives each stage mission whose A emblem asks a time that time in its A step
+  ("A: Clear it in under m:ss."), read from the game's own table on the player's disc by the
   cog's build and never committed, in the words the game's check takes: Sonic under it, Knuckles
-  and Amy in it or less, E-102 with more than it left. Tails' and Big's missions (a race, a fish)
-  and every mission before a build keep the stage's name; the AI is told the target when the next
-  emblem is A. A table with no time where a character has emblems, or one where they have none,
-  fails the build rather than show a wrong time. (2026-12-21)
+  and Amy in it or less, E-102 with more than it left. The mission's title stays the stage's name.
+  Tails' and Big's A steps (a race, a fish), and every A step before a build ("the stage's target
+  time"), keep the committed words; the AI is told the next emblem's step as Missions words it,
+  so with the target when it is A. A table with no time where a character has emblems, or one
+  where they have none, fails the build rather than show a wrong time. (2026-12-21; in the A step
+  rather than the title since sdk 0.24.0 let a build label a step)
 - **SA-14** The Stage counters show the HUD's own pictures, built by the cog's build from the
   player's disc and never committed: the ring beside Rings, and beside Lives the face the HUD draws
   for the character played (Tails' for Tails); Inventory's Characters shows each character with

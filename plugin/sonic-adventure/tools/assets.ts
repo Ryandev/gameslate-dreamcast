@@ -17,7 +17,7 @@ import { buildIcons, SA_HUD_PVM } from './icons.js';
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
  * pinned from its set files; Ref's Enemies, the enemies each place's set files place; and the
- * stage missions' A target times, as their titles; and the HUD's ring and heads, as icons.
+ * stage missions' A target times, as their A steps' text; and the HUD's ring and heads, as icons.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -25,7 +25,7 @@ export const SA_PRODUCT = 'MK-51000';
 export const SA_VERSION = 'V1.005';
 const BOOT_FILE = '1ST_READ.BIN';
 const MAP = 'map.';
-/* the stage missions' titles with their A target times (targets.ts), a labels output of its
+/* the stage missions' A steps with their target times (targets.ts), a labels output of its
  * own, so a failure there leaves the maps built */
 export const TARGETS_ASSET = 'mission-targets';
 /* the HUD's pictures (icons.ts), an asset of their own too */
