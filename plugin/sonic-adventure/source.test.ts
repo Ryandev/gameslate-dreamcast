@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SA_SAVE, SA_SYMBOLS as S } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';
 import { fakeSaMemory, fakeSaRam, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
-import { ramAddress, readSaRaw, saPhase, saSource, saState, saTimeMs } from './source.js';
+import { ramAddress, readSaRaw, SA_CHARACTERS, saPhase, saSource, saState, saTimeMs } from './source.js';
 import { saRoomId } from './rooms.js';
 
 const raw = (values: FakeSaRam) => {
@@ -72,7 +72,7 @@ describe('saState', () => {
             variant: 'tails',
         });
         /* an action stage's HUD draws no score: the game keeps it for the results alone */
-        expect(state.counters).toEqual({ act: 2, rings: 42, lives: 5, time: 62_500, emblems: 0 });
+        expect(state.counters).toEqual({ act: 2, rings: 42, 'lives-tails': 5, time: 62_500, emblems: 0 });
     });
 
     /* hud.c's hud_draw_timer: a board run (board.c's board_active) draws the score in the clock's
@@ -202,7 +202,7 @@ describe('saState', () => {
     });
 
     it.each([
-        ['a game over', { lives: -1 }, { lives: -1 }],
+        ['a game over', { lives: -1 }, { 'lives-sonic': -1 }],
         ['the eighth act', { act: 7 }, { act: 8 }],
         ['the HUD clock at its last minute', { minutes: 99 }, { time: 5_940_000 }],
     ])('reads %s, the edge of its range', (_, values, counters) => {
@@ -212,10 +212,10 @@ describe('saState', () => {
     /* the maintainer, 2026-12-17: "if they have stats above 999 show it" */
     it.each([
         ['negative rings', { rings: -1 }, { rings: -1 }],
-        ['lives below a game over', { lives: -2 }, { lives: -2 }],
-        ['lives at the Sint8 floor', { lives: -128 }, { lives: -128 }],
+        ['lives below a game over', { lives: -2 }, { 'lives-sonic': -2 }],
+        ['lives at the Sint8 floor', { lives: -128 }, { 'lives-sonic': -128 }],
         /* lives are a Sint8 (addresses.ts): a hack's byte 0xC8 is the game's -56, not 200 */
-        ['lives at the byte 0xC8', { lives: 0xc8 }, { lives: -56 }],
+        ['lives at the byte 0xC8', { lives: 0xc8 }, { 'lives-sonic': -56 }],
         ['a clock past 99 minutes', { minutes: 100 }, { time: 6_000_000 }],
         ['a clock past 59 seconds', { seconds: 60 }, { time: 60_000 }],
         ['a clock past 59 frames', { frames: 60 }, { time: 1_000 }],
@@ -243,7 +243,7 @@ describe('saState', () => {
         expect(state.locationId).toBe(`stage-${stage}`);
         expect(state.variant).toBe('tails');
         /* no act or clock: a stage with no stage has no known kind */
-        expect(state.counters).toEqual({ rings: 7, lives: 4, emblems: 0 });
+        expect(state.counters).toEqual({ rings: 7, 'lives-tails': 4, emblems: 0 });
     });
 
     it('SA-04: shows a character that is none by its number, keeping the rest of the state', () => {
@@ -251,7 +251,21 @@ describe('saState', () => {
         expect(state).not.toBeNull();
         expect(state.locationId).toBe('emerald-coast');
         expect(state).not.toHaveProperty('variant');
+        /* no face for a number that is no character: the plain lives, which draw none (SA-14) */
         expect(state.counters).toMatchObject({ character: 8, rings: 7, lives: 3 });
+        expect(Object.keys(state.counters ?? {}).filter(k => k.startsWith('lives'))).toEqual(['lives']);
+    });
+
+    it.each(SA_CHARACTERS.map((c, i) => [c, i] as const))("SA-14: counts %s's lives as theirs, beside their face", (c, character) => {
+        const state = stateOf({ stage: 1, character, lives: 6 });
+        expect(state.variant).toBe(c);
+        expect(state.counters).toMatchObject({ [`lives-${c}`]: 6 });
+        expect(Object.keys(state.counters ?? {}).filter(k => k.startsWith('lives'))).toEqual([`lives-${c}`]);
+    });
+
+    it('SA-14: counts the lives as plain lives when the character group is off', () => {
+        const state = saState(raw({ gameMode: 4, stage: 1, character: 2, lives: 6 }), 0, new Set(['lives']));
+        expect(state.counters).toEqual({ act: 1, lives: 6 });
     });
 
     it('SA-04: sends a character the game has by name only, not by its number too', () => {

@@ -70,3 +70,8 @@ are available too" (2026-12-20):
   and every mission before a build keep the stage's name; the AI is told the target when the next
   emblem is A. A table with no time where a character has emblems, or one where they have none,
   fails the build rather than show a wrong time. (2026-12-21)
+- **SA-14** The Stage counters show the HUD's own pictures, built by the cog's build from the
+  player's disc and never committed: the ring beside Rings, and beside Lives the face the HUD draws
+  for the character played (Tails' for Tails); Inventory's Characters shows each character with
+  that face. Lives with no character known shows no face. Each picture is the sprite the HUD
+  draws, cut from its texture as the game cuts it. (2026-12-21)

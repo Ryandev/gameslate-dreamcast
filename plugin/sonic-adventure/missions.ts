@@ -1,3 +1,4 @@
+import { headIconId } from './icons.js';
 import type { Catalogue, CatalogueItem as Item, CatalogueMission as Mission, CollectibleEntry, Condition } from '@gameslate/sdk';
 import { emblemBit, eventFlag, FIELD_EMBLEM_PICKUPS, FIELD_FIRST_EMBLEMS, SA_UPGRADES, type SaArea } from './pins.js';
 import { getPlaceName, stagePlaceId } from './places.js';
@@ -166,7 +167,8 @@ export function emblemEntries(): CollectibleEntry[] {
 
 /** The upgrades and the characters, as Inventory's items: held as the event flags say. */
 export const SA_ITEMS: Item[] = [
-    ...SA_STORY_CHARACTERS.map(c => ({ id: characterItemId(c), label: CHARACTER_NAMES[c], category: 'characters' })),
+    /* each character's picture the face the HUD draws beside their lives (icons.ts) */
+    ...SA_STORY_CHARACTERS.map(c => ({ id: characterItemId(c), label: CHARACTER_NAMES[c], icon: headIconId(c), category: 'characters' })),
     ...SA_UPGRADES.map(u => ({
         id: upgradeItemId(u.name),
         label: u.name,

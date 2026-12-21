@@ -3,6 +3,8 @@ import { createPackViewContext, evaluate, type GameState } from '@gameslate/sdk'
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
 import { SA_STORY_CHARACTERS } from './progress.js';
+import { SA_ICON_IDS } from './icons.js';
+import { SA_CHARACTERS } from './source.js';
 
 const state = (over: Partial<GameState>): GameState => ({
     phase: 'in_stage',
@@ -18,7 +20,7 @@ describe('describeState', () => {
     it.each([
         [
             'a stage, with everything',
-            { variant: 'tails', counters: { act: 2, rings: 42, lives: 5, score: 30 } },
+            { variant: 'tails', counters: { act: 2, rings: 42, 'lives-tails': 5, score: 30 } },
             ['At Emerald Coast, act 2', 'Playing as Tails', '42 rings', '5 lives', 'Score 30'],
         ],
         ['the menus', { locationId: 'menus' }, ['At Menus']],
@@ -26,8 +28,8 @@ describe('describeState', () => {
         ['a stage number with no place (SA-04)', { locationId: 'stage-99' }, ['At stage 99']],
         [
             'a character number with no character (SA-04)',
-            { counters: { character: 8 } },
-            ['At Emerald Coast', 'Playing as character #8'],
+            { counters: { character: 8, lives: 3 } },
+            ['At Emerald Coast', 'Playing as character #8', '3 lives'],
         ],
     ])('tells the AI %s', (_, over, lines) => {
         expect(describeState(state(over))).toEqual(lines);
@@ -139,7 +141,7 @@ describe('saPack', () => {
                 kind: 'counters',
                 id: 'hud',
                 title: 'Stage',
-                counters: ['rings', 'lives', 'time', 'score'],
+                counters: ['rings', 'lives', 'lives-sonic', 'lives-eggman', 'lives-tails', 'lives-knuckles', 'lives-tikal', 'lives-amy', 'lives-e-102', 'lives-big', 'time', 'score'],
                 hideMissing: true,
             },
         ]);
@@ -164,6 +166,18 @@ describe('the Inventory', () => {
     });
 });
 
+describe('the pictures', () => {
+    it("SA-14: names only icons the icons asset builds: the ring on Rings, each character's face on their lives and in Characters", () => {
+        const cat = saPack.catalogue;
+        const named = [...cat.counters.map(c => c.icon), ...cat.items.map(i => i.icon)].filter((i): i is string => i !== undefined);
+        expect(new Set(named)).toEqual(new Set(SA_ICON_IDS));
+        expect(cat.counters.find(c => c.id === 'rings')?.icon).toBe('ring');
+        expect(cat.counters.find(c => c.id === 'lives')).toEqual({ id: 'lives', label: 'Lives' });
+        for (const c of SA_CHARACTERS) expect(cat.counters.find(k => k.id === `lives-${c}`)).toEqual({ id: `lives-${c}`, label: 'Lives', icon: `head-${c}` });
+        for (const c of SA_STORY_CHARACTERS) expect(cat.items.find(i => i.id === `character-${c}`)?.icon).toBe(`head-${c}`);
+    });
+});
+
 describe('the README', () => {
     it('SA-03: its Caveats, before Limitations and pointing to it, name each gap a player meets', () => {
         const readme = fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8');
@@ -179,7 +193,7 @@ describe('the README', () => {
             expect(found, String(topic)).toHaveLength(1);
             return found[0] ?? '';
         };
-        expect(item(/^\*\*Rings and lives are words/)).toMatch(/no\s+picture/);
+        expect(item(/^\*\*Pictures need the cog's build/)).toMatch(/show words/);
         expect(item(/^\*\*The title screen/)).toMatch(/menus/);
         expect(item(/^\*\*Sand Hill in the story/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);

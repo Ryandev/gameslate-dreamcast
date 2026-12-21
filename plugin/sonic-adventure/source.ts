@@ -232,12 +232,17 @@ function clockShown(raw: SaRaw): boolean {
     );
 }
 
-function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
+/** The lives' counter: the played character's own (`lives-tails`), whose icon is the face the
+ * HUD draws beside them; plain `lives`, with no face, when the character isn't known (a number
+ * that is no character, or the character group not tracked). */
+export const livesCounterId = (character: SaCharacter | undefined): string => (character ? `lives-${character}` : 'lives');
+
+function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>, character: SaCharacter | undefined): Record<string, number> {
     const hud = raw.hud;
     const out: Record<string, number> = {};
     if (tracked.has('rings')) out['rings'] = hud.readInt16LE(H.rings);
     /* a Sint8: a loss at 0 goes to -1, the game over */
-    if (tracked.has('lives')) out['lives'] = hud.readInt8(H.lives);
+    if (tracked.has('lives')) out[livesCounterId(character)] = hud.readInt8(H.lives);
     if (tracked.has('time') && clockShown(raw)) out['time'] = saTimeMs(hud);
     /* the score is drawn only on a board run picked as a mini game; elsewhere the game keeps it
      * for the results screen alone, unseen while playing */
@@ -250,7 +255,7 @@ function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<
  * variant must be one the catalogue declares, so that number goes out as the `character` counter
  * instead ("character #8"), and the rest of the state is kept (the index exception of "The game's
  * own value"). */
-export function findSaCharacter(character: number): string | undefined {
+export function findSaCharacter(character: number): SaCharacter | undefined {
     return SA_CHARACTERS[character];
 }
 
@@ -320,10 +325,10 @@ export function saState(
             flags: {},
         };
     }
-    const counters = hudCounters(raw, tracked);
+    const variant = tracked.has('character') ? findSaCharacter(raw.character) : undefined;
+    const counters = hudCounters(raw, tracked, variant);
     /* Sky Chase's two acts are two places already */
     if (hasActs(raw.stage) && !SKY_CHASE.has(raw.stage)) counters['act'] = raw.act + 1;
-    const variant = tracked.has('character') ? findSaCharacter(raw.character) : undefined;
     if (tracked.has('character') && variant === undefined) counters['character'] = raw.character;
     return {
         phase,

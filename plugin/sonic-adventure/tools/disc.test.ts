@@ -5,7 +5,7 @@ import { memoryOf, type Memory } from '../../dreamcast/memory.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_LAND_ACTS, SA_STAGE_ACTS } from '../rooms.js';
 import type { MapLandmark } from '@gameslate/sdk';
-import { SA_CHARACTERS } from '../source.js';
+import { SA_CHARACTERS, type SaCharacter } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
 import type { SetFiles } from './pins.js';
 import { eventFlag, SA_UPGRADES } from '../pins.js';
@@ -13,7 +13,10 @@ import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
-import { checkMissionLabels } from '@gameslate/sdk';
+import { checkMissionLabels, isValidAssetOutput } from '@gameslate/sdk';
+import { readPvm } from '../../dreamcast/pvr.js';
+import { SA_ICON_IDS } from '../icons.js';
+import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
 import { saPack } from '../pack.js';
 import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targets.js';
 
@@ -21,6 +24,10 @@ import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targ
  * otherwise. Expectations come from the disc at test time, none written here. */
 const FOLDER = process.env.SONIC_ADVENTURE_FILES;
 const BUILD_ALL_MS = 120_000;
+/* texture.c's CON_REGULAR_LATIN (TEXT_1, the start of its US rodata: config/us/1st_read/splits.txt,
+ * offsets/us/src/system/texture.txt), and hud.c's HUD_LABELS, the TIME and ring labels' sprite */
+const CON_REGULAR_LATIN = 0x8c159e38;
+const HUD_LABELS = 11;
 /* the clock's frames a second, and below what it can show (hud.c stops its minutes at 99) */
 const FRAMES_PER_SECOND = 60;
 const CLOCK_MAX_FRAMES = 100 * 60 * FRAMES_PER_SECOND - 1;
@@ -116,7 +123,9 @@ function allPins(folder: string): MapLandmark[] {
 describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     const folder = FOLDER ?? '';
 
-    it('SA-05: has land for exactly the acts the pack maps, each readable', () => {
+    /* unpacks every stage's module: past vitest's 5 s on a loaded machine (2026-12-21), so it names
+     * the build's room; not a budget */
+    it('SA-05: has land for exactly the acts the pack maps, each readable', { timeout: BUILD_ALL_MS }, () => {
         const withLand = new Map<number, number>();
         for (let stage = 0; stage < SA_STAGE_COUNT; stage++) {
             const mem = stageMemory(folder, stage);
@@ -213,5 +222,23 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             }
         }
         expect(() => checkMissionLabels(saPack.catalogue, missionTargetLabels(times))).not.toThrow();
+    });
+
+    it("SA-14: cuts the ring from the HUD's TIME and ring label, and each head from a lives texture, the archive the game loads", () => {
+        const boot = stageMemory(folder, 0);
+        /* texture.c's CON_REGULAR_LATIN, the archive every language but Japanese loads */
+        expect(`SONICADV/${boot.text(CON_REGULAR_LATIN)}.PRS`).toBe(SA_HUD_PVM);
+        const textures = readPvm(decompressPrs(fs.readFileSync(path.join(folder, SA_HUD_PVM.replace('/', '_')))));
+        /* field_label_sprite draws a part of the texture hud_sprite's HUD_LABELS draws whole */
+        const ring = readSpriteCut(boot, SA_FIELD_LABEL_SPRITE, 0);
+        expect(ring.texture).toBe(readSpriteCut(boot, SA_HUD_SPRITE, HUD_LABELS).texture);
+        expect(ring.v1).toBeGreaterThan(0);
+        /* each head's texture is the lives face named for its character (hyoji_zanki_<initial>;
+         * Big's hyoji_zankib), Dr. Eggman's and Tikal's Sonic's: the heads are in CHARACTER_ order */
+        const initials: Record<SaCharacter, string> = { sonic: 's', eggman: 's', tails: 't', knuckles: 'k', tikal: 's', amy: 'a', 'e-102': 'e', big: 'b' };
+        SA_CHARACTERS.forEach((c, i) => expect(textures[readSpriteCut(boot, SA_HUD_SPRITE, HUD_LIVES + i).texture]?.name, c).toMatch(new RegExp(`^hyoji_zanki_?${initials[c]}$`)));
+        const icons = buildIcons(boot, decompressPrs(fs.readFileSync(path.join(folder, SA_HUD_PVM.replace('/', '_')))));
+        expect(icons.map(o => o.id)).toEqual([...SA_ICON_IDS]);
+        expect(icons.every(isValidAssetOutput)).toBe(true);
     });
 });

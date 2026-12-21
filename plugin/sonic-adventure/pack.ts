@@ -6,7 +6,8 @@ import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSION_SECTIONS, SA_MISSIONS
 import { getPlaceName } from './places.js';
 import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.js';
 import { SA_UPGRADES } from './pins.js';
-import { CHARACTER_NAMES, SA_CHARACTERS, SA_GAME_ID } from './source.js';
+import { CHARACTER_NAMES, livesCounterId, SA_CHARACTERS, SA_GAME_ID } from './source.js';
+import { headIconId, SA_RING_ICON } from './icons.js';
 
 /* the chat's chips: in play (a character is read), the next emblem here; and what the played
  * character has to do, each chip offered only to its own character */
@@ -28,8 +29,11 @@ const SA_CHIPS: Catalogue['chips'] = [
 const catalogue: Catalogue = {
     items: SA_ITEMS,
     counters: [
-        { id: 'rings', label: 'Rings' },
+        /* the HUD's ring, and beside the lives the played character's face (icons.ts): a lives
+         * counter for each character, plain `lives` when the character isn't known */
+        { id: 'rings', label: 'Rings', icon: SA_RING_ICON },
         { id: 'lives', label: 'Lives' },
+        ...SA_CHARACTERS.map(c => ({ id: livesCounterId(c), label: 'Lives', icon: headIconId(c) })),
         { id: 'time', label: 'Time', format: 'duration' },
         { id: 'score', label: 'Score' },
         { id: 'act', label: 'Act' },
@@ -46,7 +50,7 @@ const catalogue: Catalogue = {
             kind: 'counters',
             id: 'hud',
             title: 'Stage',
-            counters: ['rings', 'lives', 'time', 'score'],
+            counters: ['rings', 'lives', ...SA_CHARACTERS.map(livesCounterId), 'time', 'score'],
             hideMissing: true,
         },
         { kind: 'counters', id: 'progress', title: 'Progress', counters: ['emblems'] },
@@ -82,12 +86,13 @@ export function describeState(state: GameState, context?: PackViewContext): stri
     /* the source names only these: another is a bug */
     if (state.variant !== undefined && !who)
         throw new Error(`sonic-adventure: no character ${state.variant}`);
+    const lives = c[livesCounterId(who)];
     return [
         c['act'] !== undefined ? `At ${place}, act ${c['act']}` : `At ${place}`,
         ...(who ? [`Playing as ${CHARACTER_NAMES[who]}`] : []),
         ...(c['character'] !== undefined ? [`Playing as character #${c['character']}`] : []),
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
-        ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),
+        ...(lives !== undefined ? [`${lives} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
         ...emblemFacts(state, place, context?.missionLabels),
     ];

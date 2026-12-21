@@ -11,12 +11,13 @@ import { ENEMIES_ASSET } from '../enemies.js';
 import { enemyNotes, enemyStages } from './bestiary.js';
 import { actPins, type SetFiles } from './pins.js';
 import { missionTargetLabels, readMissionTimes } from './targets.js';
+import { buildIcons, SA_HUD_PVM } from './icons.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
  * pinned from its set files; Ref's Enemies, the enemies each place's set files place; and the
- * stage missions' A target times, as their titles.
+ * stage missions' A target times, as their titles; and the HUD's ring and heads, as icons.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -27,6 +28,8 @@ const MAP = 'map.';
 /* the stage missions' titles with their A target times (targets.ts), a labels output of its
  * own, so a failure there leaves the maps built */
 export const TARGETS_ASSET = 'mission-targets';
+/* the HUD's pictures (icons.ts), an asset of their own too */
+export const ICONS_ASSET = 'icons';
 
 /* stage_group (src/stage/stage.c): action stages and bosses to 25, mini-games 35 to 38, whose
  * acts the HUD counts; the rest are fields and gardens, whose acts are areas */
@@ -162,6 +165,7 @@ export function saExtractor(): AssetExtractor {
                     ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
                     { id: TARGETS_ASSET, label: 'Missions: A target times' },
+                    { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
                 ],
                 notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
             };
@@ -174,6 +178,7 @@ export function saExtractor(): AssetExtractor {
                 return [{ kind: 'notes', id: ENEMIES_ASSET, json: JSON.stringify(notes) }];
             }
             if (id === TARGETS_ASSET) return [{ kind: 'labels', id, missions: missionTargetLabels(readMissionTimes(disc.bootMem())) }];
+            if (id === ICONS_ASSET) return buildIcons(disc.bootMem(), decompressPrs(disc.files.read(SA_HUD_PVM)));
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
             return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);

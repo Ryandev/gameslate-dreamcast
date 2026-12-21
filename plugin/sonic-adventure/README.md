@@ -36,7 +36,7 @@ panels:
     items: partial
     equipment: false
     counters: true
-    icons: none
+    icons: rom
   missions:
     main: true
     side: true
@@ -136,7 +136,7 @@ once the cog's build has run), or how many of a field's emblems are left.
 |---|---|---|
 | Stage and act | the location, all tabs; the Act counter | read live |
 | Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
-| Rings, lives, time | the Stage counters | read live |
+| Rings, lives, time | the Stage counters; Rings with the HUD's ring, Lives with the face the HUD draws for the character played | read live; pictures built locally |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 | Map | the Map tab, a layer per act or area, built by the cog's build from the disc | built locally |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
@@ -144,7 +144,7 @@ once the cog's build has run), or how many of a field's emblems are left.
 | Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
 | Item box pins | the Map tab, Item boxes (off at first): each box, named by what it holds | built locally |
 | Emblems | Inventory's Progress: the Emblems counter, out of 130; a tap opens every emblem, by group (each character's stages, Mini-games, Chao Race, Stories, Fields) | read live |
-| Characters | Inventory's Characters: each character, held once playable | read live |
+| Characters | Inventory's Characters: each character with the HUD's face for them, held once playable | read live; pictures built locally |
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
@@ -160,8 +160,8 @@ None: every group the decoder reads ships (`evidence.ts`).
 
 What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail.
 
-- **Rings and lives are words:** the HUD's ring and the character's face aren't drawn yet; no
-  picture is built from the disc.
+- **Pictures need the cog's build:** the ring and the faces come from your disc; until the build
+  has run, Rings, Lives and Characters show words.
 - **The title screen** reads as the menus.
 - **Sand Hill in the story (untested):** it shows the score, not the clock, when the Trial menu's
   last pick was Mini Game. That's the decomp's rule; no run has been there.
@@ -190,25 +190,25 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 
 - **Not shown:** the score off a board mini game, where the HUD draws none (the results
   screen's tally isn't read).
-- **Not shown:** pictures: the Stage counters' rings and lives are words, where the HUD draws the
-  ring and the character's face. There is no asset code yet. Building them means reading the
-  player's `.gdi` (its data track's ISO 9660 file system), finding the HUD's texture archive (a
-  PVM of PVR textures, which one no run has checked), and decoding PVR (twiddled 16-bit colour, perhaps
-  VQ-compressed) to PNG, then naming the pictures on the counters, each picture checked
-  against the screen. Left for now: two pictures don't yet justify a disc reader written from
-  nothing.
+- **Not shown:** pictures before the cog's build has run (Rings, Lives and Characters show
+  words); a face on Lives while the character played is a number the game has no character for
+  (plain Lives, as no face is known). The pictures are the HUD's own (`tools/icons.ts`): the ring
+  `field_label_sprite` draws (the TIME and ring label's lower part) and the head `hud_sprite`
+  draws for each character, cut from `SONICADV/CON_REGULAR_E.PRS` (the PVM every language but
+  Japanese loads) as each sprite's texture animation says. Dr. Eggman's and Tikal's heads on the
+  disc are Sonic's picture (no screen has shown either played). The PVR reader takes twiddled
+  16-bit textures only; VQ, palettes, mipmaps and rectangles throw (none is needed yet).
 - **Not shown:** in Ref, enemies the guides don't agree on a name for (the flier that sends a
   grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
   rivals among them), and enemies the code makes rather than the set files place; no pictures
-  (the disc's textures aren't built); which enemies you've met (the game keeps no record).
+  (the enemies are models); which enemies you've met (the game keeps no record).
 - **Not shown:** the Chao; the boss's health; the A target time before the cog's build has
   run (the title is the stage's name alone and the step says "the stage's target time"), and in
   the Emblems checklist's Where lines (a build can retitle a mission, not a step or a Where line);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
-  the Characters and Upgrades grids, which show names (no portrait or icon is built from the
-  disc yet). On
+  the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
   the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
   objects the set files place are read for the pins, not for the ground);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
@@ -374,6 +374,16 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     Coast's shot shows the character select) matched the save reads (its sixtieths drawn as the
     clock's hundredths), and in both saves the A slot is lit exactly where the time drawn beats the disc's
     target, 18 screens.
+- **The HUD's pictures on the gaming PC (2026-12-21, `MK-51000.V1.005`).**
+  - The build: `gameslate extract-assets sonic-adventure --input-dir` the disc's folder, with this
+    plugin, in the core's sandbox: 36 assets, none failed; the icons asset wrote the ring and eight
+    heads as `icons/*.webp`, each read back.
+  - **sap1-heads-1 to 5** (`v34162`, headless, the Emerald Coast recipe's presses to the Trial's
+    character select, then Right 1 to 5 times, A, and the first stage on the list, screenshots
+    read after each run): Tails, Knuckles, Amy, Big and E-102 in their first stages, each HUD's
+    face beside the lives matching that character's built head, and every HUD's ring the built
+    ring; Sonic's face and ring against dc-lives-2's screens. The character select puts Big before
+    E-102.
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
@@ -390,4 +400,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   exactly each timed character's stages with emblems), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and
+  `dreamcast/pvr.test.ts` (PVM entries, twiddled texels in each 16-bit format),
+  `tools/icons.test.ts` (the ring cut and each character's head from a hand-made boot file and
+  archive; on your own disc, `tools/disc.test.ts`, the archive's name from the boot file and each
+  head a lives texture), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).
