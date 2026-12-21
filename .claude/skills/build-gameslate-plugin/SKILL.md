@@ -590,6 +590,13 @@ when it descends from a `gameslate run --` launch wrapper that is connected to t
 to read it" in the app instead. Test live runs that way too: `gameslate-plugin verify` starts
 the emulator through the spec's `gameslate` wrapper by default.
 
+**Read a flag array at its declared length.** A flag or event array (`weekEventReg[100]`,
+`eventChkInf[14]`) is read whole, at the length the source declares (`sizeof` or the array's
+bound, from the probe), never a length chosen for the flags wanted first; and a test sets a bit
+in the array's last byte and sees it read. Why: until 2026-12-21 2ship2harkinian read 32 of
+weekEventReg's 100 bytes, so Snowhead's and Great Bay's cleared flags (bytes 33 and 55) always
+read 0, and the temples counted cleared only by their remains.
+
 **Open-source ports.** Compile a probe against the game's headers: print `sizeof` of a big struct
 (it must equal what the shipped build uses) and the `offsetof` of each field. Put each value in
 `offsets.ts`, with a comment naming the struct field and where the number came from. Header
@@ -1067,12 +1074,15 @@ read from the player's files:
 { kind: 'labels', id: 'star-names', missions: { 'bob.1': '…', 'bob.2': '…' } }
 ```
 
-Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
-5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
-titles it serves, so the Missions panel shows them after a build with no change to the pack.
+Keys are the catalogue's mission ids, or (sdk 0.24.0, MISSIONS-29) a mission step's id, whose
+label is then that step's whole text; each is one line of 1 to 200 characters, at most 5000 per
+output. The core writes `labels/<id>.json`, and the daemon puts the labels over the titles and
+steps it serves, so the Missions panel shows them after a build with no change to the pack. A
+plugin that labels a step sets `minSdk` to `0.24.0`: an older core refuses the whole labels file.
 
 - **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
-  committed title), never from a table of names of your own. The core always passes the
+  committed title), and a step with `stepText(missionId, stepId)`, never from a table of names of
+  your own (a labels id may be a step's, MISSIONS-29). The core always passes the
   context; your own tests may not, so default it:
   `describeState: (state, context = noLabelsContext(catalogue)) => [...]`.
 - **Build label ids and catalogue ids from one table.** Labels naming a mission the pack doesn't
@@ -1084,6 +1094,28 @@ titles it serves, so the Missions panel shows them after a build with no change 
 - **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
   refuses the whole result of an asset that returns one, maps included, so return labels from
   an asset of their own, never one that also builds maps or locations.
+- **A game table's value for a goal (a target time, a par) goes in the step that asks it** when
+  it can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
+  player's PC and return a `labels` output keyed by the step's id ("A: Clear it in under m:ss."),
+  so the player reads it where the goal is; the mission keeps its committed title. The committed
+  step keeps words that read right without the value ("the stage's target time"), shown before a
+  build. A collectible's Where line isn't labellable yet, so it keeps those words too.
+  - A step's label replaces its whole text, so build it with the function that builds the
+    committed text (Sonic Adventure's `gradeStepText`, the "A: " included), and build the label's
+    key with the function that builds the step's id.
+  - The AI reads the step through `stepText`, not the labels map: one line for every grade,
+    labelled or not, worded as Missions shows it. Where the AI line drops part of the text (the
+    "A: " prefix), drop it with a function that guards the part is there.
+  - Have the extractor refuse a table whose zeros don't fall where the pack's own data puts them
+    (a time only where the character has that stage's emblems). A wrong address then fails the
+    build, not the screen.
+  - An example in a comment, spec or README is a placeholder (`m:ss`) or a made-up value. A
+    "typical" value written from memory can be the real cell: a first draft here wrote one.
+  - A test of a hook that looks a label up by id gives it decoys listed first: another
+    character's mission on the stage, and the same character's on another stage. With one label,
+    `Object.values(labels)[0]` passed in place of the lookup.
+
+  Sonic Adventure's `mission_times`, 2026-12-21.
 - Objective labels of a registry location aren't missions: return them as the `objectives` of a
   `location` output, which merges over the registry's numbered ones (it replaces the whole list,
   so carry each objective's difficulty fields too).
@@ -1520,6 +1552,19 @@ bundles; a package without a licence file fails the build) and copies the repo's
    pin the groups that share one: water and forest water are one picture in two files, and a
    wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
    ungated contrast test, so a theme change is still checked without the disc.
+   **A HUD's sprites (Sonic Adventure in gameslate-dreamcast, 2026-12-21).** A Dreamcast game's
+   HUD pictures are PVR textures in a PVM (often PRS-packed, `CON_REGULAR_E.PRS`), drawn through
+   Ninja sprites: take each picture from the sprite the HUD draws, not by cropping by eye. The
+   sprite's `NJS_TEXANIM` (twenty bytes, every field a Sint16: `texid` is one too) gives the texture
+   and its cut, u and v with 256 spanning the texture; a smaller sprite that draws part of a
+   combined label (SA's `field_label_sprite`, the ring alone under TIME) is the cut to use. The
+   boot file's `NJS_TEXNAME` names are zero until the PVM loads them, so a texture id is the PVM
+   entry's index: check the sprite's texture list points at the list the PVM fills, and read the
+   struct layout from the decomp's header before a probe (the first probe here read `texid` as a
+   Uint32). A picture that depends on the character played (the HUD's face beside the lives)
+   can't ride one counter, whose icon is fixed: give each character its own counter
+   (`lives-<character>`, the same label, each its icon) in a `hideMissing` layout, and the plain
+   counter, with no picture, when no character is known.
    **An item the evidence never showed both ways, in an inventory that ships.** List its id in
    the state's `inventoryUnread` (sdk >= 0.5.12) and leave it out of `inventory`: `{ has }` on it
    reads unknown and its slot "Not tracked", not missing (an id in both lists is refused). Tie the
@@ -2394,6 +2439,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
   sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
   before a space.
+  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
+  its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
+  the pack names the word: an emblem is "Collected", a statue "Activated"; unreleased sdk, #144).
 - **A collected state that lasts one visit lives in the spawn list, not the save.** SM64 keeps
   no save bit for a red coin or a secret: collecting one deactivates it, and the unload marks
   its macro list entry in RAM (`RESPAWN_INFO_DONT_RESPAWN` in the params word's high byte) until

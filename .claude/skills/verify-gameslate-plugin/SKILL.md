@@ -16,6 +16,16 @@ For each build, pick one to three moments with distinct, visible values: a town 
 count, a dungeon with keys, a menu. For each, write down what the screen shows. Include at least
 one moment that's **not** gameplay (title or file select), so "no save loaded" is checked too.
 
+**A value no screen shows can still be checked against one that does.** Sonic Adventure's A
+target times appear on no screen. But the save keeps each stage's best time, which the Trial stage
+list draws, and the A emblem won.
+- Read both from two shared saves' RAM dumps. Every A won had a best time inside the disc's
+  target, and every A missing had one outside it. A table read at the wrong address or row can't
+  split the stages that cleanly.
+- Then match a run's stage-list screens to the same reads.
+- Name every dump the README cites by its run id and save, never "a Station Square run": the
+  evidence lens couldn't trace one (2026-12-21).
+
 ## 2. Get to the moment
 
 **Get there in this order: a TAS replay here, the attract demos on the PC, then a short list for a
@@ -43,7 +53,12 @@ had no network pad, so its presses went nowhere). Instead:
    recipe runs in a headless game: `gs-game recipe <name> <file.steps>` (`wait 30s`, `Cross 0.5s`,
    `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
    `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
-   the gaming PC").
+   the gaming PC"). Its screenshots land in a new
+   `~/.local/share/gameslate-dev/runs/headless/<stamp>-<app id>/`, which `recipe` prints first:
+   keep that line (`| grep -o "runs/headless/[^ ]*"`) rather than `tail` its output, or you go
+   looking in `~/.cache/gameslate-dev/runs/`, where `drive` runs go (2026-12-21). For a picture
+   that differs by character, one recipe per character (the select's Right pressed 1 to n times)
+   gets every face in a few minutes each.
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
@@ -502,8 +517,18 @@ Script the route per game as inputs plus checks, such as "Start until game state
   still reached a node of that vtable in a second session by day. Writing the position moved the
   character on screen, and the game kept it. Record the runs, not the positions they read
   (`data-licensing.md`): the README says "the stage's start", never its numbers.
-- **A stick that does nothing headless may want a long hold.** Xenia's World Map globe (Sonic
-  Unleashed) ignored short stick pushes in six runs; held 4 s it turned to the next country.
+- **A stick that does nothing headless may be snapping back: map the picker before you aim.**
+  Sonic Unleashed's World Map globe ignored short pushes (the pick snaps back to its country)
+  and spun past every country on a 4 s hold, so for a day only two countries were reached. One
+  run of 1 s holds, a shot after each, showed a hold steps to the neighbour that way when one is
+  near; another, that two short holds sent back to back (Left 0.5 s, Down 0.5 s, no wait) steer
+  a diagonal before the snap. Three runs mapped it, and three countries were entered the same
+  hour. Try the shoulder buttons too, and read each screenshot's offset to the target in pixels
+  to size the next hold (gameslate-xbox360 runs su7-globe*, 2026-12-21).
+- **A place can keep its own time.** The same globe's countries were day or night each (a badge
+  beside the flag), so a run that expected day in one country met the night town; read the
+  badge in the last run's shots, and turn that one country (Pass Time on its panel) before
+  entering, when the record under test belongs to the other form.
 - **A count no word holds may be a sum of bits spread over records.** Sonic Unleashed's World
   Map medal counts matched no u32, u16 or u8 in four save files, and a search for a run of bits
   missed them: they are the bits set in two words of each of 512 stage records (0x40 bytes, one
@@ -518,6 +543,9 @@ Script the route per game as inputs plus checks, such as "Start until game state
   untested in play. What counts: write the player's position onto a medal the save's record
   lacks (the stage, not the record), and the game's own pickup moved the HUD's count and the
   record's bit within a second (gameslate-xbox360 runs su5-visit and su5-medal, 2026-12-21).
+  Pick the save and the form by the records first: a town whose record is full in every save
+  (every medal there collected) can't show a change, so check the bits before planning its run
+  (three of eight towns, 2026-12-21).
 - **No decomp? Read the game's own code for signedness and names.** Dump the executable's image
   from the emulator's memory (scratchpad only, never committed), find the accessors that load the
   field, and disassemble one word at a time (`llvm-mc --disassemble`, which skips words it can't
