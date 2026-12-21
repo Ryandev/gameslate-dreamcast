@@ -1,7 +1,7 @@
 {
   "id": "dreamcast",
   "name": "Dreamcast",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "sdkApi": 5,
   "minSdk": "0.22.0",
   "credits": [
