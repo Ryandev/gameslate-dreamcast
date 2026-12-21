@@ -12,6 +12,8 @@ import {
     SA_STORY_EMBLEMS,
     stageEmblem,
     storyClearFlag,
+    storyClearFlagOf,
+    storyStages,
 } from './progress.js';
 
 describe('emblemStages', () => {
@@ -23,6 +25,40 @@ describe('emblemStages', () => {
         expect(emblemStages('amy')).toEqual([3, 12, 10]);
         expect(emblemStages('e-102')).toEqual([10, 1, 2, 5, 12]);
         expect(emblemStages('big')).toEqual([3, 8, 1, 12]);
+    });
+});
+
+describe('storyStages', () => {
+    it("SA-12: lists each story's stages in the order it plays them, not by stage number", () => {
+        /* Emerald Coast, Windy Valley, Casinopolis, Ice Cap, Sky Chase Act 1, Twinkle Park, Speed
+         * Highway, Red Mountain, Sky Chase Act 2, Sky Deck, Lost World, Final Egg */
+        expect(storyStages('sonic')).toEqual([1, 2, 9, 8, 36, 3, 4, 5, 37, 6, 7, 10]);
+        /* Windy Valley, Casinopolis, Ice Cap, Sky Chase Act 1, Sand Hill, Sky Chase Act 2, Sky Deck,
+         * Speed Highway */
+        expect(storyStages('tails')).toEqual([2, 9, 8, 36, 38, 37, 6, 4]);
+        expect(storyStages('knuckles')).toEqual([4, 9, 5, 7, 6]);
+        expect(storyStages('amy')).toEqual([3, 12, 10]);
+        expect(storyStages('e-102')).toEqual([10, 1, 2, 5, 12]);
+        expect(storyStages('big')).toEqual([3, 8, 1, 12]);
+    });
+
+    it("SA-12: holds every stage a story records cleared but its bosses, and Tails' Emerald Coast and Red Mountain, which his story never plays", () => {
+        const BOSSES = { first: 15, last: 25 };
+        const left: Record<string, number[]> = { tails: [1, 5] };
+        for (const c of SA_STORY_CHARACTERS) {
+            const stages = storyStages(c);
+            expect(new Set(stages).size, c).toBe(stages.length);
+            const recorded = SA_STORY_CLEARS[c].map(([stage]) => stage).filter(stage => stage < BOSSES.first || stage > BOSSES.last);
+            expect([...stages].sort((a, b) => a - b), c).toEqual(recorded.filter(stage => !(left[c] ?? []).includes(stage)).sort((a, b) => a - b));
+        }
+    });
+});
+
+describe('storyClearFlagOf', () => {
+    it("gives progress.h's flag for a story's stage, and throws for a stage the story records no clear of", () => {
+        expect(storyClearFlagOf('sonic', 8)).toBe(172);
+        expect(storyClearFlagOf('tails', 38)).toBe(230);
+        expect(() => storyClearFlagOf('amy', 1)).toThrow("amy's story records no clear of stage 1");
     });
 });
 

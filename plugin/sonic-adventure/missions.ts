@@ -12,7 +12,8 @@ import {
     SA_RACE_EMBLEMS,
     SA_STORY_EMBLEMS,
     SA_STORY_CHARACTERS,
-    SA_STORY_CLEARS,
+    storyClearFlagOf,
+    storyStages,
     characterItemId,
     upgradeItemId,
     storyClearFlag,
@@ -41,10 +42,6 @@ const FIELDS: ReadonlyArray<readonly [string, string, number]> = [
 export const EMBLEM_TOTAL = 130;
 /** Grades in the order a run wins them. */
 const GRADES_EASIEST_FIRST = [...SA_GRADES].reverse();
-/* the bosses' stages (Chaos 0 to E-101R): a story's steps leave them out, as their names would
- * tell what's ahead (design rule 11), and a step can't be held back on its own */
-const BOSS_STAGES = { first: 15, last: 25 };
-const isBoss = (stage: number): boolean => stage >= BOSS_STAGES.first && stage <= BOSS_STAGES.last;
 const emblemsGroup = (c: SaStoryCharacter): string => `${possessive(c)} emblems`;
 const emblemName = (place: string, grade: SaGrade): string => `${place}, ${grade}`;
 /* "Clear the stage." as "clear the stage.", after "As Sonic in Emerald Coast: " */
@@ -67,9 +64,7 @@ function storyMission(c: SaStoryCharacter): Mission {
         /* no revealWhen: the six are on the box and the game's own character select, and a
          * stage mission of theirs names the same places Sonic's do */
         availableWhen: playable,
-        steps: SA_STORY_CLEARS[c]
-            .filter(([stage]) => !isBoss(stage))
-            .map(([stage, flag]) => ({ id: `${c}-clear-${stage}`, label: nameOf(stage), done: eventFlag(flag) })),
+        steps: storyStages(c).map(stage => ({ id: `${c}-clear-${stage}`, label: nameOf(stage), done: eventFlag(storyClearFlagOf(c, stage)) })),
     };
 }
 

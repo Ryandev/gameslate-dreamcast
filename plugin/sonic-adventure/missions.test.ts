@@ -72,6 +72,35 @@ describe('SA_MISSIONS', () => {
         expect(story.steps).toHaveLength(5);
     });
 
+    it("SA-12: lists Sonic's and Tails' story steps in the order their stories play them", () => {
+        /* Ice Cap (8) 4th, before Twinkle Park (3); Sky Chase's acts (36, 37) where the story flies them */
+        expect(find('story-sonic').steps?.map(s => s.id)).toEqual(
+            [1, 2, 9, 8, 36, 3, 4, 5, 37, 6, 7, 10].map(stage => `sonic-clear-${stage}`),
+        );
+        /* Speed Highway (4) last, and no Emerald Coast (1) or Red Mountain (5) */
+        expect(find('story-tails').steps?.map(s => s.id)).toEqual([2, 9, 8, 36, 38, 37, 6, 4].map(stage => `tails-clear-${stage}`));
+    });
+
+    it("SA-12: ticks a reordered step by its own stage's flag", () => {
+        const story = find('story-sonic');
+        const events = noFlags();
+        /* 172: Sonic's Ice Cap (stage 8), 4th in his story */
+        events[172] = 1;
+        const ticked = (story.steps ?? []).filter(s => evaluate(s.done, withSets(none(), events)) === 'met');
+        expect(ticked.map(s => s.id)).toEqual(['sonic-clear-8']);
+        expect(story.steps?.findIndex(s => s.id === 'sonic-clear-8')).toBe(3);
+    });
+
+    it("SA-12: ticks Tails' Sky Chase Act 1 step by its own flag, where his story flies it", () => {
+        const story = find('story-tails');
+        const events = noFlags();
+        /* 234: Tails' Sky Chase Act 1 (stage 36) */
+        events[234] = 1;
+        const ticked = (story.steps ?? []).filter(s => evaluate(s.done, withSets(none(), events)) === 'met');
+        expect(ticked.map(s => s.id)).toEqual(['tails-clear-36']);
+        expect(story.steps?.findIndex(s => s.id === 'tails-clear-36')).toBe(3);
+    });
+
     it("SA-08: ticks only the stage whose flag is set, and leaves the bosses out", () => {
         const story = find('story-e-102');
         const events = noFlags();

@@ -146,7 +146,7 @@ field's emblems are left.
 | Emblems | Inventory's Progress: the Emblems counter, out of 130; a tap opens every emblem, by group (each character's stages, Mini-games, Chao Race, Stories, Fields) | read live |
 | Characters | Inventory's Characters: each character, held once playable | read live |
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
-| Stories | Missions, Stories: each character's story, open once they're playable, its stages ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
+| Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
@@ -204,7 +204,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   says "the stage's target time", which the game's `mission_times` holds per stage, not read);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
-  back on its own), and the steps' order is the save's, not always the story's; pictures for
+  back on its own); pictures for
   the Characters and Upgrades grids, which show names (no portrait or icon is built from the
   disc yet). On
   the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
@@ -341,7 +341,12 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     read where the decomp's `advertise/splits.txt` and `emblem_view` offsets put them) in the
     Sonic page's RAM dump and on the disc, place each character's stages row by row in its
     story's order, the trial menu's lists' order too. Missions and the Emblems list follow it
-    (`tools/disc.test.ts`, SA-11).
+    (`tools/disc.test.ts`, SA-11). Each story's steps (SA-12) take their action stages in that
+    order, which the disc's trial lists (`trial_stage_lists` in the same module) give too, and
+    Sky Chase's acts and Sand Hill where the decomp's story tables (`progress/story.c`, whose
+    sections run in the story's order) put them for Sonic and Tails; that placement is the
+    decomp's, not checked on the disc. Tails' Emerald Coast and Red Mountain flags aren't steps:
+    his story never plays either stage.
   - The enemies (2026-12-20, offline): each act's set files and object lists read from the
     disc's copies in the scratchpad, every enemy in the table found placed, each by the step
     the decomp's US symbols name (`tools/disc.test.ts`, SA-09).
@@ -354,10 +359,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, names),
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
-  field emblem pinned by its bit, each character's stages in the Emblem Results page's order),
+  field emblem pinned by its bit, each character's stages in the Emblem Results page's and the trial lists' order),
   `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
-  flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, the flags, what each grade asks),
+  flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, each story's steps in its order, the flags, what each grade asks),
   `missions.test.ts` (every emblem once, the stories and stage missions), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and

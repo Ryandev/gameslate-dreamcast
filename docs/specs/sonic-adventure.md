@@ -59,3 +59,7 @@ are available too" (2026-12-20):
 - **SA-11** Missions lists each character's stage missions, and the Emblems checklist that
   character's stage emblems, in the order the game's Emblem Results page shows the character's
   stages (row by row, the story's order), not by stage number. (2026-12-21)
+- **SA-12** Missions lists each character's story steps in the order the story plays them, not by
+  stage number: its action stages in the Emblem Results page's order, and Sky Chase's acts and
+  Sand Hill where Sonic's and Tails' stories play them; a step is only a stage that story plays.
+  (2026-12-21)

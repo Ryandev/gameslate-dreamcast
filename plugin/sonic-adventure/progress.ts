@@ -1,3 +1,4 @@
+import { guard, guardNotNull } from '@gameslate/sdk';
 import { SA_UPGRADES } from './pins.js';
 import type { SaCharacter } from './source.js';
 
@@ -156,6 +157,50 @@ const STAGE_EMBLEMS: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonly [n
 
 /** A character's action stages with emblems, in the Emblem Results page's order. */
 export const emblemStages = (c: SaStoryCharacter): number[] => STAGE_EMBLEMS[c].map(([stage]) => stage);
+
+/** The stages a story plays that have no emblems of its character's, each with the stage its
+ * story plays just before: the decomp's story tables (progress/story.c), whose sections run in
+ * the story's order. Sonic's section after Ice Cap's goes on to Sky Chase Act 1, and the one after
+ * Red Mountain's to Act 2; Tails' after Ice Cap's to Sky Chase Act 1, the next to Sand Hill, and a
+ * later one, before Sky Deck's, to Act 2. No boss is listed: a story's steps leave the bosses out,
+ * as their names would tell what's ahead (design rule 11), and a step can't be held back on its own. */
+const STORY_ONLY_STAGES: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonly [after: number, stage: number]>>> = {
+    sonic: [
+        [8, 36],
+        [5, 37],
+    ],
+    tails: [
+        [8, 36],
+        [36, 38],
+        [38, 37],
+    ],
+    knuckles: [],
+    amy: [],
+    'e-102': [],
+    big: [],
+};
+
+/** A story's stages, bosses aside, in the order the story plays them: its action stages in the
+ * Emblem Results page's order (which the trial menu's lists share, tools/disc.test.ts), and the
+ * stages with no emblems of its character's where the story plays them. Tails' Emerald Coast and
+ * Red Mountain flags (progress.h) are left out: his story never plays either stage (neither his
+ * story table nor his trial list holds them), so nothing sets them. */
+export function storyStages(c: SaStoryCharacter): number[] {
+    const stages = emblemStages(c);
+    for (const [after, stage] of STORY_ONLY_STAGES[c]) {
+        const at = stages.indexOf(after);
+        guard(at >= 0, `${c}'s story has no stage ${after} to put stage ${stage} after`);
+        stages.splice(at + 1, 0, stage);
+    }
+    return stages;
+}
+
+/** The event flag a story sets as it clears a stage. Throws for a stage it records no clear of. */
+export function storyClearFlagOf(c: SaStoryCharacter, stage: number): number {
+    const found = SA_STORY_CLEARS[c].find(([s]) => s === stage);
+    guardNotNull(found, `${c}'s story records no clear of stage ${stage}`);
+    return found[1];
+}
 
 /** A character's emblem for a grade on an action stage. Throws for a stage with none. */
 export function stageEmblem(c: SaStoryCharacter, stage: number, grade: SaGrade): number {

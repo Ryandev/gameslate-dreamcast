@@ -11,7 +11,7 @@ import type { SetFiles } from './pins.js';
 import { eventFlag, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
-import { emblemStages, type SaStoryCharacter } from '../progress.js';
+import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
 
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
@@ -63,6 +63,26 @@ function emblemPageStages(mem: Memory): Map<SaStoryCharacter, number[]> {
         }
     }
     return new Map([...byStory].map(([story, slots]) => [story, slots.sort((a, b) => a.y - b.y || a.x - b.x).map(s => s.stage)]));
+}
+
+/* The trial menu's lists, each story's action stages: the decomp's US advertise symbols
+ * (trial_stage_lists, by enum wheel_story) and advertise/trial.h's structs: struct trial_stages
+ * (8 bytes) points at its entries and gives their count at 4; struct trial_stage (2 bytes) is a
+ * stage and an act. */
+const TRIAL_STAGE_LISTS = 0x8c90ebb4;
+const TRIAL_LIST_BYTES = 8;
+const TRIAL_STAGE_BYTES = 2;
+const FIRST_BOSS_STAGE = 15;
+
+/** Each story's action stages, in its trial list's order. */
+function trialStageLists(mem: Memory): Map<SaStoryCharacter, number[]> {
+    return new Map(
+        WHEEL_STORIES.map((story, i) => {
+            const at = TRIAL_STAGE_LISTS + i * TRIAL_LIST_BYTES;
+            const stages = mem.u32(at);
+            return [story, Array.from({ length: mem.u8(at + 4) }, (_, n) => mem.u8(stages + n * TRIAL_STAGE_BYTES))];
+        }),
+    );
 }
 
 function stageMemory(folder: string, stage: number): Memory {
@@ -161,5 +181,18 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         const pages = emblemPageStages(memoryOf([boot, menus]));
         expect([...pages.keys()].sort()).toEqual([...WHEEL_STORIES].sort());
         for (const [story, stages] of pages) expect(emblemStages(story), story).toEqual(stages);
+    });
+
+    it("SA-12: lists each story's action stages in the order the disc's trial lists give them", () => {
+        const boot = { name: '1ST_READ.BIN', origin: SA_BOOT_ORIGIN, data: fs.readFileSync(path.join(folder, '1ST_READ.BIN')) };
+        const menus = { name: ADVERTISE.file, origin: ADVERTISE.origin, data: decompressPrs(fs.readFileSync(path.join(folder, ADVERTISE.file.replace('/', '_')))) };
+        const lists = trialStageLists(memoryOf([boot, menus]));
+        for (const [story, stages] of lists) {
+            expect(stages.length, story).toBeGreaterThan(0);
+            /* the story's action stages (stage.h: STAGE_BEACH 1 to STAGE_SHELTER 12, below the
+             * bosses' 15): Sky Chase and Sand Hill aren't in a trial list, and a stage the story
+             * never plays (Tails' Emerald Coast) would show here */
+            expect(storyStages(story).filter(stage => stage < FIRST_BOSS_STAGE), story).toEqual(stages);
+        }
     });
 });
