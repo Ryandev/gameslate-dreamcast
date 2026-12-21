@@ -2,6 +2,7 @@ import { FakeRam, prsLiterals } from '../../dreamcast/fixtures/fake-ninja.js';
 import { SA_STAGE_ACTS } from '../rooms.js';
 import { SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT, SA_SURFACE, SA_WORLD_LANDS } from '../tools/lands.js';
 import { SA_OBJECT_LISTS } from '../tools/sets.js';
+import { SA_MISSION_TIMES } from '../tools/targets.js';
 import { fakeSetFile, type FakeEntry } from './fake-sets.js';
 
 /* Hand-made Sonic Adventure land: 1ST_READ.BIN with world_lands, and the stage modules holding
@@ -42,10 +43,16 @@ function landTable(ram: FakeRam, floors: readonly FakeFloor[]): number {
     return table;
 }
 
-/** The disc's files for these stages' acts. */
-export function fakeSaFiles(stages: ReadonlyMap<number, readonly FakeAct[]>, placements: readonly FakePlacement[] = []): Record<string, Uint8Array> {
+/** The disc's files for these stages' acts, and `mission_times` as the test gives it, its ints in
+ * the table's order (made-up values; all 0 when it gives none). */
+export function fakeSaFiles(
+    stages: ReadonlyMap<number, readonly FakeAct[]>,
+    placements: readonly FakePlacement[] = [],
+    missionTimes: readonly number[] = [],
+): Record<string, Uint8Array> {
     const boot = new FakeRam(SA_BOOT_ORIGIN, OBJECT_LISTS_END - SA_BOOT_ORIGIN);
     boot.alloc(OBJECT_LISTS_END - SA_BOOT_ORIGIN);
+    missionTimes.forEach((frames, i) => boot.s32(SA_MISSION_TIMES + i * 4, frames));
     const modules = new Map<string, FakeRam>();
     const placed = new Map<string, number>();
     for (const [stage, acts] of stages) {

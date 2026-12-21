@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { evaluate, type GameState } from '@gameslate/sdk';
+import { createPackViewContext, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
 import { SA_STORY_CHARACTERS } from './progress.js';
@@ -89,6 +89,28 @@ describe('describeState, the emblems here (SA-10)', () => {
     ])('tells the AI %s', (_, over, lines) => {
         const all = describeState(state(over));
         expect(all.filter(l => /emblem/.test(l))).toEqual(lines);
+    });
+});
+
+describe('describeState, the A target the build titled the mission with (SA-13)', () => {
+    /* a made-up target, never the game's */
+    const labels = {
+        /* decoys first: another character's mission on the stage, and Sonic's on another stage */
+        'emblems-e-102-1': 'Emerald Coast (A: more than 0:09 left)',
+        'emblems-sonic-2': 'Windy Valley (A: under 0:27)',
+        'emblems-sonic-1': 'Emerald Coast (A: under 0:16)',
+    };
+    const sonic = (...won: number[]) => state({ variant: 'sonic', counters: { emblems: won.length }, flagSets: { emblems: bits(...won) } });
+
+    it('gives the A target with the next emblem when it is A', () => {
+        const lines = describeState(sonic(64, 32), createPackViewContext(saPack.catalogue, labels));
+        expect(lines).toContain("Sonic's next emblem in Emerald Coast is A: clear it inside the stage's target time (Missions: Emerald Coast (A: under 0:16))");
+        expect(lines.filter(l => /0:09|0:27/.test(l))).toEqual([]);
+    });
+
+    it('leaves it out for C or B, and before a build', () => {
+        expect(describeState(sonic(64), createPackViewContext(saPack.catalogue, labels))).toContain("Sonic's next emblem in Emerald Coast is B: clear it with 50 rings or more");
+        expect(describeState(sonic(64, 32), createPackViewContext(saPack.catalogue, {}))).toContain("Sonic's next emblem in Emerald Coast is A: clear it inside the stage's target time");
     });
 });
 

@@ -127,8 +127,8 @@ app shows none.
 Outside a stage (the logo, the title and its attract demos, the menus, a movie) the place is
 Menus and nothing of a stage shows. The AI is told the place and act, the character, the
 rings, the lives and the score where the HUD draws one; and, from the played save, the emblem
-count, the played character's next emblem in this stage and what it asks, or how many of a
-field's emblems are left.
+count, the played character's next emblem in this stage and what it asks (with the A target time
+once the cog's build has run), or how many of a field's emblems are left.
 
 ### Feature checks
 
@@ -148,6 +148,7 @@ field's emblems are left.
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
+| A target times | Missions, each character's emblems: the stage mission's title gives the A emblem's time ("Emerald Coast (A: under m:ss)"; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
 | Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
 
@@ -200,8 +201,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
   rivals among them), and enemies the code makes rather than the set files place; no pictures
   (the disc's textures aren't built); which enemies you've met (the game keeps no record).
-- **Not shown:** the Chao; the boss's health; the A mission's target time or rings (Missions
-  says "the stage's target time", which the game's `mission_times` holds per stage, not read);
+- **Not shown:** the Chao; the boss's health; the A target time before the cog's build has
+  run (the title is the stage's name alone and the step says "the stage's target time"), and in
+  the Emblems checklist's Where lines (a build can retitle a mission, not a step or a Where line);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
@@ -251,7 +253,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Tails), the rings and the time (each in 8 or more snapshots, changing). Screens and reads are 1
   to 2 s apart (the dump, then the shot), so the seconds agree within that.
 - **A shared save on the gaming PC (2026-12-15, `MK-51000.V1.005`), `verification: shared_save`.**
-  Two saves shared online, each a 100% save named `SONICADV_INT` (the US disc's file name, the one
+  Two saves shared online, `v34162` a 100% save and `00000233` a partial one, each named `SONICADV_INT` (the US disc's file name, the one
   `save_file_name` held in the attract run's RAM); their source is in the commit message. Kept in
   the scratchpad, never committed:
   - `v34162.VMS` (sha1 `e2985b4209bad4f27a8df647b3cc1c3e963b1e6f`) with `v34162.vmi` (sha1
@@ -353,6 +355,25 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
     map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
     second): every emblem and upgrade pin on the drawn ground.
+- **A target times (2026-12-21, `MK-51000.V1.005`).** No screen of this version shows a target
+  time, so the table was checked three ways, none of its values written here:
+  - The offset: `mission_times` at 0x8c1bf660 in the decomp's US symbols, an `int[4][13]` of
+    frames in `hud.c` (rows Sonic, Knuckles, Amy, E-102; `TIME` is minutes × 3600 + seconds × 60).
+    The disc's copy in `1ST_READ.BIN` equals the decomp's own table and the same bytes in RAM in
+    dc-emblems-1's results-page dumps of both saves and in sa4-targets-1's.
+  - The saves: each shared save's best time per stage (`struct save`'s `stage_times`, at 0x88 by
+    `offsetof` over the decomp's headers, indexed as `hud.c`'s `save_stage_index`) against its A
+    emblem, read from dc-emblems-1's dumps, for all 23 timed stages. In `v34162` every A is won and every
+    best time beats the target as the character's check reads it (under; or at most; or, for
+    E-102, more left); in `00000233` the A emblems won (2) are exactly the stages whose best time
+    beats it.
+  - **sa4-targets-1** (both saves, headless, `verify/`'s trial recipe's presses to the Trial
+    menu, then Action Stage, Sonic, and Down through his stage list, a RAM dump and a screenshot
+    at each, in `~/.cache/gameslate-dev/runs/sa4-targets-1` on the PC): the record panel's Best
+    Clear Time and emblems for nine of Sonic's ten stages (the list opened late, so Emerald
+    Coast's shot shows the character select) matched the save reads (its sixtieths drawn as the
+    clock's hundredths), and in both saves the A slot is lit exactly where the time drawn beats the disc's
+    target, 18 screens.
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
@@ -363,7 +384,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
   flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, each story's steps in its order, the flags, what each grade asks),
-  `missions.test.ts` (every emblem once, the stories and stage missions), `enemies.test.ts` and
+  `missions.test.ts` (every emblem once, the stories and stage missions),
+  `tools/targets.test.ts` (the A target times from a hand-made table: each character's row, the
+  words each takes, a misread table refused; on your own disc, `tools/disc.test.ts`, a time for
+  exactly each timed character's stages with emblems), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and
   `plugin/live.test.ts` (the built plugin in the core's sandbox).

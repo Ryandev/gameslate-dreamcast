@@ -63,3 +63,10 @@ are available too" (2026-12-20):
   stage number: its action stages in the Emblem Results page's order, and Sky Chase's acts and
   Sand Hill where Sonic's and Tails' stories play them; a step is only a stage that story plays.
   (2026-12-21)
+- **SA-13** Missions gives each stage mission whose A emblem asks a time that time in its title
+  ("Emerald Coast (A: under m:ss)"), read from the game's own table on the player's disc by the
+  cog's build and never committed, in the words the game's check takes: Sonic under it, Knuckles
+  and Amy in it or less, E-102 with more than it left. Tails' and Big's missions (a race, a fish)
+  and every mission before a build keep the stage's name; the AI is told the target when the next
+  emblem is A. A table with no time where a character has emblems, or one where they have none,
+  fails the build rather than show a wrong time. (2026-12-21)

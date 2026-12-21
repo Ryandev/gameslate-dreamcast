@@ -10,11 +10,13 @@ import { actLayer, actMap, placeLocation } from './maps.js';
 import { ENEMIES_ASSET } from '../enemies.js';
 import { enemyNotes, enemyStages } from './bestiary.js';
 import { actPins, type SetFiles } from './pins.js';
+import { missionTargetLabels, readMissionTimes } from './targets.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
- * pinned from its set files; and Ref's Enemies, the enemies each place's set files place.
+ * pinned from its set files; Ref's Enemies, the enemies each place's set files place; and the
+ * stage missions' A target times, as their titles.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -22,6 +24,9 @@ export const SA_PRODUCT = 'MK-51000';
 export const SA_VERSION = 'V1.005';
 const BOOT_FILE = '1ST_READ.BIN';
 const MAP = 'map.';
+/* the stage missions' titles with their A target times (targets.ts), a labels output of its
+ * own, so a failure there leaves the maps built */
+export const TARGETS_ASSET = 'mission-targets';
 
 /* stage_group (src/stage/stage.c): action stages and bosses to 25, mini-games 35 to 38, whose
  * acts the HUD counts; the rest are fields and gardens, whose acts are areas */
@@ -114,7 +119,7 @@ export function buildPlaceMap(memOf: (stage: number) => Memory, files: SetFiles,
 /** RAM as the game has it in each stage, the boot file and every module read from the disc once:
  * the boot file, and the stage's module where `splits.txt` loads it; and the set files, each
  * read once too. */
-function memoriesOf(disc: Disc): { memOf: (stage: number) => Memory; files: SetFiles } {
+function memoriesOf(disc: Disc): { bootMem: () => Memory; memOf: (stage: number) => Memory; files: SetFiles } {
     const boot = { name: BOOT_FILE, origin: SA_BOOT_ORIGIN, data: disc.read(BOOT_FILE) };
     const byModule = new Map<string, Memory>();
     const setFiles = new Map<string, Uint8Array>();
@@ -135,7 +140,7 @@ function memoriesOf(disc: Disc): { memOf: (stage: number) => Memory; files: SetF
         byModule.set(module.file, mem);
         return mem;
     };
-    return { memOf, files };
+    return { bootMem: () => memoryOf([boot]), memOf, files };
 }
 
 /** One run's extractor: the disc found and each module unpacked once for all its maps (a
@@ -156,6 +161,7 @@ export function saExtractor(): AssetExtractor {
                 assets: [
                     ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
+                    { id: TARGETS_ASSET, label: 'Missions: A target times' },
                 ],
                 notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
             };
@@ -167,6 +173,7 @@ export function saExtractor(): AssetExtractor {
                 const notes = enemyNotes(enemyStages(disc.memOf, disc.files, SA_LAND_ACTS));
                 return [{ kind: 'notes', id: ENEMIES_ASSET, json: JSON.stringify(notes) }];
             }
+            if (id === TARGETS_ASSET) return [{ kind: 'labels', id, missions: missionTargetLabels(readMissionTimes(disc.bootMem())) }];
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
             return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);

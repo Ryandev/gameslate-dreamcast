@@ -26,7 +26,7 @@ const shapes = (d: FloorplanDrawing | undefined) => JSON.stringify(d);
 describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {
         const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
-        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies']);
+        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets']);
         expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast' });
         expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
     });

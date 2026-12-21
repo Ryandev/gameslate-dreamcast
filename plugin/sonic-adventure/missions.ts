@@ -18,6 +18,7 @@ import {
     upgradeItemId,
     storyClearFlag,
     stageEmblem,
+    stageMissionId,
     type SaGrade,
     type SaStoryCharacter,
 } from './progress.js';
@@ -82,7 +83,7 @@ function stageMissions(c: SaStoryCharacter): Mission[] {
     return emblemStages(c).map(stage => {
         const bit = (grade: SaGrade) => emblemBit(stageEmblem(c, stage, grade));
         return {
-            id: `emblems-${c}-${stage}`,
+            id: stageMissionId(c, stage),
             title: nameOf(stage),
             group: 'side',
             section: emblemsGroup(c),

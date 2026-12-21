@@ -231,6 +231,9 @@ export const SA_STORY_EMBLEMS: Readonly<Record<SaStoryCharacter | 'last', number
     last: 117,
 };
 
+/** A character's stage mission in Missions, by its id: its C, B and A emblems as steps. */
+export const stageMissionId = (c: SaStoryCharacter, stage: number): string => `emblems-${c}-${stage}`;
+
 /** What each grade asks of a character on an action stage (hud.c's mission_check_action, the
  * US branch), in plain words: a run wins only the next grade it lacks, C first. */
 export function gradeGoal(character: SaStoryCharacter, grade: SaGrade): string {

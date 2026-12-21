@@ -1,4 +1,4 @@
-import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
+import { themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@gameslate/sdk';
 import { ENEMIES_NOTES_FILE } from './enemies.js';
 import { emblemFacts } from './facts.js';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
@@ -74,8 +74,8 @@ const catalogue: Catalogue = {
 };
 
 /** Where the player is, for the AI: the place and act, who, what the HUD shows, then the
- * emblems here (facts.ts). */
-export function describeState(state: GameState): string[] {
+ * emblems here (facts.ts), with the A target the cog's build titled the stage's mission with. */
+export function describeState(state: GameState, context?: PackViewContext): string[] {
     const c = state.counters ?? {};
     const place = getPlaceName(state.locationId);
     const who = SA_CHARACTERS.find(id => id === state.variant);
@@ -89,7 +89,7 @@ export function describeState(state: GameState): string[] {
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(c['lives'] !== undefined ? [`${c['lives']} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
-        ...emblemFacts(state, place),
+        ...emblemFacts(state, place, context?.missionLabels),
     ];
 }
 

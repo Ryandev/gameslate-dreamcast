@@ -2,7 +2,7 @@ import type { GameState } from '@gameslate/sdk';
 import { EMBLEM_TOTAL } from './missions.js';
 import { EMBLEM_SET, FIELD_EMBLEM_PICKUPS, fieldEmblemNumber } from './pins.js';
 import { SA_STAGES } from './places.js';
-import { emblemStages, gradeGoal, SA_GRADES, SA_STORY_CHARACTERS, stageEmblem, type SaGrade, type SaStoryCharacter } from './progress.js';
+import { emblemStages, gradeGoal, SA_GRADES, SA_STORY_CHARACTERS, stageEmblem, stageMissionId, type SaGrade, type SaStoryCharacter } from './progress.js';
 import { CHARACTER_NAMES } from './source.js';
 
 /*
@@ -28,11 +28,18 @@ const asClause = (text: string): string => text.charAt(0).toLowerCase() + text.s
 /* "Knuckles' next emblem", "Sonic's next emblem" */
 const possessive = (name: string): string => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
-function stageEmblemLine(c: SaStoryCharacter, stage: number, emblems: readonly number[], place: string): string {
+/** The labels the cog's build made from the player's disc, by mission id: a stage mission's
+ * title with its A target time (tools/targets.ts). Empty before a build. */
+export type MissionLabelsHere = Readonly<Record<string, string>>;
+
+function stageEmblemLine(c: SaStoryCharacter, stage: number, emblems: readonly number[], place: string, labels: MissionLabelsHere): string {
     const next = GRADES_EASIEST_FIRST.find(g => !hasBit(emblems, stageEmblem(c, stage, g)));
     const who = CHARACTER_NAMES[c];
     if (!next) return `${who} has all three of ${possessive(place)} emblems`;
-    return `${possessive(who)} next emblem in ${place} is ${next}: ${asClause(gradeGoal(c, next))}`;
+    const line = `${possessive(who)} next emblem in ${place} is ${next}: ${asClause(gradeGoal(c, next))}`;
+    /* the target is the disc's, so only the built title carries it */
+    const titled = next === 'A' ? labels[stageMissionId(c, stage)] : undefined;
+    return titled === undefined ? line : `${line} (Missions: ${titled})`;
 }
 
 function fieldEmblemLine(stage: number, emblems: readonly number[], place: string): string {
@@ -42,7 +49,7 @@ function fieldEmblemLine(stage: number, emblems: readonly number[], place: strin
 }
 
 /** The emblem lines for the AI, from the played save's bits: none while they aren't read. */
-export function emblemFacts(state: GameState, place: string): string[] {
+export function emblemFacts(state: GameState, place: string, labels: MissionLabelsHere = {}): string[] {
     const emblems = state.flagSets?.[EMBLEM_SET];
     if (emblems === undefined) return [];
     const count = state.counters?.['emblems'];
@@ -52,6 +59,6 @@ export function emblemFacts(state: GameState, place: string): string[] {
     if (field !== undefined) return [...lines, fieldEmblemLine(field, emblems, place)];
     const c = SA_STORY_CHARACTERS.find(id => id === state.variant);
     const stage = c ? stages.find(s => emblemStages(c).includes(s)) : undefined;
-    if (c && stage !== undefined) lines.push(stageEmblemLine(c, stage, emblems, place));
+    if (c && stage !== undefined) lines.push(stageEmblemLine(c, stage, emblems, place, labels));
     return lines;
 }

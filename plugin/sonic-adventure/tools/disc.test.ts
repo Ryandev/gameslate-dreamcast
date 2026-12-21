@@ -13,11 +13,17 @@ import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
+import { checkMissionLabels } from '@gameslate/sdk';
+import { saPack } from '../pack.js';
+import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targets.js';
 
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
  * otherwise. Expectations come from the disc at test time, none written here. */
 const FOLDER = process.env.SONIC_ADVENTURE_FILES;
 const BUILD_ALL_MS = 120_000;
+/* the clock's frames a second, and below what it can show (hud.c stops its minutes at 99) */
+const FRAMES_PER_SECOND = 60;
+const CLOCK_MAX_FRAMES = 100 * 60 * FRAMES_PER_SECOND - 1;
 
 /* The menus' module and the Emblem Results page's tables in it, from the decomp's US config:
  * advertise/splits.txt (the module's origin; emblem_view.c's data from 0x8c95ef04) and
@@ -194,5 +200,18 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
              * never plays (Tails' Emerald Coast) would show here */
             expect(storyStages(story).filter(stage => stage < FIRST_BOSS_STAGE), story).toEqual(stages);
         }
+    });
+
+    it("SA-13: holds an A time for exactly each timed character's stages with emblems, each a whole second on the clock", () => {
+        const times = readMissionTimes(stageMemory(folder, 0));
+        expect([...times.keys()]).toEqual(MISSION_TIME_ROWS.map(([c]) => c));
+        for (const [c, stages] of times) {
+            expect([...stages.keys()].sort((a, b) => a - b), c).toEqual([...emblemStages(c)].sort((a, b) => a - b));
+            for (const [stage, frames] of stages) {
+                expect(frames % FRAMES_PER_SECOND, `${c} in stage ${stage}`).toBe(0);
+                expect(frames, `${c} in stage ${stage}`).toBeLessThanOrEqual(CLOCK_MAX_FRAMES);
+            }
+        }
+        expect(() => checkMissionLabels(saPack.catalogue, missionTargetLabels(times))).not.toThrow();
     });
 });
