@@ -158,6 +158,7 @@ Each manifest game has:
   | Console | Folders | `extensions` |
   |---|---|---|
   | N64 | gameslate-n64's list: `~/ROMs/n64`, `~/roms/n64`, `~/Emulation/roms/n64`, `~/retrodeck/roms/n64`, `~/.local/share/chimera/content/n64` (ChimeraOS) | `['.z64', '.v64', '.n64']` |
+  | Dreamcast | gameslate-dreamcast's list: `~/.local/share/chimera/content/dreamcast` (ChimeraOS), `~/ROMs/dc`, `~/roms/dc`, `~/Emulation/roms/dc`, their `dreamcast` spellings, `~/retrodeck/roms/dreamcast` | `['.gdi', '.bin', '.raw']`: the `.gdi` and its tracks, matched to it by name in its own folder. A disc kept in a folder of its own (the usual way: every disc's tracks share their names) isn't offered yet (core #135): say so in Limitations |
   | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the types your extractor reads (a `.bin` track, an `.iso`, a `.cue` it follows to its track) |
 
   Since sdk 0.15.0 a location may say exactly which files it reads, `files` (`*.z64`,
@@ -266,6 +267,34 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
+  waits for the Everything level: never make one up from a session's sightings. Where the game's
+  own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
+  the list names them at every level and only `where` (places, lines up to 400 characters, drawn
+  first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in
+  `stats` (80 characters, drawn before Drops). Where the same
+  engine's games name their enemies differently (Freedoom renames every Doom monster), one table
+  names them for both the live dots and the asset code, picked by the same input (the IWAD's file
+  name on the command line and in the WAD list), with a test gated on the free game's files that
+  checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
+  `monsters.ts`, DOOM-17). The items go the same way, everywhere the player reads a name (the
+  Inventory, pins, guide rows, chips, the asset list's notes): the catalogue is static, so the
+  decoder sends whose names as `state.variant` in every state, the title's too (an absent variant
+  leaves both games' slots drawn as not tracked), a thing named apart gets its own item or counter
+  id with one slot per game gated `when: { variant }`, a counters layout with both games' ammo
+  takes `hideMissing`, and every condition on an item (a door's key, a chip) accepts either id.
+  The free game's test strips its own names before looking for the other's, in any case
+  ("Pump-action Shotgun" holds "Shotgun"), and skips ids (`shotgun_zombie`) (gameslate-idtech1
+  `names.ts`, DOOM-18).
+  Where the game names no enemies anywhere on the disc (only a set editor's internal names, which
+  stay uncommitted), key a committed table of guide names by each kind's code address (its step
+  or create routine, a fact), and look each placed kind up through the act's own object list; a
+  stage module's address is that stage's only, as the same address in another module is
+  something else (gameslate-dreamcast's `enemies.ts`, SA-09). A tip there is written from what
+  the player sees, never reworded from the decomp's comment on the enemy: two such tips shared
+  six or more words with the headers, and `gameslate-plugin overlap` against them caught it. A
+  place list longer than one fact's 80 characters takes a different label per row ("Where",
+  "Also in"): the core keys a card's rows by label.
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
@@ -326,6 +355,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   flag's in `completedByFlags`), not in the decoder's `objectives`: the sdk then reads it as
   unknown while the inventory is unread (the title), and not at all in a shuffled variant.
   Report in `objectives` only what the game itself records.
+  An objective ticked by flags reads unknown (not "not done") on a map whose flags aren't streamed,
+  so stream a map's flags only while it is the current one. `completedBy` takes any condition
+  (`{ all: [{ flag }, { counter, gte }] }`) and `detail` is a sentence under the label; both need
+  `minSdk` 0.21.0.
 
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 
@@ -951,6 +984,18 @@ Anything with a place to move through, a track or a board still gets one.
   its `area`. Put the point at the middle of the place's own rooms (the cell nearest their mean:
   a mean can fall outside an L-shaped zone), and leave out a place scattered across the map (warp
   rooms): one name at their middle would sit in another place.
+- **Give a place and its floors `levels`, not one joined name (sdk 0.16.0):** `levels` on a
+  location and on a map layer is the ordered list of where it is, broadest first, its own level
+  last: `["Lea Monde", "Wine Cellar", "Gallows"]` for a floor, `["Lea Monde", "Wine Cellar"]`
+  for its place. Never fold the levels into one string ("Wine Cellar - Gallows"): the core shows a
+  floor's button as its own level, the caption under it as the level above, and a place named
+  without its map (the AI chat, the Missions heading) as the whole list joined with " › ". Don't
+  name the kinds of level (region, area, room): they mean different things in each game, and the
+  core only needs how deep one is. A floor's list starts with its place's, and a level never
+  repeats the one above it (`levelProblems(manifest.locations)`; the core refuses the registry
+  that fails it, so call it in the extractor's test). A build keeps every level and never drops
+  one to shorten a name: shortening is the UI's job (the maintainer, 2026-12-12). A plugin that
+  gives none keeps working: the UI strips a repeated place prefix from floor names as a fallback.
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
@@ -972,6 +1017,21 @@ Anything with a place to move through, a track or a board still gets one.
   direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
   place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
   to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
+- **Build the graph by the engine's movement rules, not the sectors at rest.** A guide that
+  orders keys or says what an exit needs reads them off the graph, so a missed way reads as "no
+  set of keys reaches it". Three the first Doom graph missed (gameslate-idtech1 0.10.5, DOOM-19):
+  - a lift is a height range, from its rest down to the lowest floor beside it (the engine's own
+    rule), so a crossing tries the rest floors first, then the lift's floor level with the other
+    side; one resting shut against its ceiling is a way through, not a wall;
+  - a key is taken from beside its ledge or rail: across a line its box overlaps, while it lies
+    within the game's pickup reach of that floor (Doom: the player's height above, 8 below);
+  - a switch is used from beside a nook too low to stand in, across a line of the nook that is
+    open at rest and within the game's use range of the switch (Doom: 64).
+  Then audit every level, not the one you tested: list each level's exit row and count those that
+  name no needs (Freedoom had 27 of 68). Diagnose them by searching back from the target (the
+  sectors that reach the exit) and printing the lines between what the start reaches and those,
+  with both sides' heights. Prove no named exit changed, only unknowns became known, and pin one
+  real level per rule in the golden.
 - **A pin says when it's collected with `collectedBy`** on a flag set the decoder streams (a
   chest's opened bit: `{ bit: { set: 'chests', index: scene * 4 + (flag >> 3), mask } }`). A
   flag the game keeps only for the current scene is a flag set named for that scene
@@ -1215,14 +1275,30 @@ bundles; a package without a licence file fails the build) and copies the repo's
 3. **Draw what the player drives on:** the collision mesh, not the render lists. Use the lists the
    game collides with, apply the same filters (section flags that drop flat or upright triangles,
    vertices flagged "no collision"), keep floors facing up by winding, and colour by surface type.
-   Shade by height and draw higher floors later so bridges sit over roads.
+   Shade by height and draw higher floors later so bridges sit over roads. Clip water and other
+   wide surfaces to the ground's frame before rastering: a sea running far past a stage fills
+   millions of cells of a grid sized to the stage (gameslate-dreamcast's `clipToExtent`). Keep
+   the ground's shades off blue so blue still means water, keep the player marker's white edge at
+   3:1 on every shade (test it), draw one bright line at the ground's outer edge and quiet ones
+   between heights, and merge pieces of a height band smaller than a few pixels into the band
+   around them (the UI review of Sonic Adventure's maps, 2026-12-20).
+   Read land the way the game's collision walks it, not the way it draws it: Sonic Adventure's
+   `mesh_add_tree` takes a land entry's root and its children but not the root's siblings, and
+   ignores the hide and unit flags. Check the turn order against the library's own rotate
+   functions: Ninja's points are rows, so `njRotateXYZ` turns a point about X first, and a reader
+   multiplying column points reverses the factors (a review caught it reversed, 2026-12-20).
 4. **Location ids are asset ids:** lower case, digits, `.`, `_` and `-`, starting with a letter or
    digit (`AssetIdSchema`; its message says "dots and dashes", but `g5_building` is valid). The
    `locationId` the live reader reports must equal them.
 5. **Place the player:** the layer's affine maps world x/z onto the drawing exactly as it was
    drawn. Find the heading convention live: drive straight, then steer one way, and compare the
    movement with the yaw (MK64: yaw θ drives along (−sin θ, cos θ)). Mirror modes negate x: put the
-   player back on the unmirrored map.
+   player back on the unmirrored map. No emulator to drive here? Take it from an attract run's or
+   a shared save's RAM dumps: in consecutive snapshots where the player ran, the direction moved
+   lies between the yaw before and after (Sonic Adventure: (cos θ, sin θ) in (x, z)). Check the
+   frame the same way: positions from every run should sit on a floor of the act's land under
+   them, bar jumps. The README names the runs, never the positions or counts traced
+   (`data-licensing.md`).
 6. **Look at it.** Render the SVGs (`rsvg-convert -w 500 map.svg -o map.png`) and compare with
    the game's own minimap.
 7. **A game needs a registry entry** (`plugin/registry/games/<id>/manifest.json`: title,
@@ -1674,6 +1750,29 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
+  Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
+  vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
+  and its medals in the stage's `*OBJ.set.xml` files (type, index, position). The archives are
+  XMemCompress LZX (magic 0x0FF512EE, each block a fresh LZX stream): decode Huffman codes through
+  one lookup table, not a bit-by-bit search, or QuickJS crawls; and test the decoder with
+  hand-encoded streams that reach every path (explicit offsets, repeat swaps, the length tree,
+  aligned blocks, run codes, a block across frames), since flat trees leave most of it untested.
+  Draw the border as the edges only one triangle has, wind every triangle one way (a walkway over
+  a street otherwise cancels into a hole under the nonzero fill), frame the pins too (medals sit on
+  roofs, off the floor), and read only the set files the stage lists that exist: a stage lists
+  files its disc doesn't have. An Xbox 360 disc's build is its `default.xex`'s execution info (key
+  0x40006, media id at +0, title id at +0xC), past 4 KiB: read the header's own size (u32 at 0x08)
+  first. A fake XDVDFS in tests lays directories out as trees (left pointers, folders, an empty
+  one), or a reader that only follows right pointers passes.
+- **A chain to the player checked in one place loses only the position when it reads wrong.**
+  The Sonic Unleashed chain is checked in one town, so a wrong vtable, an off-heap pointer or a
+  NaN in another drops the position, keeps the place and counters, and goes to `memory.log`
+  (`fail-loud.md`'s one-field rule); throwing lost the whole sample until the review caught it.
+- **An input folder has no space in its name.** Settings shows it in monospace, which the core's
+  `ui:demo` allows only for a path with no space (THEME-06): gameslate-xbox360 0.2.5's
+  `~/Games/Xbox 360` passed the plugin's own check and failed the core's demo on the pin
+  (2026-12-20). The template's `manifest.test.ts` doesn't check it; gameslate-xbox360's does.
 - **Show a hacked save's numbers; never blank the state over one.** Decided (the maintainer,
   2026-12-17): "If someone has hacked the game, we should be as authentic to the game memory data
   as we can, if they have stats above 999 show it, if they have explored 9000 rooms, just show
@@ -2573,6 +2672,36 @@ the plugin repos) in the same change as the fix. The next game should not have t
   give the title a place id of its own (`title`, one that can't name a level), drop the demo's
   skill, and give any chip with no `when` a `{ not: { at: 'title' } }` so it doesn't ask about
   "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
+  A demo the app should follow may keep its level, position, actors and its own run (vitals,
+  ammo, held items, counters, guide flags: gameslate-idtech1 0.10.1, so Inventory and Missions
+  follow the demo as it plays; and a co-op demo's other players as `partners`, gameslate-idtech1
+  0.10.2) in the `title` phase, marked by the pack's demo flag:
+  since sdk 0.16.1 the core keeps nothing from a `title` state (no last session, no "entered"
+  event, no area visited, no item or objective; core #86), and playing on from that level enters
+  it. Its chips then need the pack's own demo flag in their `when` (`attract_demo`), as
+  `at: 'title'` no longer matches.
+  Since sdk 0.17.0 the same holds for everything before a run's first `in_stage` state: a boot
+  screen, an intro movie (`cutscene`), the file select or the load into the first stage is kept
+  from, and a `loading`, `menu`, `paused` or `cutscene` state after play is the player's (core
+  #111: SotN's boot, `loading` in `menus`, had replaced the player's last session). So a phase
+  read as `in_stage` before a save is loaded makes the core keep it: read boot and menus as
+  anything else. An emulator reset reaches the boot again without the game stopping, after play,
+  where a `loading` or `cutscene` boot screen is kept as the player's: read a boot, logo or intro
+  you can tell apart (the BIOS before the game's code is up, a movie before any save is loaded)
+  as `title`. How SotN tells them apart (gameslate-ps1#2, 2026-12-20): the BIOS is a word the
+  game's own code sets once at start-up (`g_api.equipDefs`, copied from `g_ApiInit` just before
+  `Game_Init`) not holding its value yet, never the game-state word: a PS1 BIOS loads its shell
+  over the game's globals (the TAS's BIOS frame reads garbage there), and the boot executable
+  then holds a sector count in `g_GameState` while it loads the engine, which can read as any
+  state, and still holds the last one (`F_MAP.BIN`'s 16) after that start-up word is set, until
+  the engine sets its first state: a value that is none of the game's states is the boot's too,
+  and a negative one, which nothing writes, refuses the sample. An emulator that keeps RAM over a
+  reset reads the last frame played for that moment.
+  The intro movie is the state machine's start-up state (`Game_Init`, whose title overlay plays
+  stream 0 before setting `Game_Title`), not the "movie playing" word, which a new game's opening
+  (`Game_VideoPlayback`, after the file select) and in-stage scenes set too: those stay
+  `cutscene`. Test each row from a console left in play, as RAM is after a reset, changing only
+  the words the boot writes, so a row that reads the stale play state fails.
   Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
   from a save context that isn't the player's file is the demo's, so leave both fields out there
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a
@@ -2739,6 +2868,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **`position` needs a heading.** The sdk's position requires `headingDeg` (0.3.14). An actor
   with no heading in memory can't be the position; send it as an `enemies`/`npcs` dot and say so
   in Limitations rather than inventing an angle (2026-12-05).
+- **Co-op partners go in `partners`, never `npcs`** (sdk 0.19.0, COOP-01). Each is
+  `{ player, locationId?, position? }`: `player` is their number on the map (2 up; the local
+  player is 1), kept while they stay so their colour doesn't change (number by the game's own
+  player slot, skipping the local player's); `locationId` is the pack's place id for where they
+  are; `position` only while the game streams it, in the same coordinates as yours. Read only
+  those and what tells partners apart (a slot or client index, used and dropped): never a
+  partner's name, team, room code or server, which are other people's text or secrets, and test
+  that a decode with them seeded carries none (COOP-02). A partner the game draws as an actor in
+  your scene (a stand-in player) is left out of `npcs` and `enemies`, or they are drawn twice. An
+  attract demo's co-op reel sends its partners too, in its `'title'` state (COOP-06). Leave
+  `partners` out when no other player is in the game, rather than sending `[]`. (Doom, #98.)
 - **Changing a README's frontmatter changes the root support table.** Run
   `gameslate-plugin support plugin --built dist/<repo> --write` after editing `npcs`, `enemies` or
   capabilities, or the check refuses (2026-12-05).
@@ -2885,6 +3025,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "exit" may be the player's start position, so check it. A pin whose object appears only on
   some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
   (TS2, 2026-12-05).
+- **One placement file per character: one pin a spot, hidden from the others.** Sonic Adventure
+  loads an act's set file by the character's letters (`SET0100S.BIN`, Sonic's where a character
+  has none; the fields' names, `SETSS00S`, `SETPAST00S`, come from the loader's own calls, not a
+  pattern). Read every character's file, merge a spot several place into one pin, and give it
+  `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
+  when all do). An object the game shows to one character only (an upgrade) narrows that list,
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  each entry's kind by its step function's address in the decomp's symbols, through the act's
+  object list, never by its index. A flag array the game tests `!= 0` is pinned
+  `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
+  SH-4 compiler: `offsetof` over the decomp's headers with `gcc -m32` (no field wider than 4
+  bytes lays out alike), then match the bits to a screen that lists them (Emblem Results), in
+  that screen's order: it listed Sonic's stages in story order, not by stage number
+  (gameslate-dreamcast, 2026-12-20).
 - **Name an actor from its code, and check its params first.** Six of Ship of Harkinian's chest
   labels named the wrong item, and a dozen actor labels named the wrong character (an OoT
   "Grog", a "Gerudo Fighter" that the code calls a thief). Take a chest's item from the decomp's
@@ -2985,6 +3139,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **A numbering routine from an unlicensed decomp is code: commit its output as a table.** Sonic
+  Adventure's `emblem_mission_number` (a mask per character, a count of the bits below the stage,
+  a block per grade) was first rewritten in TypeScript branch for branch; review-data-licensing
+  called it a port. The emblem numbers it gives are facts: commit them as a table (character,
+  stage → number), with a test that they cover the range once, and write the layout in prose
+  ("B a block of 32 past A"), not the routine (gameslate-dreamcast 0.2.7, 2026-12-20).
+- **Missions checklist before the check refuses it.** The catalogue check
+  (`checkCatalogue`) refuses a `revealWhen`-gated title that an ungated mission, item or section
+  also names (Sonic's "Emerald Coast" beside Big's gated one), and a `missionSections` entry with
+  neither a `note` nor a `revealWhen`; gate a whole family alike or not at all. A story's steps
+  can't be gated one by one, so leave out a step whose name tells what's ahead (a boss). And the
+  README's `panels.missions`/`inventory` flags must match the catalogue: regenerate the support
+  table with `gameslate-plugin support plugin --built dist/<id> --write` (gameslate-dreamcast
+  0.2.7, 2026-12-20).
 - **When placed spawns fall short of the game's count, the code spawns the rest.** Kirby 64's
   entity lists place 49 of its 66 shards; the other 17 come from code. Search the ROM for `jal`s
   to the spawn routine (Kirby's `func_800FCD14`: 11 callers) and to the save helper, and read
@@ -3370,6 +3538,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   world map: leave its pin out, name it in the gated disc test and the README's Limitations,
   never pin it at a guessed spot
   (gameslate-gamecube, 2026-12-16).
+- **A game's flags looked up by name are read by position, and only the positions commit.**
+  Sonic Unleashed (gameslate-xbox360, 2026-12-21) names its save flags in a FlagList.xml on the
+  disc and its code looks each one up by name, then reads it by its place among the list's flags
+  of its type. A plugin's live code gets only game memory and a catalogue's conditions are fixed,
+  so a table built from the disc can't feed them: commit the positions of the flags the pack reads
+  (an id, data-licensing's "ids commit"), never the list or its names, and check them against the
+  player's own file in a gated test that compares a digest of the "position=name" lines, so the
+  names stay out of the repo too. Read the records the game allocates one by one in a few reads
+  of neighbours (never across a wide gap the game may not have mapped), check the vector's length
+  against the list's count and each value against 0/1 (a wrong read drops the flags alone), and
+  show nothing until a flag every played save has (the World Map visited) is set, so a blank save
+  never reads as nothing cleared.
 - **A gated test pairs things the way the core does.** A disc test that paired each
   `render.<place>` with a `map.<place>` asset by name failed once a shared sea asset built the
   sectors' layers ("A layer several locations share is built by one asset", above): the core
