@@ -103,56 +103,58 @@ export type SaGrade = (typeof SA_GRADES)[number];
 /** A grade's emblem lies this far past A's: B one block of 32 on, C two. */
 const GRADE_BLOCK = 32;
 
-/** Each story character's action stages with emblems, in emblem order, and the stage's A emblem
- * (B and C a block on each): the save's emblem numbers, as the decomp lays them out. */
+/** Each story character's action stages with emblems, in the order the game's Emblem Results
+ * page lists them (its story's order: advertise's emblem pages, row by row, checked against the
+ * disc by tools/disc.test.ts), and the stage's A emblem (B and C a block on each): the save's
+ * emblem numbers, as the decomp lays them out. */
 const STAGE_EMBLEMS: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonly [number, number]>>> = {
     sonic: [
         [1, 0],
         [2, 1],
+        [9, 8],
+        [8, 7],
         [3, 2],
         [4, 3],
         [5, 4],
         [6, 5],
         [7, 6],
-        [8, 7],
-        [9, 8],
         [10, 9],
     ],
     tails: [
         [2, 10],
-        [4, 11],
-        [6, 12],
-        [8, 13],
         [9, 14],
+        [8, 13],
+        [6, 12],
+        [4, 11],
     ],
     knuckles: [
         [4, 15],
-        [5, 16],
-        [6, 17],
-        [7, 18],
         [9, 19],
+        [5, 16],
+        [7, 18],
+        [6, 17],
     ],
     amy: [
         [3, 20],
-        [10, 21],
         [12, 22],
+        [10, 21],
     ],
     'e-102': [
+        [10, 26],
         [1, 23],
         [2, 24],
         [5, 25],
-        [10, 26],
         [12, 27],
     ],
     big: [
-        [1, 28],
         [3, 29],
         [8, 30],
+        [1, 28],
         [12, 31],
     ],
 };
 
-/** A character's action stages with emblems, in stage order. */
+/** A character's action stages with emblems, in the Emblem Results page's order. */
 export const emblemStages = (c: SaStoryCharacter): number[] => STAGE_EMBLEMS[c].map(([stage]) => stage);
 
 /** A character's emblem for a grade on an action stage. Throws for a stage with none. */

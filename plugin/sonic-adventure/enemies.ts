@@ -18,7 +18,7 @@ export interface EnemyStep {
 
 export interface SaEnemy {
     readonly name: string;
-    /** at most 80 characters: the core's limit for a fact */
+    /** at most 400 characters: the core's limit for an actor note's tip (sdk 0.22.0) */
     readonly tip: string;
     readonly steps: readonly EnemyStep[];
 }

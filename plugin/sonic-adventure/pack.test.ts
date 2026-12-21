@@ -166,9 +166,10 @@ describe('the README', () => {
         expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
         expect(item(/^\*\*Upgrades taken/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
-        expect(item(/^\*\*Stories and the other characters' emblems/)).toMatch(/\(untested\)/);
+        /* confirmed on screen, 2026-12-20: what's left is the percentage the app doesn't show */
+        expect(item(/^\*\*Stories and emblems, confirmed on screen/)).toMatch(/percentage isn't shown/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(2);
         expect(item(/^\*\*The last story/)).toMatch(/Sonic's pins/);
         expect(items).toHaveLength(12);
     });

@@ -147,8 +147,8 @@ field's emblems are left.
 | Characters | Inventory's Characters: each character, held once playable | read live |
 | Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
-| Stage emblems | Missions, each character's emblems: a mission per action stage, its C, B and A emblems as steps, each with what it asks | read live |
-| Enemies | Ref, Enemies: each enemy the stages place, where it turns up, and a tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
+| Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
 
 ### Untracked
@@ -178,9 +178,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   flags read as the shared saves suggest, but no screen has shown a pin's upgrade taken.
 - **Not every upgrade has a pin:** Amy's two and a lure no act places aren't in any act's set
   file, so they have no pin; the stages' own emblems (the A, B and C missions) aren't pins.
-- **Stories and the other characters' emblems (untested):** the stories, the characters playable
-  and every character's stage emblems but Sonic's come from the decomp's flags and numbering; the
-  shared saves agree with them, but no screen has shown them yet.
+- **Stories and emblems, confirmed on screen:** both shared saves' Emblem Results pages and story
+  select matched the plugin's reads on the gaming PC (2026-12-20, Verification); the game's story
+  percentage isn't shown, as it doesn't follow the stages cleared.
 - **Item boxes** stay on the map after they're opened: the game keeps no record of them.
 - **The last story** shows Sonic's pins in Station Square and Mystic Ruins: the game places that
   story's own set files there, which aren't read yet.
@@ -323,12 +323,25 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     empty clear; the count `v34162`'s File 1 showed matched its bits.
   - The event flags in the same dumps: every byte 0 or 1; every upgrade's flag and some lures'
     set in `v34162`, a few in `00000233`. Not yet matched to a screen (Caveats).
-  - The stories and emblems, from the same dumps (no new run; a screen run is on the
-    runsheet): in `v34162` every story's clear flag, the last story's and each story's emblem
+  - The stories and emblems, from the same dumps: in `v34162` every story's clear flag, the last story's and each story's emblem
     set; in `00000233` the stories cleared (Sonic's, E-102's) are the ones whose story emblems are
     set. Each other character's stage emblems agree with the decomp's numbering in both saves:
     a stage's C emblem set exactly where that character's story records the stage cleared, and
     no B or A without the C below it.
+  - **dc-progress-1, pcrun-sa1** (`00000233`, then `v34162`; the same recipe to the Trial menu,
+    then Emblem Results paged down to Adventure Field and Mini Game, then B, Adventure and the
+    story select paged right, a screenshot at each step and RAM dumps on the Sonic page): every
+    character's A, B and C slots and the mini-games' emblems, read with this source's
+    `readSaRaw` and `stageEmblem`, matched the pages in both saves. The story select matched the
+    event flags: all six characters playable in both; Sonic's and E-102's stories at 100%,
+    as their clear flags say, Knuckles' and Amy's at 0% with no stage clear; Super Sonic offered
+    in `v34162`, whose last-story flag is set. Tails' and Big's percentages don't follow their stages
+    cleared, so the game's percentage follows another rule: the app shows none.
+  - The Emblem Results page's order: its pages' items, in the menus' module (`ADVERTISE.PRS`,
+    read where the decomp's `advertise/splits.txt` and `emblem_view` offsets put them) in the
+    Sonic page's RAM dump and on the disc, place each character's stages row by row in its
+    story's order, the trial menu's lists' order too. Missions and the Emblems list follow it
+    (`tools/disc.test.ts`, SA-11).
   - The enemies (2026-12-20, offline): each act's set files and object lists read from the
     disc's copies in the scratchpad, every enemy in the table found placed, each by the step
     the decomp's US symbols name (`tools/disc.test.ts`, SA-09).
@@ -341,9 +354,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, names),
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
-  field emblem pinned by its bit), `tools/sets.test.ts` and `tools/pins.test.ts` (the set
+  field emblem pinned by its bit, each character's stages in the Emblem Results page's order),
+  `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
-  flags' conditions), `progress.test.ts` (each emblem's number, the flags, what each grade asks),
+  flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, the flags, what each grade asks),
   `missions.test.ts` (every emblem once, the stories and stage missions), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and

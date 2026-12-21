@@ -15,10 +15,14 @@ import {
 } from './progress.js';
 
 describe('emblemStages', () => {
-    it('lists each character\'s stages with emblems, in stage order', () => {
-        expect(emblemStages('sonic')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-        expect(emblemStages('tails')).toEqual([2, 4, 6, 8, 9]);
-        expect(emblemStages('amy')).toEqual([3, 10, 12]);
+    it("SA-11: lists each character's stages with emblems in the Emblem Results page's order, not by stage number", () => {
+        /* Emerald Coast, Windy Valley, Casinopolis, Ice Cap, Twinkle Park, ... Final Egg */
+        expect(emblemStages('sonic')).toEqual([1, 2, 9, 8, 3, 4, 5, 6, 7, 10]);
+        expect(emblemStages('tails')).toEqual([2, 9, 8, 6, 4]);
+        expect(emblemStages('knuckles')).toEqual([4, 9, 5, 7, 6]);
+        expect(emblemStages('amy')).toEqual([3, 12, 10]);
+        expect(emblemStages('e-102')).toEqual([10, 1, 2, 5, 12]);
+        expect(emblemStages('big')).toEqual([3, 8, 1, 12]);
     });
 });
 

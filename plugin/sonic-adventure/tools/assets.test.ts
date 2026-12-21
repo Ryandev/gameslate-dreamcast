@@ -167,6 +167,6 @@ describe("Ref's Enemies", () => {
         expect(`notes/${out.id}.json`).toBe(ENEMIES_NOTES_FILE);
         const notes = ActorNotesFileSchema.parse(JSON.parse(out.json));
         expect(Object.keys(notes.actors)).toEqual(['rhinotank']);
-        expect(notes.actors['rhinotank']?.stats?.[0]).toEqual({ label: 'Where', value: 'Emerald Coast' });
+        expect(notes.actors['rhinotank']?.where).toEqual(['Emerald Coast']);
     });
 });

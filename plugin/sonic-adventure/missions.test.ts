@@ -124,6 +124,13 @@ describe('SA_MISSIONS', () => {
         expect(evaluate(stage.availableWhen ?? { flag: 'x' }, withSets(none(), events))).toBe('met');
     });
 
+    it("SA-11: lists Sonic's stage missions, and his emblems in the checklist, in the Emblem Results page's order", () => {
+        const page = ['Emerald Coast', 'Windy Valley', 'Casinopolis', 'Ice Cap', 'Twinkle Park', 'Speed Highway', 'Red Mountain', 'Sky Deck', 'Lost World', 'Final Egg'];
+        expect(SA_MISSIONS.filter(m => m.section === "Sonic's emblems").map(m => m.title)).toEqual(page);
+        const checklist = emblemEntries().filter(e => e.locationName === "Sonic's emblems" && e.name.endsWith(', C'));
+        expect(checklist.map(e => e.name.replace(/, C$/, ''))).toEqual(page);
+    });
+
     it('gives each character a mission per stage with emblems: 32 in all', () => {
         expect(SA_MISSIONS.filter(m => m.group === 'side')).toHaveLength(32);
         expect(SA_MISSIONS.filter(m => m.group === 'main')).toHaveLength(7);

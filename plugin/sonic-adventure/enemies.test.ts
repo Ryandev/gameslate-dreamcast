@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { findEnemy, SA_ENEMIES } from './enemies.js';
 
 describe('SA_ENEMIES', () => {
-    it('names each enemy once, by a key of its own, with a tip that fits a fact (80 characters)', () => {
+    it('names each enemy once, by a key of its own, with a tip that fits an actor note (400 characters)', () => {
         expect(new Set(SA_ENEMIES.map(e => actorLabelToSlug(e.name))).size).toBe(SA_ENEMIES.length);
-        for (const e of SA_ENEMIES) expect(e.tip.length, e.name).toBeLessThanOrEqual(80);
+        for (const e of SA_ENEMIES) expect(e.tip.length, e.name).toBeLessThanOrEqual(400);
     });
 
     it('gives each step to one enemy only', () => {

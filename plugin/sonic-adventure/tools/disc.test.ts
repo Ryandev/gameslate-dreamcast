@@ -11,12 +11,59 @@ import type { SetFiles } from './pins.js';
 import { eventFlag, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
+import { emblemStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
 
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
  * otherwise. Expectations come from the disc at test time, none written here. */
 const FOLDER = process.env.SONIC_ADVENTURE_FILES;
 const BUILD_ALL_MS = 120_000;
+
+/* The menus' module and the Emblem Results page's tables in it, from the decomp's US config:
+ * advertise/splits.txt (the module's origin; emblem_view.c's data from 0x8c95ef04) and
+ * offsets/us/modules/advertise/emblem_view.txt (emblem_pages 0xfd0 into that data, 320 bytes). */
+const ADVERTISE = { file: 'SONICADV/ADVERTISE.PRS', origin: 0x8c900000 };
+const EMBLEM_PAGES = 0x8c95ef04 + 0xfd0;
+const EMBLEM_PAGE_COUNT = 10;
+/* struct emblem_page (32 bytes): items at 8, count at 12; struct emblem_item (20 bytes): flags,
+ * story, stage, number, x, y */
+const PAGE_BYTES = 32;
+const ITEM_BYTES = 20;
+const ITEM_EMBLEM = 0x04;
+const ITEM_NUMBERED = 0x02;
+const ITEM_RELATIVE = 0x10;
+/* advertise/wheel.h's enum wheel_story: Big before E-102 */
+const WHEEL_STORIES: readonly SaStoryCharacter[] = ['sonic', 'tails', 'knuckles', 'amy', 'big', 'e-102'];
+
+/** Each story's stages, in the order its Emblem Results page draws them, row by row. An item's
+ * place is its own x and y, or, flagged relative, that far from the item before it. */
+function emblemPageStages(mem: Memory): Map<SaStoryCharacter, number[]> {
+    const byStory = new Map<SaStoryCharacter, Array<{ stage: number; x: number; y: number }>>();
+    for (let page = 0; page < EMBLEM_PAGE_COUNT; page++) {
+        const at = EMBLEM_PAGES + page * PAGE_BYTES;
+        const items = mem.u32(at + 8);
+        const count = mem.s32(at + 12);
+        let x = 0;
+        let y = 0;
+        for (let i = 0; i < count; i++) {
+            const item = items + i * ITEM_BYTES;
+            const flags = mem.u8(item);
+            const dx = mem.f32(item + 8);
+            const dy = mem.f32(item + 12);
+            x = flags & ITEM_RELATIVE ? x + dx : dx;
+            y = flags & ITEM_RELATIVE ? y + dy : dy;
+            if (!(flags & ITEM_EMBLEM) || flags & ITEM_NUMBERED) continue;
+            const story = WHEEL_STORIES[mem.u8(item + 1)];
+            if (story === undefined) throw new Error(`page ${page}: item ${i} names story ${mem.u8(item + 1)}`);
+            let slots = byStory.get(story);
+            if (!slots) byStory.set(story, (slots = []));
+            const stage = mem.s16(item + 2);
+            /* a stage's three emblems sit side by side: its first places it */
+            if (!slots.some(s => s.stage === stage)) slots.push({ stage, x, y });
+        }
+    }
+    return new Map([...byStory].map(([story, slots]) => [story, slots.sort((a, b) => a.y - b.y || a.x - b.x).map(s => s.stage)]));
+}
 
 function stageMemory(folder: string, stage: number): Memory {
     const boot = { name: '1ST_READ.BIN', origin: SA_BOOT_ORIGIN, data: fs.readFileSync(path.join(folder, '1ST_READ.BIN')) };
@@ -106,5 +153,13 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
                 if (s.stage !== undefined) expect(met.get(enemy), enemy.name).toContain(s.stage);
             }
         }
+    });
+
+    it("SA-11: lists each character's stages in the order the disc's Emblem Results page draws them", () => {
+        const boot = { name: '1ST_READ.BIN', origin: SA_BOOT_ORIGIN, data: fs.readFileSync(path.join(folder, '1ST_READ.BIN')) };
+        const menus = { name: ADVERTISE.file, origin: ADVERTISE.origin, data: decompressPrs(fs.readFileSync(path.join(folder, ADVERTISE.file.replace('/', '_')))) };
+        const pages = emblemPageStages(memoryOf([boot, menus]));
+        expect([...pages.keys()].sort()).toEqual([...WHEEL_STORIES].sort());
+        for (const [story, stages] of pages) expect(emblemStages(story), story).toEqual(stages);
     });
 });

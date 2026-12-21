@@ -50,9 +50,12 @@ are available too" (2026-12-20):
   and A emblems as steps in the order a run wins them, each saying what it asks. (2026-12-20)
 - **SA-09** Ref lists Enemies: each enemy the player's disc places in some act, built on their PC
   from the set files (every character's), in the table's order, each with the places it's met in
-  and a tip in our own words. A stage module's step is that stage's only. The game keeps no
+  as its card's Where and a tip in our own words as its Tip. A stage module's step is that stage's only. The game keeps no
   record of enemies met, so the list names them at the Everything spoiler level. (2026-12-20)
 - **SA-10** The AI is told the played save's emblem count and, where the player is, the played
   character's next emblem in this stage and what it asks (or that all three are won), or how many
   of a field's emblems are left. Chat offers "Next emblem here?" while a character is played, and
   "What does <character> need here?" to that character only. (2026-12-20)
+- **SA-11** Missions lists each character's stage missions, and the Emblems checklist that
+  character's stage emblems, in the order the game's Emblem Results page shows the character's
+  stages (row by row, the story's order), not by stage number. (2026-12-21)

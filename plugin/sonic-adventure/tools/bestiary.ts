@@ -11,11 +11,9 @@ import { objectSteps, readSet, setFilesOf } from './sets.js';
  * committed: which places an enemy is met in is read from their disc.
  */
 
-/** The core's limit on one fact's text. */
-const FACT_CHARS = 80;
-/* the place lines' labels, unique as the core keys a card's rows by label: "Where" as on every
- * Ref entry, then the rest of a long list */
-const PLACES_LABELS = ['Where', 'Also in', 'And in', 'As well as'] as const;
+/** The core's limit on a line of an actor note's Where (ActorFactsSchema's `where`, sdk 0.22.0;
+ * every place the game has fits its 8 lines: bestiary.test.ts). */
+const WHERE_LINE_CHARS = 400;
 
 /** The stages each enemy is placed in, in stage order. */
 export function enemyStages(memOf: (stage: number) => Memory, files: SetFiles, acts: ReadonlyMap<number, number>): Map<SaEnemy, number[]> {
@@ -42,35 +40,27 @@ export function enemyStages(memOf: (stage: number) => Memory, files: SetFiles, a
     return new Map([...met].map(([enemy, stages]) => [enemy, [...stages].sort((a, b) => a - b)]));
 }
 
-/** Place names as lines of at most FACT_CHARS, each a fact of its own. */
+/** Place names as lines of at most WHERE_LINE_CHARS, none split. */
 export function placeLines(names: readonly string[]): string[] {
     const lines: string[] = [];
     for (const name of names) {
         const last = lines.length - 1;
         const joined = last >= 0 ? `${lines[last]}, ${name}` : undefined;
-        if (joined !== undefined && joined.length <= FACT_CHARS) lines[last] = joined;
+        if (joined !== undefined && joined.length <= WHERE_LINE_CHARS) lines[last] = joined;
         else lines.push(name);
     }
     return lines;
 }
 
-function placesLabel(enemy: SaEnemy, line: number): string {
-    const label = PLACES_LABELS[line];
-    if (label === undefined) throw new Error(`${enemy.name} is met in more places than ${PLACES_LABELS.length} lines hold`);
-    return label;
-}
-
-/** The actorNotes file: the enemies met, in SA_ENEMIES' order, each with its places and tip. */
+/** The actorNotes file: the enemies met, in SA_ENEMIES' order, each with its places (the card's
+ * Where, drawn first) and its tip (drawn last). */
 export function enemyNotes(met: ReadonlyMap<SaEnemy, readonly number[]>): ActorNotesFile {
     const actors: ActorNotesFile['actors'] = {};
     for (const enemy of SA_ENEMIES) {
         const stages = met.get(enemy);
         if (!stages || stages.length === 0) continue;
         const places = [...new Set(stages.map(s => getPlaceName(stagePlaceId(s))))];
-        actors[actorLabelToSlug(enemy.name)] = {
-            name: enemy.name,
-            stats: [...placeLines(places).map((value, i) => ({ label: placesLabel(enemy, i), value })), { label: 'Tip', value: enemy.tip }],
-        };
+        actors[actorLabelToSlug(enemy.name)] = { name: enemy.name, where: placeLines(places), tip: enemy.tip };
     }
     return { actors };
 }

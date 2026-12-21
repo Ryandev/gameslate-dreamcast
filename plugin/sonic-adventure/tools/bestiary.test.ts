@@ -58,23 +58,23 @@ describe('enemyStages', () => {
 });
 
 describe('placeLines', () => {
-    it('joins place names into lines of at most 80 characters, none split', () => {
-        const names = Array.from({ length: 8 }, (_, i) => `Place number ${i} with a long name`);
+    it('joins place names into lines of at most 400 characters, none split', () => {
+        const names = Array.from({ length: 30 }, (_, i) => `Place number ${i} with a long name`);
         const lines = placeLines(names);
-        expect(lines.every(l => l.length <= 80)).toBe(true);
+        expect(lines.every(l => l.length <= 400)).toBe(true);
         expect(lines.join(', ')).toBe(names.join(', '));
         expect(lines.length).toBeGreaterThan(1);
     });
 
-    it('keeps a line of exactly 80 characters whole', () => {
-        const names = ['A'.repeat(39), 'B'.repeat(39)];
+    it('keeps a line of exactly 400 characters whole', () => {
+        const names = ['A'.repeat(199), 'B'.repeat(199)];
         expect(placeLines(names)).toEqual([`${names[0]}, ${names[1]}`]);
         expect(placeLines([...names, 'C'])).toEqual([`${names[0]}, ${names[1]}`, 'C']);
     });
 });
 
 describe('enemyNotes', () => {
-    it('SA-09: lists the enemies met, in the table order, each with where it is met and a tip', () => {
+    it("SA-09: lists the enemies met, in the table order, each with where it is met as the card's Where and its tip as its Tip", () => {
         const notes = enemyNotes(
             new Map([
                 [enemy('Cop Speeder'), [4]],
@@ -82,14 +82,13 @@ describe('enemyNotes', () => {
             ]),
         );
         expect(Object.keys(notes.actors)).toEqual(['kiki', 'cop_speeder']);
-        /* the core loads it through this schema: 80 characters a fact, 12 facts */
+        /* the core loads it through this schema */
         expect(() => ActorNotesFileSchema.parse(notes)).not.toThrow();
+        /* where and tip, never stats rows: the card draws Where first and Tip last (QUEST-13) */
         expect(notes.actors['kiki']).toEqual({
             name: 'Kiki',
-            stats: [
-                { label: 'Where', value: 'Emerald Coast, Twinkle Park, Red Mountain' },
-                { label: 'Tip', value: enemy('Kiki').tip },
-            ],
+            where: ['Emerald Coast, Twinkle Park, Red Mountain'],
+            tip: enemy('Kiki').tip,
         });
     });
 
@@ -98,21 +97,16 @@ describe('enemyNotes', () => {
         expect(Object.keys(ActorNotesFileSchema.parse(all).actors)).toHaveLength(SA_ENEMIES.length);
     });
 
-    it('labels a long list of places Where, then Also in: no two rows of a card share a label', () => {
+    it('fits every place an enemy could be met in within the Where lines the core takes', () => {
         const everywhere = [...Array(43).keys()].filter(s => s !== 0);
-        const stats = enemyNotes(new Map([[enemy('Kiki'), everywhere.slice(0, 20)]])).actors['kiki']?.stats ?? [];
-        const labels = stats.map(s => s.label);
-        expect(labels.slice(0, 2)).toEqual(['Where', 'Also in']);
-        expect(new Set(labels).size).toBe(labels.length);
-    });
-
-    it('says so when the places run past the lines it has labels for', () => {
-        const many = Array.from({ length: 40 }, (_, i) => i + 1);
-        expect(() => enemyNotes(new Map([[enemy('Kiki'), many]]))).toThrow(/Kiki is met in more places/);
+        const where = enemyNotes(new Map([[enemy('Kiki'), everywhere]])).actors['kiki']?.where ?? [];
+        expect(where.length).toBeGreaterThan(0);
+        expect(where.length).toBeLessThanOrEqual(8);
+        expect(() => ActorNotesFileSchema.parse(enemyNotes(new Map([[enemy('Kiki'), everywhere]])))).not.toThrow();
     });
 
     it('names one place once, though several of its stages place the enemy', () => {
         const notes = enemyNotes(new Map([[enemy('Kiki'), [26, 27]]]));
-        expect(notes.actors['kiki']?.stats?.[0]).toEqual({ label: 'Where', value: 'Station Square' });
+        expect(notes.actors['kiki']?.where).toEqual(['Station Square']);
     });
 });
