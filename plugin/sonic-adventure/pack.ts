@@ -8,6 +8,7 @@ import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.
 import { SA_UPGRADES } from './pins.js';
 import { CHARACTER_NAMES, livesCounterId, SA_CHARACTERS, SA_GAME_ID } from './source.js';
 import { headIconId, SA_RING_ICON } from './icons.js';
+import { SA_MANUAL } from './manual.js';
 
 /* the chat's chips: in play (a character is read), the next emblem here; and what the played
  * character has to do, each chip offered only to its own character */
@@ -60,7 +61,8 @@ const catalogue: Catalogue = {
     missions: SA_MISSIONS,
     missionSections: SA_MISSION_SECTIONS,
     collectibles: [{ id: 'emblems', title: 'Emblems', noun: 'Emblem', counter: 'emblems', entries: emblemEntries() }],
-    reference: [],
+    /* the manual: backstory, the story so far, people, how to play (manual.ts; manual.test.ts holds it) */
+    reference: SA_MANUAL,
     chips: SA_CHIPS,
     /* Ref's Enemies: the enemies the player's own disc places, each with where it's met
      * (tools/bestiary.ts). The game keeps no record of enemies met, so none has a seenWhen */

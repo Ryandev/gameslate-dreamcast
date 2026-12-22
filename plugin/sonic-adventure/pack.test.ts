@@ -230,9 +230,10 @@ describe('the README', () => {
         expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
         /* confirmed on screen, 2026-12-20: what's left is the percentage the app doesn't show */
         expect(item(/^\*\*Stories and emblems, confirmed on screen/)).toMatch(/percentage isn't shown/);
+        expect(item(/^\*\*The Story So Far stops short/)).toMatch(/no part shows/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
-        expect(items).toHaveLength(12);
+        expect(items).toHaveLength(13);
     });
 });

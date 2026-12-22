@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: [enemies]
+  reference: [backstory, story_so_far, people, how_to_play, enemies]
   timelines: false
   ai:
     stateFacts: true
@@ -156,6 +156,8 @@ step (the A step with its target time once the cog's build has run), or how many
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
 | Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Manual | Ref: Backstory, People and How to Play (each character's moves with the buttons, rings and lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao, saving), shown from the start | in the pack |
+| The Story So Far | Ref: each character's story in parts, in the order it plays; a part opens once the character is playable and its story has cleared the stages up to it (the same flags as Missions' Stories), "?" until then at the middle spoiler level | read live |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
 
 ### Untracked
@@ -189,6 +191,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Stories and emblems, confirmed on screen:** both shared saves' Emblem Results pages and story
   select matched the plugin's reads on the gaming PC (2026-12-20, Verification); the game's story
   percentage isn't shown, as it doesn't follow the stages cleared.
+- **The Story So Far stops short:** it tells each story up to its last stage, never a boss fight's
+  outcome, an ending, the visions or the last story; in the menus and the demos no part shows,
+  as no save is read there.
 - **Item boxes** stay on the map after they're opened: the game keeps no record of them.
 - **The last story (untested):** in Station Square and Mystic Ruins the map's pins come from the
   last story's own set files while the game says the last story is playing (`last_story`, the

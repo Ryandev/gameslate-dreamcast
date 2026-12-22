@@ -80,3 +80,19 @@ are available too" (2026-12-20):
   for the character played (Tails' for Tails); Inventory's Characters shows each character with
   that face. Lives with no character known shows no face. Each picture is the sprite the HUD
   draws, cut from its texture as the game cuts it. (2026-12-21)
+- **SA-15** Ref reads like the game's manual: Backstory, The Story So Far, People and How to Play,
+  in that order, in the pack's own words, with Enemies kept as it was. (the lead, for the
+  maintainer's manuals ask of 2026-12-21; 2026-12-22)
+- **SA-16** The Story So Far tells each character's story in parts, in the order the story plays.
+  A part opens once that character is playable and their story has cleared every stage up to the
+  part's own, read from the save's event flags (Missions' Stories reads the same); until then it is
+  "?" at the middle spoiler level and left out at the lowest. Sonic's first part shows on a new
+  file; in the menus and the demos no part shows. (2026-12-22)
+- **SA-17** People names the six heroes, Dr. Eggman, Chaos, Froggy, ZERO and Amy's bird, each as
+  "Name, the description" with where they're found, from the start. (2026-12-22)
+- **SA-18** How to Play gives each character's moves with the buttons the game reads, rings and
+  lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao Garden in
+  outline and saving, from the start. (2026-12-22)
+- **SA-19** No text the pack draws tells the story's turns: the ancient past and who is in it, the
+  last story and its fight, how a story ends; and no part names what a later part brings in.
+  (2026-12-22)
