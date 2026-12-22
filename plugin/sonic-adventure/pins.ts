@@ -13,6 +13,9 @@ import type { SaCharacter } from './source.js';
  * n / 8), and event_flags (a byte a flag, 0 or 1). */
 export const EMBLEM_SET = 'emblems';
 export const EVENT_SET = 'events';
+/** The state's flag, true while the last story plays (`last_story`): the map's pins in an act
+ * with the last story's own set file follow it (tools/pins.ts). */
+export const SA_LAST_STORY_FLAG = 'last-story';
 
 /** The pins' categories, as the pack lists them. */
 export const SA_PIN_CATEGORIES = [

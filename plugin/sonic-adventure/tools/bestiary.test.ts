@@ -51,6 +51,15 @@ describe('enemyStages', () => {
         expect(met.get(enemy('Cop Speeder'))).toEqual([4]);
     });
 
+    it("SA-07: finds an enemy only the last story's own set file places", () => {
+        const fields = fakeObjectLists(new Map([['26-0', [OTHER, RHINOTANK]]]));
+        const lastOnly = filesOf({
+            'SONICADV/SETSS00S.BIN': [{ kind: 0, pos: [0, 0, 0] }],
+            'SONICADV/SETSS00L.BIN': [{ kind: 1, pos: [0, 0, 0] }],
+        });
+        expect(enemyStages(() => fields, lastOnly, new Map([[26, 1]])).get(enemy('Rhinotank'))).toEqual([26]);
+    });
+
     it("skips a module step in another stage's list", () => {
         /* act 1-1 places kind 2 (Speed Highway's step, in Emerald Coast); kind 9 is past its list */
         expect([...met.keys()].map(e => e.name).sort()).toEqual(['Cop Speeder', 'Rhinotank']);

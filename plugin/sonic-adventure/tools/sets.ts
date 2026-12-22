@@ -25,6 +25,9 @@ export const SA_STEPS = {
  * number. A character without a file for an act takes Sonic's. */
 export const SA_SET_SUFFIXES = ['S', 'EG', 'M', 'K', 'TI', 'A', 'E', 'B'] as const;
 const SONIC = 0;
+/** loader.c's `loader_last_story_suffix`: while `last_story` is set, loader_read_set reads this
+ * act's `…L.BIN` whatever the character, and Sonic's where it has none. */
+export const SA_LAST_STORY_SUFFIX = 'L';
 
 /* struct set_file: a count, then 28 bytes, then the entries; struct set_entry: id (Uint16:
  * the kind's number, and SET_PLAYER), ang (3 Sint16), pos and scl (NJS_POINT3) */
@@ -104,6 +107,13 @@ export function setFilesOf(stage: number, act: number, has: (path: string) => bo
         if (own !== undefined && has(own)) return own;
         return sonic !== undefined && has(sonic) ? sonic : undefined;
     });
+}
+
+/** The last story's own set file for an act (`SETSS00L.BIN`), or undefined where the act has
+ * none and the last story plays it with Sonic's (loader_read_set's fallback). */
+export function lastStoryFileOf(stage: number, act: number, has: (path: string) => boolean): string | undefined {
+    const own = setFileName(stage, act, SA_LAST_STORY_SUFFIX);
+    return own !== undefined && has(own) ? own : undefined;
 }
 
 /** A set file's entries. Throws on a file shorter than its count says, or a count no act has. */

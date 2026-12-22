@@ -114,7 +114,12 @@ module, each kind known by its step's address in the decomp's US symbols (`tools
   or floating. They come back, so they stay.
 
 A spot one character's file places and another's doesn't is hidden while the other is played;
-the character comes from the state's variant.
+the character comes from the state's variant. In the last story the game reads the act's own set
+file (`SETssaaL.BIN`) whatever the character, and Sonic's where the act has none (`loader.c`'s
+`loader_read_set`, while `last_story` is set): an act with one (Station Square's and Mystic
+Ruins' areas, on the US disc) shows the last story that file's pins and no other's, by the
+`last_story` read (Caveats). On the disc's copies, read once, those files pin the same
+emblems, upgrades and item boxes as Sonic's.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -186,8 +191,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   select matched the plugin's reads on the gaming PC (2026-12-20, Verification); the game's story
   percentage isn't shown, as it doesn't follow the stages cleared.
 - **Item boxes** stay on the map after they're opened: the game keeps no record of them.
-- **The last story** shows Sonic's pins in Station Square and Mystic Ruins: the game places that
-  story's own set files there, which aren't read yet.
+- **The last story (untested):** in Station Square and Mystic Ruins the map's pins come from the
+  last story's own set files while the game says the last story is playing (`last_story`, the
+  flag the game's loader reads); the read is the decomp's, but no screen of the last story has
+  been read with it.
 
 ## Limitations
 
@@ -216,8 +223,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
   objects the set files place are read for the pins, not for the ground);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
-  the upgrades given rather than placed (Amy's) and a lure no act places; the last story's own
-  set files (`…L.BIN`), so its pins are Sonic's;
+  the upgrades given rather than placed (Amy's) and a lure no act places;
   the lower of two floors at one spot (the drawing is the highest floor, so a path under
   another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
 - **Not shown:** a map, when the build can't find the disc: it finds it only as a `.gdi` with its track files
@@ -227,7 +233,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   tracks up a folder, or point the build at the disc's own folder.
 - **Can be wrong:** the title screen (the game draws it inside its menus' mode,
   `GAME_MODE_MENU_RUN`, as the menus' card screen) reads as the title by the menus' own task,
-  whose screen no title snapshot has shown yet (it was added after the attract run); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
+  whose screen no title snapshot has shown yet (it was added after the attract run); the last
+  story's pins in Station Square and Mystic Ruins, which follow `last_story` (a misread would
+  show another story's pins there; no dump of the last story has been read yet); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
   pick was Mini Game (the HUD's rule in the decomp, `hud.c`'s `hud_draw_timer`; no run has been
   to the story's Sand Hill yet); the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
   (Twinkle Park, Twinkle Circuit) shows the time and lives though the HUD draws neither there,
@@ -359,6 +367,16 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   - The pins: each act's set files read from the disc's copies, the pins drawn over the act's
     map for three acts (Emerald Coast's first, Mystic Ruins' third area, Station Square's
     second): every emblem and upgrade pin on the drawn ground.
+- **The last story (2026-12-22, offline).** `last_story` (0x8c1c001c in the decomp's US
+  symbols, a `Bool` that `advertise_apply` sets from the story picked and `main.c` clears as the
+  menus open) read 0 in all seven RAM dumps kept from the runs above (the menus and a trial, both
+  saves), where the game holds it clear; `v34162`'s event flag for the last story
+  (`FLAG_LAST_STORY`) is set in the same dumps, so the flag, which stays set after the story,
+  isn't the read. On the disc's copies, the last story's set files (in Station Square's and
+  Mystic Ruins' areas) differ from Sonic's in what they place, but not in the
+  emblems, upgrades and item boxes the map pins (read once in the scratchpad);
+  `tools/disc.test.ts` holds that each pin the last story shows is one its own file places
+  (SA-07). No dump of the last story has been read (Caveats).
 - **The title apart from the menus (2026-12-21, offline, from earlier runs' dumps).** The menus'
   screen, `advertise_task` (0x8c9610cc in the decomp's `config/us/advertise/symbols.txt`), its
   `extra` (0x2c) and that work's `screen` and `last_screen` (0x4, 0x8), by `offsetof` over the

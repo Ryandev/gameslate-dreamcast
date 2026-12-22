@@ -27,6 +27,9 @@ export const SA_EVIDENCE_GROUPS = [
     /* event_flags: who is playable, the stories and their stages cleared, the upgrades and lures
      * taken (the upgrades untested on screen: README Caveats) */
     'events',
+    /* last_story (Bool): the last story playing, which picks the map's pins from its own set
+     * files (untested on screen: README Caveats) */
+    'last-story',
 ] as const;
 
 export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
@@ -35,7 +38,9 @@ export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
  * save's runs of 2026-12-15 (lives, score), the map's runs of 2026-12-20 (position), the shared
  * saves' Emblem Results of 2026-12-20 (emblems; events, the stories cleared matching their
  * emblems). The upgrades among the events ship untested (decided 2026-12-16: an unambiguous
- * source, marked in the README's Caveats) */
+ * source, marked in the README's Caveats), and so does the last story (the same decision: a
+ * symbol the decomp names and the code that sets it; it read 0 in all seven RAM dumps kept from the
+ * runs, in the menus and a trial, both saves, where the game holds it clear) */
 export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
     'character',
     'rings',
@@ -45,6 +50,7 @@ export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>
     'position',
     'emblems',
     'events',
+    'last-story',
 ]);
 
 /** Every group on: for decoder tests, and for the evidence runs that will lift them. */

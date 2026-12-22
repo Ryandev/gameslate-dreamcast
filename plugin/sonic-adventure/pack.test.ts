@@ -230,8 +230,8 @@ describe('the README', () => {
         /* confirmed on screen, 2026-12-20: what's left is the percentage the app doesn't show */
         expect(item(/^\*\*Stories and emblems, confirmed on screen/)).toMatch(/percentage isn't shown/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
-        expect(item(/^\*\*The last story/)).toMatch(/Sonic's pins/);
+        expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(4);
         expect(items).toHaveLength(12);
     });
 });

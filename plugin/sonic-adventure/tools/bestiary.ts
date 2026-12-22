@@ -3,12 +3,12 @@ import type { Memory } from '../../dreamcast/memory.js';
 import { SA_ENEMIES, findEnemy, type SaEnemy } from '../enemies.js';
 import { getPlaceName, stagePlaceId } from '../places.js';
 import type { SetFiles } from './pins.js';
-import { objectSteps, readSet, setFilesOf } from './sets.js';
+import { lastStoryFileOf, objectSteps, readSet, setFilesOf } from './sets.js';
 
 /*
- * Ref's Enemies, from the player's disc: each act's set files (every character's), the kinds
- * they place, and the enemy each kind's step is (enemies.ts). Built on the player's PC, never
- * committed: which places an enemy is met in is read from their disc.
+ * Ref's Enemies, from the player's disc: each act's set files (every character's and the last
+ * story's), the kinds they place, and the enemy each kind's step is (enemies.ts). Built on the
+ * player's PC, never committed: which places an enemy is met in is read from their disc.
  */
 
 /** The core's limit on a line of an actor note's Where (ActorFactsSchema's `where`, sdk 0.22.0;
@@ -20,7 +20,8 @@ export function enemyStages(memOf: (stage: number) => Memory, files: SetFiles, a
     const met = new Map<SaEnemy, Set<number>>();
     for (const [stage, count] of [...acts].sort(([a], [b]) => a - b)) {
         for (let act = 0; act < count; act++) {
-            const paths = [...new Set(setFilesOf(stage, act, p => files.has(p)))];
+            const has = (p: string) => files.has(p);
+            const paths = [...new Set([...setFilesOf(stage, act, has), lastStoryFileOf(stage, act, has)])];
             /* an act with no set file places nothing, and its list may be none (pins.ts skips it too) */
             if (paths.every(p => p === undefined)) continue;
             /* memOf unpacks the stage's module (once a run): only for a stage that places something */

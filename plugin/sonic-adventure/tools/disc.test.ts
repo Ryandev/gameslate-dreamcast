@@ -7,13 +7,14 @@ import { SA_LAND_ACTS, SA_STAGE_ACTS } from '../rooms.js';
 import type { MapLandmark } from '@gameslate/sdk';
 import { SA_CHARACTERS, type SaCharacter } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
-import type { SetFiles } from './pins.js';
-import { eventFlag, SA_UPGRADES } from '../pins.js';
+import { actPins, type SetFiles } from './pins.js';
+import { lastStoryFileOf, setFileName } from './sets.js';
+import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
-import { checkMissionLabels, isValidAssetOutput } from '@gameslate/sdk';
+import { checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
 import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS } from '../icons.js';
 import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
@@ -177,6 +178,44 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         }
         expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
         expect(pins.some(p => p.category === 'item-boxes' && p.hiddenWhen !== undefined)).toBe(true);
+    });
+
+    /* not a budget: room for a loaded machine to read the fields' set files */
+    it("SA-07: shows the last story only what its own set file places, and Sonic only what his does, in each act with one", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const sonicIn = (lastStory: boolean): GameState => ({
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: 'station-square',
+            variant: 'sonic',
+            position: null,
+            objectives: {},
+            flags: { [SA_LAST_STORY_FLAG]: lastStory },
+        });
+        const spot = (p: readonly number[]) => p.map(v => v.toFixed(1)).join(',');
+        const shownIn = (p: MapLandmark, lastStory: boolean) => p.hiddenWhen === undefined || evaluate(p.hiddenWhen, sonicIn(lastStory)) === 'unmet';
+        let acts = 0;
+        let shownPins = 0;
+        for (const [stage, count] of SA_LAND_ACTS) {
+            for (let act = 0; act < count; act++) {
+                const last = lastStoryFileOf(stage, act, p => files.has(p));
+                const sonic = setFileName(stage, act, 'S');
+                if (last === undefined || sonic === undefined) continue;
+                acts++;
+                const mem = stageMemory(folder, stage);
+                const key = (p: MapLandmark) => `${p.label}|${spot(p.world)}`;
+                const pins = actPins(mem, stage, act, files).filter(p => p.category !== undefined);
+                for (const [lastStory, file] of [[true, last], [false, sonic]] as const) {
+                    /* what the file alone pins, read as the act's only (Sonic's) file */
+                    const alone = actPins(mem, stage, act, { has: p => p === sonic, read: () => files.read(file) }).filter(p => p.category !== undefined);
+                    const shown = pins.filter(p => shownIn(p, lastStory));
+                    shownPins += shown.length;
+                    expect(new Set(shown.map(key)), file).toEqual(new Set(alone.filter(p => shownIn(p, false)).map(key)));
+                }
+            }
+        }
+        expect(acts).toBeGreaterThan(0);
+        expect(shownPins).toBeGreaterThan(0);
     });
 
     it('SA-09: finds every enemy in the table placed somewhere on the disc, each by a step its stage lists', () => {

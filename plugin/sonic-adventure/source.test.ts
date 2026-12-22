@@ -98,6 +98,10 @@ describe('saPhase', () => {
     it('says a demo flag that is no Bool', () => {
         expect(() => raw({ demoPlaying: 2 })).toThrow(/demo_playing 2 isn't a Bool/);
     });
+
+    it('says a last story flag that is no Bool', () => {
+        expect(() => raw({ lastStory: 0x100 })).toThrow(/last_story 256 isn't a Bool/);
+    });
 });
 
 describe('saState', () => {
@@ -209,6 +213,20 @@ describe('saState', () => {
         expect(Object.keys(emblemsOnly.flagSets ?? {})).toEqual(['emblems']);
         const eventsOnly = saState(raw({ saveEmblems: [[1]], events: { 1: 1 } }), 1, new Set(['events']));
         expect(Object.keys(eventsOnly.flagSets ?? {})).toEqual(['events']);
+    });
+
+    it.each([
+        ['the last story', 1, true],
+        ['any other story or a trial', 0, false],
+    ])('SA-07: sends whether the last story plays, for the pins: %s', (_, lastStory, flag) => {
+        const state = stateOf({ gameMode: 5, stage: 26, character: 0, lastStory });
+        expect(state.locationId).toBe('station-square');
+        expect(state.flags).toEqual({ 'last-story': flag });
+    });
+
+    it('SA-07: leaves the last story out until its group ships, and in the menus', () => {
+        expect(saState(raw({ gameMode: 5, stage: 26, lastStory: 1 }), 1, new Set(['events'])).flags).toEqual({});
+        expect(stateOf({ gameMode: 11, lastStory: 1 }).flags).toEqual({});
     });
 
     it('SA-08: counts every emblem bit of the played save, as the game counts them', () => {
@@ -408,6 +426,11 @@ describe('saSource', () => {
         expect(state?.position).toEqual({ x: 12, y: 3, z: -40, headingDeg: 180, roomId: saRoomId(1, 0) });
     });
 
+    it('SA-07: sends the last story, as shipped', () => {
+        const state = saSource.createSession(fakeSaMemory(fakeSaRam({ gameMode: 5, stage: 33, lastStory: 1 })))?.poll();
+        expect(state?.flags).toEqual({ 'last-story': true });
+    });
+
     it('SA-07: sends the emblem bits and event flags, as shipped', () => {
         const memory = fakeSaMemory(fakeSaRam({ saveEmblems: [[0, 4]], events: { 9: 1 } }));
         const state = saSource.createSession(memory)?.poll();
@@ -423,6 +446,7 @@ describe('saSource', () => {
     it.each([
         ['the game mode', S.game_mode],
         ['the demo flag', S.demo_playing],
+        ['the last story flag', S.last_story],
         ['the stage', S.stage_current],
         ['the character', S.character_current],
         ['the Trial menu pick', S.menu_trial],

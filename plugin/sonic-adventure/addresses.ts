@@ -20,6 +20,10 @@ export const SA_SYMBOLS = {
     game_mode: 0x8c760970,
     /* Bool: set while an attract demo runs; the boot and the menus clear it */
     demo_playing: 0x8c1bfe20,
+    /* Bool (src/progress/progress.h): set while the last story plays; ADVERTISE's advertise_apply
+     * sets it from the story picked, main.c clears it as the menus open, and loader.c's
+     * loader_read_set reads the act's `…L.BIN` set file while it's set */
+    last_story: 0x8c1c001c,
     /* Sint16 each: the stage and act the game is in (src/stage/stage.h's STAGE_ ids) */
     stage_current: 0x8c7493ba,
     act_current: 0x8c7493bc,

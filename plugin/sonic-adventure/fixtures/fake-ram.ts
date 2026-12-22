@@ -11,6 +11,8 @@ const RAM_BYTES = 16 * 1024 * 1024;
 export interface FakeSaRam {
     gameMode?: number;
     demoPlaying?: number;
+    /** last_story, the Bool's whole word */
+    lastStory?: number;
     stage?: number;
     act?: number;
     character?: number;
@@ -64,6 +66,7 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     const at = (address: number) => address - RAM_START;
     view.setInt32(at(S.game_mode), values.gameMode ?? 4, true);
     view.setUint32(at(S.demo_playing), values.demoPlaying ?? 0, true);
+    view.setUint32(at(S.last_story), values.lastStory ?? 0, true);
     view.setInt16(at(S.stage_current), values.stage ?? 1, true);
     view.setInt16(at(S.act_current), values.act ?? 0, true);
     view.setUint16(at(S.character_current), values.character ?? 0, true);

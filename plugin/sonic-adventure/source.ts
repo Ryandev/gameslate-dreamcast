@@ -10,7 +10,7 @@ import {
     SA_SYMBOLS as S,
     SA_TASK_WORK as W,
 } from './addresses.js';
-import { EMBLEM_SET, EVENT_SET } from './pins.js';
+import { EMBLEM_SET, EVENT_SET, SA_LAST_STORY_FLAG } from './pins.js';
 import { SA_ITEM_FLAGS } from './progress.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
 import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
@@ -57,6 +57,8 @@ const MENU_TRIAL_MINI_GAME = 1;
 export interface SaRaw {
     readonly gameMode: number;
     readonly demoPlaying: boolean;
+    /** last_story: the last story playing */
+    readonly lastStory: boolean;
     readonly stage: number;
     readonly act: number;
     readonly character: number;
@@ -152,6 +154,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
     const sampled = seqlockSample(frame, () => {
         const mode = memory.read(BigInt(S.game_mode), 4);
         const demo = memory.read(BigInt(S.demo_playing), 4);
+        const last = memory.read(BigInt(S.last_story), 4);
         const stage = memory.read(BigInt(S.stage_current), 4);
         const character = memory.read(BigInt(S.character_current), 2);
         const trial = memory.read(BigInt(S.menu_trial), 1);
@@ -162,16 +165,19 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         if (!mode) return null;
         const gameMode = mode.readInt32LE(0);
         const menuScreen = readMenuScreen(memory, gameMode);
-        if (!demo || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
+        if (!demo || !last || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
             return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
+        const lastWord = last.readUInt32LE(0);
+        if (lastWord > 1) throw new Error(`sonic-adventure: last_story ${lastWord} isn't a Bool`);
         const menuTrial = trial.readUInt8(0);
         if (menuTrial > MENU_TRIAL_MINI_GAME)
             throw new Error(`sonic-adventure: menu_state.trial ${menuTrial} is no Trial menu pick`);
         return {
             gameMode,
             demoPlaying: demoWord === 1,
+            lastStory: lastWord === 1,
             stage: stage.readInt16LE(0),
             act: stage.readInt16LE(2),
             character: character.readUInt16LE(0),
@@ -388,7 +394,7 @@ export function saState(
         ...saFlagSets(raw, tracked),
         ...saInventory(raw, tracked),
         objectives: {},
-        flags: {},
+        flags: tracked.has('last-story') ? { [SA_LAST_STORY_FLAG]: raw.lastStory } : {},
     };
 }
 

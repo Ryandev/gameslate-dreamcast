@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeObjectLists, fakeSetFile } from '../fixtures/fake-sets.js';
-import { objectSteps, readSet, setFileName, setFilesOf } from './sets.js';
+import { lastStoryFileOf, objectSteps, readSet, setFileName, setFilesOf } from './sets.js';
 
 describe('setFileName', () => {
     it.each([
@@ -33,6 +33,15 @@ describe('setFilesOf', () => {
         expect(files[6]).toBe('SONICADV/SET0100E.BIN');
         expect(files[2]).toBe('SONICADV/SET0100S.BIN');
         expect(setFilesOf(1, 1, has).every(f => f === undefined)).toBe(true);
+    });
+});
+
+describe('lastStoryFileOf', () => {
+    it("SA-07: names the act's own L file, and none where it has none (the last story then reads Sonic's)", () => {
+        const has = (p: string) => p === 'SONICADV/SETSS04L.BIN' || p === 'SONICADV/SETSS05S.BIN';
+        expect(lastStoryFileOf(28, 4, has)).toBe('SONICADV/SETSS04L.BIN');
+        expect(lastStoryFileOf(28, 5, has)).toBeUndefined();
+        expect(lastStoryFileOf(23, 1, () => true)).toBeUndefined();
     });
 });
 
