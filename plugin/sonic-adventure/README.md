@@ -168,9 +168,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 
 - **Pictures need the cog's build:** the ring and the faces come from your disc; until the build
   has run, Rings, Lives and Characters show words.
-- **The title screen (untested):** it reads as the title, apart from the menus over it, by the
-  menus' own screen; the read matched the menus' screens on the shared saves' dumps, but no
-  snapshot of the title has been read since.
+- **The title screen** reads as the menus for a moment (about a fifth of a second) each time it
+  comes up, from the opening movie or a demo, while the game loads the menus that draw it.
 - **Sand Hill in the story (untested):** it shows the score, not the clock, when the Trial menu's
   last pick was Mini Game. That's the decomp's rule; no run has been there.
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
@@ -231,9 +230,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
   isn't found: the core offers a plugin only a folder's top level, so move the `.gdi` and its
   tracks up a folder, or point the build at the disc's own folder.
-- **Can be wrong:** the title screen (the game draws it inside its menus' mode,
-  `GAME_MODE_MENU_RUN`, as the menus' card screen) reads as the title by the menus' own task,
-  whose screen no title snapshot has shown yet (it was added after the attract run); the last
+- **Can be wrong:** the title screen reads as the menus for one poll as it comes up: the game
+  loads the menus' module in `GAME_MODE_MENU` before their card screen (the title) is set, and
+  the pack doesn't read `menu_entrance`, which says the menus will open at it; the last
   story's pins in Station Square and Mystic Ruins, which follow `last_story` (a misread would
   show another story's pins there; no dump of the last story has been read yet); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
   pick was Mini Game (the HUD's rule in the decomp, `hud.c`'s `hud_draw_timer`; no run has been
@@ -384,9 +383,15 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   below: 11 (`SCREEN_EMBLEM_VIEW`) on the Emblem Results pages (dc-emblems-1 and dc-progress-1,
   both saves) and 3 (`SCREEN_TRIAL_STAGE`) on Sonic's stage list (sa4-targets-1, both saves),
   each with its screen. The same dumps' `screen_creates` table holds `card_screen_create` at 6,
-  the value read as the title. No dump of the title itself has been read with it: the attract
-  run's (dc-attract-1) are on the PC (Caveats). With no memory card, the card screen's own notice
-  before the title reads as the title too.
+  the value read as the title. With no memory card, the card screen's own notice before the
+  title reads as the title too.
+- **The title on the gaming PC (2026-12-22, `MK-51000.V1.005`, 0.2.14).** **sa-attract-1**: an
+  attract run, headless, no input, the plugin on a scratch daemon, its states watched and
+  screenshots and RAM dumps taken along the way. Each screenshot of the title with its "Press
+  Start Button" read as the title, so did the fade from it into a demo, and the demos read as the
+  title; the dumps there hold the menus' mode with the card screen. Each time the title came up
+  (from the opening movie, from a demo), the state read the menus for one poll before the title
+  (Caveats).
 - **A target times (2026-12-21, `MK-51000.V1.005`).** No screen of this version shows a target
   time, so the table was checked three ways, none of its values written here:
   - The offset: `mission_times` at 0x8c1bf660 in the decomp's US symbols, an `int[4][13]` of

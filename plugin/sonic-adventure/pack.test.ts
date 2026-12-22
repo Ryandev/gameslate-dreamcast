@@ -219,7 +219,8 @@ describe('the README', () => {
             return found[0] ?? '';
         };
         expect(item(/^\*\*Pictures need the cog's build/)).toMatch(/show words/);
-        expect(item(/^\*\*The title screen/)).toMatch(/\(untested\)/);
+        /* confirmed on screen, 2026-12-22: what's left is the menus' load before it */
+        expect(item(/^\*\*The title screen/)).toMatch(/reads as the menus for a moment/);
         expect(item(/^\*\*Sand Hill in the story/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);
         expect(item(/^\*\*The clock/)).toMatch(/a second off/);
@@ -231,7 +232,7 @@ describe('the README', () => {
         expect(item(/^\*\*Stories and emblems, confirmed on screen/)).toMatch(/percentage isn't shown/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(4);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
         expect(items).toHaveLength(12);
     });
 });
