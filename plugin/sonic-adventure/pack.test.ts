@@ -24,6 +24,11 @@ describe('describeState', () => {
             { variant: 'tails', counters: { act: 2, rings: 42, 'lives-tails': 5, score: 30 } },
             ['At Emerald Coast, act 2', 'Playing as Tails', '42 rings', '5 lives', 'Score 30'],
         ],
+        [
+            "a boss fight, its bar in halves (SA-22)",
+            { locationId: 'hot-shelter', variant: 'e-102', counters: { act: 3, 'boss-health': 3.5, 'boss-health-full': 4 } },
+            ['At Hot Shelter, act 3', 'Playing as E-102 Gamma', 'The boss has 3.5 of 4 health left'],
+        ],
         ['the menus', { locationId: 'menus' }, ['At Menus']],
         ['no character', { counters: { act: 1, rings: 0 } }, ['At Emerald Coast, act 1', '0 rings']],
         ['a stage number with no place (SA-04)', { locationId: 'stage-99' }, ['At stage 99']],
@@ -166,7 +171,7 @@ describe('saPack', () => {
                 kind: 'counters',
                 id: 'hud',
                 title: 'Stage',
-                counters: ['rings', 'lives', 'lives-sonic', 'lives-eggman', 'lives-tails', 'lives-knuckles', 'lives-tikal', 'lives-amy', 'lives-e-102', 'lives-big', 'time', 'score'],
+                counters: ['boss-health', 'rings', 'lives', 'lives-sonic', 'lives-eggman', 'lives-tails', 'lives-knuckles', 'lives-tikal', 'lives-amy', 'lives-e-102', 'lives-big', 'time', 'score'],
                 hideMissing: true,
             },
         ]);
@@ -174,6 +179,10 @@ describe('saPack', () => {
 });
 
 describe('the Inventory', () => {
+    it("SA-22: shows Boss health out of the full bar's, an amount and no checklist", () => {
+        expect(saPack.catalogue.counters?.find(c => c.id === 'boss-health')).toEqual({ id: 'boss-health', label: 'Boss health', max: 'boss-health-full', amount: true });
+    });
+
     it('SA-08: shows the Emblems out of 130, the characters and the upgrades, the checklist behind the count', () => {
         const cat = saPack.catalogue;
         expect(cat.counters.find(c => c.id === 'emblems')).toMatchObject({ label: 'Emblems', max: 130 });
@@ -235,7 +244,8 @@ describe('the README', () => {
         expect(item(/^\*\*The Story So Far stops short/)).toMatch(/no part shows/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
-        expect(items).toHaveLength(15);
+        expect(item(/^\*\*Boss health/)).toMatch(/\(untested\)/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(4);
+        expect(items).toHaveLength(16);
     });
 });

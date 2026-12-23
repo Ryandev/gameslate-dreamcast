@@ -5,9 +5,13 @@ import {
     SA_EVENT_FLAG_COUNT,
     SA_GAME_MODES as M,
     SA_HUD as H,
+    SA_LIFE_GAUGE,
+    SA_LIFE_GAUGE_STEP,
+    SA_LIFE_GAUGES,
     SA_SAVE,
     SA_SCREENS,
     SA_SYMBOLS as S,
+    SA_TASK,
     SA_TASK_WORK as W,
 } from './addresses.js';
 import { EMBLEM_SET, EVENT_SET, SA_LAST_STORY_FLAG } from './pins.js';
@@ -75,6 +79,9 @@ export interface SaRaw {
     readonly events: Bytes;
     /** the menus' screen on show (menuScreenShown), read only in GAME_MODE_MENU_RUN, else null */
     readonly menuScreen: number | null;
+    /** the life gauge's block (SA_LIFE_GAUGE) while its task runs, or null: it keeps the last
+     * fight's health after */
+    readonly lifeGauge: Bytes | null;
 }
 
 /* main RAM, 16 MiB, as its physical address (the low 29 bits) and the cached (P1) mirror the
@@ -147,6 +154,44 @@ function readSaveEmblems(memory: GameMemory): Bytes | undefined {
     return memory.read(BigInt(S.saves + slot * SA_SAVE.bytes + SA_SAVE.emblems), SA_SAVE.emblem_bytes) ?? undefined;
 }
 
+/* more tasks than a level holds in play (tens): a chain this long is one read as it changed */
+const MOST_TASKS = 512;
+const samePlace = (a: number, b: number): boolean => (a & PHYSICAL) === (b & PHYSICAL);
+
+/** The first task of a chain with this step: its first child, 0 for none, or null where the
+ * chain has no such task. undefined, no sample, for a read that fails or a chain read as the game
+ * relinked it (a pointer outside RAM, no end, or a freed task, the only kind with no step). */
+function findTaskChild(memory: GameMemory, first: number, step: number): number | null | undefined {
+    let at = first;
+    for (let n = 0; n < MOST_TASKS; n++) {
+        if (at === 0) return null;
+        if (!inMainRam(at)) return undefined;
+        const task = memory.read(BigInt(ramAddress(at)), SA_TASK.bytes);
+        if (!task) return undefined;
+        const own = task.readUInt32LE(SA_TASK.step);
+        if (own === 0) return undefined;
+        if (samePlace(own, step)) return task.readUInt32LE(SA_TASK.child);
+        at = task.readUInt32LE(SA_TASK.next);
+    }
+    return undefined;
+}
+
+/** The life gauge's block while the gauge's task runs in a stage, else null: nothing clears the
+ * block after a fight, and the task ends itself once the bar has emptied. */
+function readLifeGauge(memory: GameMemory, gameMode: number, stage: number): Bytes | null | undefined {
+    if (!STAGE_MODES.has(gameMode)) return null;
+    const place = SA_LIFE_GAUGES.get(stage);
+    if (!place) return null;
+    const first = memory.read(BigInt(S.task_levels + place.level * 4), 4)?.readUInt32LE(0);
+    if (first === undefined) return undefined;
+    const chain = place.parent === undefined ? first : findTaskChild(memory, first, place.parent);
+    /* no fight's task: no gauge */
+    if (chain === undefined || chain === null) return chain;
+    const gauge = findTaskChild(memory, chain, SA_LIFE_GAUGE_STEP);
+    if (gauge === undefined || gauge === null) return gauge;
+    return memory.read(BigInt(S.life_gauge), SA_LIFE_GAUGE.bytes) ?? undefined;
+}
+
 /** One consistent read of everything the pack decodes, or null while memory can't be read. */
 export function readSaRaw(memory: GameMemory): SaRaw | null {
     const frame = () =>
@@ -165,6 +210,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         if (!mode) return null;
         const gameMode = mode.readInt32LE(0);
         const menuScreen = readMenuScreen(memory, gameMode);
+        const lifeGauge = stage ? readLifeGauge(memory, gameMode, stage.readInt16LE(0)) : undefined;
+        if (lifeGauge === undefined) return null;
         if (!demo || !last || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
             return null;
         const demoWord = demo.readUInt32LE(0);
@@ -187,6 +234,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             emblems,
             events,
             menuScreen,
+            lifeGauge,
         };
     });
     return sampled?.value ?? null;
@@ -305,6 +353,16 @@ function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>, characte
     return out;
 }
 
+/** The boss's health and the full bar's, in the bar's units (E-105 loses it by halves), while the
+ * game shows its bar (life_gauge_draw: not with the HUD hidden). A last hit can take it below 0, where the bar is empty as at 0. */
+function bossCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
+    if (!tracked.has('boss-health') || !raw.lifeGauge || raw.hud.readInt8(H.hud_hidden) < 0) return {};
+    return {
+        'boss-health': Math.max(0, raw.lifeGauge.readFloatLE(SA_LIFE_GAUGE.health)),
+        'boss-health-full': raw.lifeGauge.readInt8(SA_LIFE_GAUGE.units),
+    };
+}
+
 /** The character played, as a variant id, or undefined for a number that is no character: a
  * variant must be one the catalogue declares, so that number goes out as the `character` counter
  * instead ("character #8"), and the rest of the state is kept (the index exception of "The game's
@@ -390,7 +448,7 @@ export function saState(
         locationId: stagePlaceId(raw.stage),
         ...(variant !== undefined ? { variant } : {}),
         position: tracked.has('position') ? saPosition(raw) : null,
-        counters: { ...counters, ...emblemCount(raw, tracked) },
+        counters: { ...counters, ...bossCounters(raw, tracked), ...emblemCount(raw, tracked) },
         ...saFlagSets(raw, tracked),
         ...saInventory(raw, tracked),
         objectives: {},

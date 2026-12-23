@@ -108,3 +108,7 @@ are available too" (2026-12-20):
 - **SA-21** A floor's drawing is the floor itself in light slate with its walls as white lines, the
   floors below it still drawn, darker than any of it, and those above it only a thin outline where
   nothing is under them. (the maintainer, 2026-12-23)
+- **SA-22** While the game shows a boss's health bar, Inventory's Stage shows Boss health, the units
+  left out of the full bar's (halves as they are, below 0 as the empty bar the game draws), and the
+  AI is told it. It goes when the bar does: a finished fight's health is never shown.
+  (2026-12-23)

@@ -30,6 +30,9 @@ export const SA_EVIDENCE_GROUPS = [
     /* last_story (Bool): the last story playing, which picks the map's pins from its own set
      * files (untested on screen: README Caveats) */
     'last-story',
+    /* life_gauge_health and life_gauge_units, while the gauge's task runs: the boss's health bar
+     * (untested on screen: README Caveats) */
+    'boss-health',
 ] as const;
 
 export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
@@ -40,7 +43,8 @@ export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
  * emblems). The upgrades among the events ship untested (decided 2026-12-16: an unambiguous
  * source, marked in the README's Caveats), and so does the last story (the same decision: a
  * symbol the decomp names and the code that sets it; it read 0 in all seven RAM dumps kept from the
- * runs, in the menus and a trial, both saves, where the game holds it clear) */
+ * runs, in the menus and a trial, both saves, where the game holds it clear) and a boss's health (the same:
+ * symbols the decomp names and the code that draws the bar from them) */
 export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
     'character',
     'rings',
@@ -51,6 +55,7 @@ export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>
     'emblems',
     'events',
     'last-story',
+    'boss-health',
 ]);
 
 /** Every group on: for decoder tests, and for the evidence runs that will lift them. */

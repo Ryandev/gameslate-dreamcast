@@ -1,6 +1,6 @@
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import { SA_ADVERTISE as A, SA_HUD as H, SA_SAVE, SA_SYMBOLS as S, SA_TASK_WORK as W } from '../addresses.js';
+import { SA_ADVERTISE as A, SA_HUD as H, SA_LIFE_GAUGE, SA_SAVE, SA_SYMBOLS as S, SA_TASK, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
 
 /* Hand-made RAM for tests: the globals the pack reads, set as a test says, no game data. */
@@ -48,7 +48,21 @@ export interface FakeSaRam {
      * screen (6) unless said, so a read of the wrong one shows */
     menuScreen?: number;
     lastScreen?: number;
+    /** the tasks of each level, first to last */
+    tasks?: Readonly<Record<number, readonly FakeTask[]>>;
+    /** life_gauge_health and life_gauge_units; 2 and 9 unless said, as an earlier fight left them */
+    bossHealth?: number;
+    bossUnits?: number;
 }
+
+/** A task: its step, and its children. */
+export interface FakeTask {
+    step: number;
+    children?: readonly FakeTask[];
+}
+
+/* where the fake tasks sit, one after another */
+export const TASKS = 0x8c400000;
 
 /* where the fake menus' task and its work sit (spots the pack reads nothing else from) */
 export const MENUS_TASK = 0x8c600000;
@@ -93,6 +107,20 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     view.setUint32(at(MENUS_TASK + A.task_extra), values.menusExtra ?? MENUS_WORK, true);
     view.setInt32(at(MENUS_WORK + A.screen), values.menuScreen ?? SCREEN_MODE, true);
     view.setInt32(at(MENUS_WORK + A.last_screen), values.lastScreen ?? SCREEN_CARD, true);
+    view.setFloat32(at(S.life_gauge + SA_LIFE_GAUGE.health), values.bossHealth ?? 2, true);
+    view.setInt8(at(S.life_gauge + SA_LIFE_GAUGE.units), values.bossUnits ?? 9);
+    let task = TASKS;
+    const chain = (tasks: readonly FakeTask[]): number => {
+        const places = tasks.map(() => (task += SA_TASK.bytes));
+        tasks.forEach((t, i) => {
+            const place = places[i] ?? 0;
+            view.setUint32(at(place + SA_TASK.next), places[i + 1] ?? 0, true);
+            view.setUint32(at(place + SA_TASK.step), t.step, true);
+            view.setUint32(at(place + SA_TASK.child), chain(t.children ?? []), true);
+        });
+        return places[0] ?? 0;
+    };
+    for (const [level, tasks] of Object.entries(values.tasks ?? {})) view.setUint32(at(S.task_levels + Number(level) * 4), chain(tasks), true);
     return ram;
 }
 

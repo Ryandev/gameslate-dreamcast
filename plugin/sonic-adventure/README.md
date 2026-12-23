@@ -170,6 +170,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Stage and act | the location, all tabs; the Act counter | read live |
 | Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
 | Rings, lives, time | the Stage counters; Rings with the HUD's ring, Lives with the face the HUD draws for the character played | read live; pictures built locally |
+| Boss health | the Stage counters, first, while the game shows a boss's health bar: the units left out of the full bar's | read live, untested |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 | Map | the Map tab, a layer per act or area, or per floor of an indoor act whose floors stack, built by the cog's build from the disc | built locally |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
@@ -203,6 +204,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   last pick was Mini Game. That's the decomp's rule; no run has been there.
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
   Big shows his lives, though the HUD draws none there.
+- **Boss health (untested):** Boss health should follow the game's own bar in each boss fight and in
+  Sky Chase Act 2, and go when the bar does. No screen has shown it beside the bar yet.
 - **The clock** can read a second off for one poll.
 - **An act without floors shows its top ground only:** a path under another (a loop, a tunnel,
   Speed Highway's roads under the buildings) is hidden by the one above it.
@@ -245,7 +248,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
   rivals among them), and enemies the code makes rather than the set files place; no pictures
   (the enemies are models); which enemies you've met (the game keeps no record).
-- **Not shown:** the Chao; the boss's health; the A target time before the cog's build has
+- **Not shown:** the Chao; the A target time before the cog's build has
   run (the A step says "the stage's target time"; a build by 0.2.11 or 0.2.12 put the time in
   the mission's title, where it stays until the cog's build runs again), and in the Emblems
   checklist's Where lines (a build can label a mission or a step, not a Where line yet);
@@ -253,8 +256,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
   the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
-  the map: walls, in an act without floors; the ground objects place outside Emerald Coast, Sky Deck and Perfect Chaos, and
-  what moves (lifts, cranes);
+  the map: walls, in an act without floors; the ground objects place outside Emerald Coast, Sky Deck, Final Egg, Hot
+  Shelter and Perfect Chaos, and where a moving one is now (lifts, gears);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
   the upgrades given rather than placed (Amy's) and a lure no act places;
   the lower of two paths at one spot in an act without floors (the drawing is the highest ground,
@@ -415,6 +418,13 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   emblems, upgrades and item boxes the map pins (read once in the scratchpad);
   `tools/disc.test.ts` holds that each pin the last story shows is one its own file places
   (SA-07). No dump of the last story has been read (Caveats).
+- **Boss health (2026-12-23, offline).** `life_gauge_health` and `life_gauge_units`
+  (`src/hud/life_gauge.c`), the two values the game draws its bar from, read while the bar's task
+  (`life_gauge_step`) is in the game's task list, since nothing clears them after a fight. The
+  list (`task_levels`, and `struct task`'s fields) was read in the RAM dumps kept from the runs
+  below: each step sampled from it in 1ST_READ.BIN is a task function the decomp names
+  (`stream_step`, `npc_step`, `sonic_step`). No dump holds a boss fight, so the bar itself is untested
+  (Caveats).
 - **The title apart from the menus (2026-12-21, offline, from earlier runs' dumps).** The menus'
   screen, `advertise_task` (0x8c9610cc in the decomp's `config/us/advertise/symbols.txt`), its
   `extra` (0x2c) and that work's `screen` and `last_screen` (0x4, 0x8), by `offsetof` over the

@@ -47,7 +47,51 @@ export const SA_SYMBOLS = {
     /* Uint8 event_flags[FLAG_COUNT] (src/progress/progress.h, FLAG_COUNT 512): a byte a flag,
      * which event_flag_check reads as != 0 */
     event_flags: 0x8c799920,
+    /* struct task *task_levels[TASK_LEVELS] (src/system/task.c): the first task of each level */
+    task_levels: 0x8c79f04c,
+    /* the life gauge's block (src/hud/life_gauge.c), one read: life_gauge_health (Float), the
+     * boss's health in units, through life_gauge_units (Sint8), the full bar's */
+    life_gauge: 0x8c7a50e8,
 } as const;
+
+/** Offsets into the block read from SA_SYMBOLS.life_gauge, each its own global in symbols.txt. */
+export const SA_LIFE_GAUGE = {
+    health: 0x0 /* 0x8c7a50e8, Float */,
+    units: 0xc /* 0x8c7a50f4, Sint8 */,
+    bytes: 0xd,
+} as const;
+
+/** struct task (src/system/task.h): next, prev, parent, child and step, a pointer each. */
+export const SA_TASK = { next: 0x0, child: 0xc, step: 0x10, bytes: 0x14 } as const;
+
+/** life_gauge_step, the step of the task that draws the gauge (its code is in 1ST_READ.BIN). */
+export const SA_LIFE_GAUGE_STEP = 0x8c0f2228;
+/** Where a stage's life gauge goes: its level, and, where it's a child of the fight's own task
+ * (life_gauge_create_child), that task's step, from its module's symbols.txt. */
+interface GaugePlace {
+    readonly level: number;
+    readonly parent?: number;
+}
+/* life_gauge_create's level, the gauge a task of its own */
+const OWN: GaugePlace = { level: 6 };
+/** The stages whose code makes a life gauge. */
+export const SA_LIFE_GAUGES: ReadonlyMap<number, GaugePlace> = new Map([
+    [2 /* Windy Valley: E-103, stg02/e103.c */, OWN],
+    [5 /* Red Mountain: E-104, stg05/e104.c */, OWN],
+    [12 /* Hot Shelter: E-105, stg12/e105.c */, OWN],
+    [15 /* Chaos 0 */, OWN],
+    [16 /* Chaos 2 */, OWN],
+    [17 /* Chaos 4 */, OWN],
+    [18 /* Chaos 6 */, OWN],
+    [19 /* Perfect Chaos */, { level: 0, parent: 0x0c917300 /* chaos7_fight_step */ }],
+    [20 /* Egg Hornet */, OWN],
+    [21 /* Egg Walker */, OWN],
+    [22 /* Egg Viper */, OWN],
+    [23 /* ZERO */, OWN],
+    [24 /* E-101 Beta */, OWN],
+    [25 /* E-101R */, OWN],
+    [37 /* Sky Chase Act 2 (the first act's carrier never arrives) */, { level: 2, parent: 0x0c9042a0 /* carrier_step */ }],
+]);
 
 /** struct save (src/save/save.h), its offsets and size from offsetof and sizeof over the
  * decomp's headers (gcc -m32, the decomp's own clangd target, i686: no field of struct save is

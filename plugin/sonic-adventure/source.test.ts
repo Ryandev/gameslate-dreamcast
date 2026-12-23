@@ -1,9 +1,9 @@
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
-import { SA_ADVERTISE as A, SA_SAVE, SA_SYMBOLS as S } from './addresses.js';
+import { SA_ADVERTISE as A, SA_LIFE_GAUGE, SA_SAVE, SA_SYMBOLS as S, SA_TASK } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';
-import { fakeSaMemory, fakeSaRam, MENUS_TASK, MENUS_WORK, PLAYER_TASK, type FakeSaRam } from './fixtures/fake-ram.js';
+import { fakeSaMemory, fakeSaRam, MENUS_TASK, MENUS_WORK, PLAYER_TASK, TASKS, type FakeSaRam } from './fixtures/fake-ram.js';
 import { ramAddress, readSaRaw, SA_CHARACTERS, saPhase, saSource, saState, saTimeMs } from './source.js';
 import { saRoomId } from './rooms.js';
 
@@ -472,5 +472,138 @@ describe('saSource', () => {
                 ?.poll();
         expect(poll(null)?.phase).toBe('title');
         expect(poll(address)).toBeNull();
+    });
+});
+
+describe("a boss's health (SA-22)", () => {
+    /* from the decomp's symbols.txt, apart from addresses.ts: life_gauge_step; the fights whose
+     * gauge is a child, chaos7_fight_step and carrier_step; and some other task */
+    const GAUGE = { step: 0x8c0f2228 };
+    const OTHER = { step: 0x8c081d4e };
+    const CHAOS_7 = 0x0c917300;
+    const CARRIER = 0x0c9042a0;
+    const EGG_HORNET = 20;
+    const fight = { stage: EGG_HORNET, bossHealth: 2, bossUnits: 3 };
+    const boss = (values: FakeSaRam) => {
+        const c = stateOf(values).counters ?? {};
+        return [c['boss-health'], c['boss-health-full']];
+    };
+
+    it.each([
+        ['alone', { tasks: { 6: [GAUGE] } }],
+        ['after other tasks', { tasks: { 6: [OTHER, OTHER, GAUGE] } }],
+        ['in a trial', { gameMode: 9, tasks: { 6: [GAUGE] } }],
+        ['in a field', { gameMode: 5, tasks: { 6: [GAUGE] } }],
+        ["its step in RAM's other mirror", { tasks: { 6: [{ step: 0x0c0f2228 }] } }],
+    ])('SA-22: is shown with the full bar while the bar runs: %s', (_, values) => {
+        expect(boss({ ...fight, ...values })).toEqual([2, 3]);
+    });
+
+    it.each([
+        ['no task', {}],
+        ['other tasks only', { tasks: { 6: [OTHER] } }],
+        ['a bar in a level the game puts none in', { tasks: { 5: [GAUGE], 7: [GAUGE] } }],
+        ["a bar that's a child, where the fight has none", { tasks: { 6: [{ ...OTHER, children: [GAUGE] }] } }],
+    ])("SA-22: isn't there with %s, though the last fight's health still is", (_, values) => {
+        const state = stateOf({ ...fight, ...values });
+        expect(state.locationId).toBe('egg-hornet');
+        expect([state.counters?.['rings'], ...boss({ ...fight, ...values })]).toEqual([0, undefined, undefined]);
+    });
+
+    it.each([
+        ['Perfect Chaos', 19, 0, CHAOS_7],
+        ['Sky Chase Act 2', 37, 2, CARRIER],
+    ])("SA-22: is found under the fight's own task in %s", (_, stage, level, step) => {
+        const at = (tasks: FakeSaRam['tasks']) => boss({ stage, bossHealth: 4, bossUnits: 6, tasks });
+        expect(at({ [level]: [OTHER, { step, children: [OTHER, GAUGE] }] })).toEqual([4, 6]);
+        /* before the bar comes, and with no fight at all */
+        expect(at({ [level]: [{ step, children: [OTHER] }] })).toEqual([undefined, undefined]);
+        expect(at({ [level]: [{ step }] })).toEqual([undefined, undefined]);
+        expect(at({ [level]: [{ ...OTHER, children: [GAUGE] }] })).toEqual([undefined, undefined]);
+        expect(at({})).toEqual([undefined, undefined]);
+    });
+
+    it.each([
+        [3.5, 3.5],
+        [0, 0],
+        [-1, 0],
+    ])('SA-22: reads %f as %f: halves as they are, and below 0 as the empty bar it draws', (held, shown) => {
+        expect(boss({ ...fight, bossHealth: held, tasks: { 6: [GAUGE] } })[0]).toBe(shown);
+    });
+
+    it("SA-22: isn't read in the menus, nor told of in a demo", () => {
+        expect(raw({ ...fight, gameMode: 11, tasks: { 6: [GAUGE] } }).lifeGauge).toBeNull();
+        expect(stateOf({ ...fight, demoPlaying: 1, tasks: { 6: [GAUGE] } }).counters).toBeUndefined();
+    });
+
+    /* a bar of its own, and one under the fight's task: a task before each */
+    const OWN = { ...fight, tasks: { 6: [OTHER, OTHER, GAUGE] } };
+    const UNDER = { ...fight, stage: 19, tasks: { 0: [OTHER, { step: CHAOS_7, children: [OTHER, GAUGE] }] } };
+    /* the fake tasks sit one after another, a chain before its children */
+    const taskAt = (n: number) => TASKS + SA_TASK.bytes * (n + 1);
+
+    it.each([
+        ['of its own', OWN, 1],
+        ["under the fight's task: the level", UNDER, 0],
+        ["under the fight's task: its children", UNDER, 2],
+    ])('SA-22: gives no sample for tasks read as the game relinked them (a bar %s)', (_, values, n) => {
+        const sample = (edit: (view: DataView, at: number) => void) => {
+            const ram = fakeSaRam(values);
+            edit(new DataView(ram.buffer), taskAt(n) - 0x8c000000);
+            return readSaRaw(fakeSaMemory(ram));
+        };
+        expect(sample(() => {})?.lifeGauge?.length).toBe(SA_LIFE_GAUGE.bytes);
+        /* the task leading to itself, or out of RAM */
+        expect(sample((v, at) => v.setUint32(at + SA_TASK.next, taskAt(n), true))).toBeNull();
+        expect(sample((v, at) => v.setUint32(at + SA_TASK.next, 0xbf2061d8, true))).toBeNull();
+        /* the task freed: its step cleared, its next the pool's end */
+        expect(
+            sample((v, at) => {
+                v.setUint32(at + SA_TASK.next, 0, true);
+                v.setUint32(at + SA_TASK.step, 0, true);
+            }),
+        ).toBeNull();
+    });
+
+    it.each([
+        ['of its own', OWN, 6, 3],
+        ["under the fight's task", UNDER, 0, 4],
+    ])('SA-22: gives no sample when any read of the tasks or the bar fails (a bar %s)', (_, values, level, tasks) => {
+        const memory = fakeSaMemory(fakeSaRam(values));
+        const reads = [S.task_levels + level * 4, ...Array.from({ length: tasks }, (_t, n) => taskAt(n)), S.life_gauge];
+        for (const blocked of reads) {
+            let met = 0;
+            const failing: GameMemory = { ...memory, read: (a, n) => (a === BigInt(blocked) ? (met++, null) : memory.read(a, n)) };
+            expect(readSaRaw(failing), `0x${blocked.toString(16)}`).toBeNull();
+            expect(met, `0x${blocked.toString(16)}`).toBeGreaterThan(0);
+        }
+    });
+
+    it('SA-22: finds the bar behind a hundred other tasks', () => {
+        expect(boss({ ...fight, tasks: { 6: [...Array.from({ length: 100 }, () => OTHER), GAUGE] } })).toEqual([2, 3]);
+    });
+
+    it('SA-22: is found in every stage whose code makes the bar a task of its own, and looked for in no other', () => {
+        /* life_gauge_create's callers in the decomp's modules, apart from addresses.ts */
+        const own = [2, 5, 12, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25];
+        const stages = Array.from({ length: 43 }, (_, i) => i);
+        expect(stages.filter(stage => raw({ stage, tasks: { 0: [GAUGE], 2: [GAUGE], 6: [GAUGE] } }).lifeGauge)).toEqual(own);
+    });
+
+    it("SA-22: isn't shown while an event hides the HUD, as the game draws no bar then", () => {
+        expect(boss({ ...OWN, hudHidden: 0 })).toEqual([2, 3]);
+        expect(boss({ ...OWN, hudHidden: -1 })).toEqual([undefined, undefined]);
+    });
+
+    it('SA-22: goes out as shipped, and only while its group is tracked', () => {
+        const polled = saSource.createSession(fakeSaMemory(fakeSaRam(OWN)))?.poll();
+        expect(polled?.counters).toMatchObject({ 'boss-health': 2, 'boss-health-full': 3 });
+        expect(saState(raw(OWN), 1, new Set(['rings'])).counters).toEqual({ act: 1, rings: 0 });
+    });
+
+    it("SA-22: reads where the decomp's symbols.txt and struct task say", () => {
+        expect([S.task_levels, S.life_gauge + SA_LIFE_GAUGE.health, S.life_gauge + SA_LIFE_GAUGE.units]).toEqual([0x8c79f04c, 0x8c7a50e8, 0x8c7a50f4]);
+        /* next, prev, parent, child, step: a pointer each */
+        expect([SA_TASK.next, SA_TASK.child, SA_TASK.step]).toEqual([0, 12, 16]);
     });
 });

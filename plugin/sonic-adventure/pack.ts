@@ -37,6 +37,9 @@ const catalogue: Catalogue = {
         ...SA_CHARACTERS.map(c => ({ id: livesCounterId(c), label: 'Lives', icon: headIconId(c) })),
         { id: 'time', label: 'Time', format: 'duration' },
         { id: 'score', label: 'Score' },
+        /* a boss's bar, in its own units, while the game shows it */
+        { id: 'boss-health', label: 'Boss health', max: 'boss-health-full', amount: true },
+        { id: 'boss-health-full', label: 'Boss health, full' },
         { id: 'act', label: 'Act' },
         /* only a character number the game has no character for (source.ts, findSaCharacter) */
         { id: 'character', label: 'Character' },
@@ -51,7 +54,7 @@ const catalogue: Catalogue = {
             kind: 'counters',
             id: 'hud',
             title: 'Stage',
-            counters: ['rings', 'lives', ...SA_CHARACTERS.map(livesCounterId), 'time', 'score'],
+            counters: ['boss-health', 'rings', 'lives', ...SA_CHARACTERS.map(livesCounterId), 'time', 'score'],
             hideMissing: true,
         },
         { kind: 'counters', id: 'progress', title: 'Progress', counters: ['emblems'] },
@@ -97,6 +100,7 @@ export function describeState(state: GameState, context: PackViewContext = noLab
         ...(c['rings'] !== undefined ? [`${c['rings']} rings`] : []),
         ...(lives !== undefined ? [`${lives} lives`] : []),
         ...(c['score'] !== undefined ? [`Score ${c['score']}`] : []),
+        ...(c['boss-health'] !== undefined ? [`The boss has ${c['boss-health']} of ${c['boss-health-full']} health left`] : []),
         ...emblemFacts(state, place, context),
     ];
 }
