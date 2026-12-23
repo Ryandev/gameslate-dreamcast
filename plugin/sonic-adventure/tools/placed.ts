@@ -413,5 +413,5 @@ export function placedGround(mem: Memory, stage: number, act: number, files: Set
     }
     if (stage === SA_BRIDGE.stage && act === SA_BRIDGE.act) append(triangles, bridgeTriangles(mem));
     if (stage === SA_ICE_CAP_JOINED.stage && act === SA_ICE_CAP_JOINED.act) append(triangles, pieceTriangles(mem, joinPiece(mem, SA_ICE_CAP_JOINED.object)));
-    return triangles.length ? [{ flags: SA_SURFACE.solid, triangles }] : [];
+    return triangles.length ? [{ flags: SA_SURFACE.solid | SA_SURFACE.drawn, triangles }] : [];
 }

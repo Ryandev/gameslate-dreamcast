@@ -109,7 +109,16 @@ rise from it), the floors below it dark, and those above only a thin outline whe
 under them. A pin is on the floor of the ground under it. Where one floor ends and the next starts
 is found in the act's own ground at the build: the height that parts the most stacked ground while
 cutting through the least. An act that climbs in the open (Speed Highway, Windy Valley, Sky Deck)
-is one drawing, without walls.
+is one drawing.
+
+**Shaded by height.** The ground at the player's height is always the same mid grey, higher ground
+is lighter and lower ground darker, and the map shifts as they climb or drop; where roads cross, the
+one nearest their height is on top. The build hands the app the ground's own triangles and the walls
+with their heights (`tools/heights.ts`); the grey stops changing 900 units away. An act in the open
+shows as walls only those the game draws (`LAND_DRAWN`), not the unseen barriers round a stage. On a
+floor, the ground above it is left out of the heights and stays an outline. A device that can't
+shade shows the flat drawing described above, whose open acts have no walls. Maps built before this
+must be rebuilt from the cog.
 
 Some ground isn't in an act's land: an object places it, from the act's set files or its code, and
 gives it to the game's collision (`world_add`). The map draws it where it stands at rest
@@ -215,8 +224,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Boss health (untested):** Boss health should follow the game's own bar in each boss fight and in
   Sky Chase Act 2, and go when the bar does. No screen has shown it beside the bar yet.
 - **The clock** can read a second off for one poll.
-- **An act without floors shows its top ground only:** a path under another (a loop, a tunnel,
-  Speed Highway's roads under the buildings) is hidden by the one above it.
+- **An act without floors shows its top ground only** on a device that can't shade the map by
+  height: a path under another (a loop, a tunnel) is hidden by the one above it. Shaded, the one
+  nearest the player's height shows.
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
 - **Ground an object places** is drawn for the action stages the Map section lists and Perfect

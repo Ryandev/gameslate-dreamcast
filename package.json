@@ -20,7 +20,7 @@
     "postinstall": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "@gameslate/sdk": "^0.24.0"
+    "@gameslate/sdk": "^0.28.0"
   },
   "devDependencies": {
     "@eslint/js": "^9",

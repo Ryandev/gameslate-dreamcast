@@ -1,8 +1,11 @@
-import type { FloorplanDrawing, FloorplanLayer, LocationMeta, MapLandmark, MapLayer } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocationMeta, MapLandmark, MapLayer } from '@gameslate/sdk';
 import type { Triangle } from '../../dreamcast/ninja.js';
-import { affineMatrix, calibration, computeAffine, drawing, loopsPath, VIEW_H, VIEW_W, type Affine, type Extent } from '../../map/drawing.js';
-import { cellLoops, cellTops, gridSize, sideNeighbours, trianglesToCells, type Loop } from '../../map/raster.js';
+import { affineMatrix, calibration, computeAffine, drawing, linesPath, loopsPath, VIEW_H, VIEW_W, type Affine, type Extent } from '../../map/drawing.js';
+import { outlineOf, type Segment } from '../../map/outline.js';
+import { cellColumns, cellLoops, gridSize, sideNeighbours, trianglesToCells, type Loop } from '../../map/raster.js';
+import { heightsOf } from './heights.js';
 import { SA_SURFACE, type LandPiece } from './lands.js';
+import { upness, wallParts, wallsOf } from './walls.js';
 
 /*
  * An act's map, from its land: the ground the player can stand on, seen from above (the highest
@@ -29,6 +32,12 @@ export const GROUND_EDGE = '#dfe8fa';
 export const BAND_EDGE = '#6e7586';
 const BAND_EDGE_WIDTH = 0.75;
 const GROUND_EDGE_WIDTH = 1.5;
+/** The ground's outline where the ground is shaded by height: it keeps the darkest ground apart from
+ * the page, and is no wall, so it isn't white. Drawn under the ground, which covers its inner half. */
+export const SHADED_EDGE = '#6e7586';
+export const SHADED_EDGE_WIDTH = 2;
+/** How far past an edge the ground must go on for it to be no edge, in cells. */
+const PAST_EDGE_CELLS = 1 / 8;
 /** Water's fill, unedged: the ground's edge draws the shore, and a sea clipped to the frame would
  * draw the frame. */
 export const WATER = '#1b4f8c';
@@ -44,14 +53,6 @@ const HYSTERESIS_MS = 500;
 export const HEADING_OFFSET_DEG = 90;
 export const HEADING_SIGN = 1;
 
-/* how level a triangle lies: 1 facing straight up, -1 straight down, 0 on edge */
-export const upness = ([a, b, c]: Triangle): number => {
-    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
-    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const length = Math.hypot(nx, ny, nz);
-    return length > 0 ? ny / length : 0;
-};
 const isFloor = (t: Triangle): boolean => upness(t) >= FLOOR_UP;
 const isLevel = (t: Triangle): boolean => Math.abs(upness(t)) >= FLOOR_UP;
 
@@ -67,6 +68,15 @@ export const waterOf = (land: readonly LandPiece[]): Triangle[] =>
 
 type Point = Triangle[number];
 
+/* a convex polygon as triangles */
+function fan([first, ...rest]: readonly Point[]): Triangle[] {
+    if (!first) return [];
+    return rest.slice(1).flatMap((c, k): Triangle[] => {
+        const b = rest[k];
+        return b ? [[first, b, c]] : [];
+    });
+}
+
 /* the polygon's part on the kept side of one edge of the frame (Sutherland-Hodgman) */
 function clipEdge(poly: readonly Point[], inside: (p: Point) => boolean, cross: (p: Point, q: Point) => Point): Point[] {
     const out: Point[] = [];
@@ -79,26 +89,26 @@ function clipEdge(poly: readonly Point[], inside: (p: Point) => boolean, cross: 
 }
 
 const along = (p: Point, q: Point, t: number): Point => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t });
+/** The triangles' parts under a height: a floor's ramp up to the next is cut where that starts, and
+ * ground just at it is the next's. */
+export function clipBelow(tris: readonly Triangle[], top: number): Triangle[] {
+    return tris.filter(t => t.some(p => p.y < top)).flatMap(t => fan(clipEdge(t, p => p.y <= top, (p, q) => along(p, q, (top - p.y) / (q.y - p.y)))));
+}
+
 const atX = (x: number) => (p: Point, q: Point) => along(p, q, (x - p.x) / (q.x - p.x));
 const atZ = (z: number) => (p: Point, q: Point) => along(p, q, (z - p.z) / (q.z - p.z));
 
 /** The triangles' parts within the frame: a sea that runs for miles past the stage is drawn only
  * where the stage is, and rasters in the stage's cells, not the sea's. */
 export function clipToExtent(tris: readonly Triangle[], e: Extent): Triangle[] {
-    const out: Triangle[] = [];
-    for (const t of tris) {
+    return tris.flatMap(t => {
         let poly: Point[] = [...t];
         poly = clipEdge(poly, p => p.x >= e.xMin, atX(e.xMin));
         poly = clipEdge(poly, p => p.x <= e.xMax, atX(e.xMax));
         poly = clipEdge(poly, p => p.z >= e.zMin, atZ(e.zMin));
         poly = clipEdge(poly, p => p.z <= e.zMax, atZ(e.zMax));
-        const [first] = poly;
-        for (let k = 2; first && k < poly.length; k++) {
-            const [b, c] = [poly[k - 1], poly[k]];
-            if (b && c) out.push([first, b, c]);
-        }
-    }
-    return out;
+        return fan(poly);
+    });
 }
 
 function extentOf(tris: readonly Triangle[]): Extent | undefined {
@@ -253,6 +263,17 @@ export function waterLayer(land: readonly LandPiece[], { extent, affine, cell }:
     return filledLayer(affine, cellLoops(trianglesToCells(water, cell), cell), WATER);
 }
 
+/** The ground's edges with no ground past them, at any height, but those over `hidden` ground. */
+export const groundEdges = (ground: readonly Triangle[], cell: number, hidden: readonly Triangle[] = []): Segment[] =>
+    outlineOf(ground, { step: cell, past: cell * PAST_EDGE_CELLS, hidden });
+
+/** Edges as lines; nothing for no edges. */
+export const edgeLines = (a: Affine, edges: readonly Segment[], stroke: string, strokeWidth: number): FloorplanLayer[] =>
+    edges.length ? [{ stroke, strokeWidth, lineCap: 'round', paths: [linesPath(a, edges)] }] : [];
+
+/** Layers an app that shades by height draws from the drawing's heights instead. */
+export const asGround = (layers: readonly FloorplanLayer[]): FloorplanLayer[] => layers.map(l => ({ ...l, ground: true }));
+
 /** Shapes filled, and edged in a thin line when given one; nothing for no shapes. */
 export function filledLayer(a: Affine, loops: readonly Loop[], fill: string, stroke?: string): FloorplanLayer[] {
     if (!loops.length) return [];
@@ -266,7 +287,7 @@ export const edge = (a: Affine, loops: readonly Loop[], stroke: string, strokeWi
 
 export interface ActMap {
     readonly affine: Affine;
-    readonly drawing: FloorplanDrawing;
+    readonly drawing: FloorplanDrawingOutput;
     /** the median floor height, where the calibration pins stand */
     readonly refY: number;
 }
@@ -278,18 +299,24 @@ export function actMap(land: readonly LandPiece[]): ActMap | undefined {
     const frame = frameOf(ground);
     if (!frame) return undefined;
     const { affine, cell } = frame;
-    const tops = fillPinholes(cellTops(ground, cell));
+    const columns = cellColumns(ground, cell);
+    const tops = fillPinholes(new Map([...columns].map(([key, ys]) => [key, ys[0] ?? 0])));
     const refY = medianHeight(tops.values());
     if (refY === undefined) return undefined;
     const layers: FloorplanLayer[] = [
         ...waterLayer(land, frame),
+        ...edgeLines(affine, groundEdges(ground, cell), SHADED_EDGE, SHADED_EDGE_WIDTH),
         ...despeckle(bandsByRank(tops, GROUND_SHADES.length)).flatMap((cells, i) =>
-            filledLayer(affine, cellLoops(cells, cell), GROUND_SHADES[i] ?? BAND_EDGE, BAND_EDGE),
+            asGround(filledLayer(affine, cellLoops(cells, cell), GROUND_SHADES[i] ?? BAND_EDGE, BAND_EDGE)),
         ),
         /* the ground's outer edge, over everything */
-        ...edge(affine, cellLoops(new Set(tops.keys()), cell), GROUND_EDGE, GROUND_EDGE_WIDTH),
+        ...asGround(edge(affine, cellLoops(new Set(tops.keys()), cell), GROUND_EDGE, GROUND_EDGE_WIDTH)),
     ];
-    return { affine, drawing: drawing(layers), refY };
+    /* a solid surface the game doesn't draw is a barrier round a stage in the open: as a line it
+     * would read as a fence the player can't see */
+    const walls = wallsOf(land.filter(p => p.flags & SA_SURFACE.drawn));
+    const heights = heightsOf(affine, ground, wallParts(walls, columns, cell));
+    return { affine, drawing: { ...drawing(layers), heights }, refY };
 }
 
 export interface ActLayerSpec {

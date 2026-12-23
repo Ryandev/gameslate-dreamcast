@@ -1,4 +1,4 @@
-import { selectMapLayer, type FloorplanDrawing, type LocationMeta } from '@gameslate/sdk';
+import { selectMapLayer, type FloorplanDrawingOutput, type LocationMeta } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { FAKE_BRIDGE, fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
@@ -26,7 +26,7 @@ function build(id: string, stages: ReadonlyMap<number, readonly FakeAct[]>) {
     return { location: location[0], floorplans, outputs };
 }
 const layersOf = (location: LocationMeta | undefined) => location?.map?.layers ?? [];
-const shapes = (d: FloorplanDrawing | undefined) => JSON.stringify(d);
+const shapes = (d: FloorplanDrawingOutput | undefined) => JSON.stringify(d);
 
 describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {

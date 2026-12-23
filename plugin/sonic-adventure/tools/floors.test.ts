@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FloorplanDrawing } from '@gameslate/sdk';
 import type { Triangle } from '../../dreamcast/ninja.js';
+import { decodeHeights, type FloorplanDrawingOutput } from '@gameslate/sdk';
 import { cellColumns, stackedLevels } from '../../map/raster.js';
 import { SA_LAND_ACTS } from '../rooms.js';
 import { ABOVE, actFloors, BELOW, FLOOR_SHADES, floorCuts, hasFloors, HEADROOM, SA_FLOOR_ACTS, WALL } from './floors.js';
 import { SA_SURFACE } from './lands.js';
-import { actMap, WATER } from './maps.js';
+import { actMap, clipBelow, SHADED_EDGE, WATER } from './maps.js';
 
 /* an act's grid is drawn floor by floor: past vitest's 5 s on a loaded machine (2026-12-23); not a
  * budget */
@@ -75,7 +75,7 @@ describe('floorCuts', () => {
 });
 
 /* the layers of a drawing in one paint */
-const painted = (d: FloorplanDrawing | undefined, key: 'fill' | 'stroke', colours: readonly string[]) =>
+const painted = (d: FloorplanDrawingOutput | undefined, key: 'fill' | 'stroke', colours: readonly string[]) =>
     (d?.layers ?? []).filter(l => colours.includes(l[key] ?? '')).flatMap(l => l.paths);
 /* how far across the page paths reach, in the drawing's units */
 const across = (paths: readonly string[]) => {
@@ -90,7 +90,7 @@ describe('actFloors', () => {
     const act = actFloors(land);
     const [lower, upper] = act?.floors ?? [];
     const u = (x: number) => Math.round((lower?.map.affine.scale ?? 0) * x + (lower?.map.affine.tx ?? 0));
-    const reach = (d: FloorplanDrawing | undefined, key: 'fill' | 'stroke', colours: readonly string[]) => across(painted(d, key, colours)).map(Math.round);
+    const reach = (d: FloorplanDrawingOutput | undefined, key: 'fill' | 'stroke', colours: readonly string[]) => across(painted(d, key, colours)).map(Math.round);
 
     it('SA-20: names the floors from the lowest, each reaching to the next, the ends past the ground', () => {
         expect(act?.floors.map(f => f.name)).toEqual(['1F', '2F']);
@@ -156,6 +156,34 @@ describe('actFloors', () => {
         const hall = actFloors(solid([...floor(0, 600, 0), ...floor(0, 300, 200), ...landing, ...stage, ...backdrop]));
         expect(hall?.floors).toHaveLength(2);
         expect(reach(hall?.floors[0]?.map.drawing, 'stroke', [WALL])).toEqual([440, 460].map(x => Math.round((hall?.floors[0]?.map.affine.scale ?? 0) * x + (hall?.floors[0]?.map.affine.tx ?? 0))));
+    });
+
+    it('SA-23: hands over the floor and those under it with their heights, and no ground above it', () => {
+        const heights = act?.floors.map(f => {
+            const { heights } = f.map.drawing;
+            if (!heights) throw new Error('no heights');
+            const { triangles, walls } = decodeHeights(heights.data);
+            return { ground: [...new Set(triangles.filter((_, i) => i % 3 === 2))].sort((a, b) => a - b), walls: [...walls].filter((_, i) => i % 6 >= 4) };
+        });
+        expect(heights?.map(h => h.ground)).toEqual([[0], [0, 200]]);
+        /* each floor's own walls: a wall's bottom and top, for its two triangles */
+        expect(heights?.map(h => h.walls)).toEqual([[0, 60, 0, 60], [200, 260, 200, 260]]);
+        /* what heights replace: the floors and walls, not the outline of the floor above */
+        const kept = act?.floors[0]?.map.drawing.layers.filter(l => !l.ground && !l.walls).map(l => l.stroke);
+        expect(kept).toEqual([ABOVE, SHADED_EDGE]);
+        expect(act?.floors[0]?.map.drawing.layers.filter(l => l.walls).map(l => l.stroke)).toEqual([WALL]);
+    });
+
+    it('SA-23: cuts a ramp off where the next floor starts', () => {
+        const ramp: Triangle = [p(0, 0, 0), p(0, 0, 100), p(100, 200, 0)];
+        const kept = clipBelow([ramp], 50).flat();
+        expect(Math.max(...kept.map(q => q.y))).toBe(50);
+        expect(Math.max(...kept.map(q => q.x))).toBe(25);
+        expect(clipBelow([ramp], 200)).toEqual([ramp]);
+        expect(clipBelow([ramp], -1)).toEqual([]);
+        /* level ground at the cut, and a slope that only touches it, are the next floor's */
+        const slope: Triangle = [p(0, 50, 0), p(0, 90, 100), p(100, 90, 0)];
+        expect(clipBelow([...floor(0, 100, 50), slope], 50)).toEqual([]);
     });
 
     it('SA-20: takes a level with headroom under it for a floor, and one without for the same floor', () => {

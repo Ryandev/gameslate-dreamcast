@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, MapLandmark } from '@gameslate/sdk';
 import type { Loop } from './raster.js';
 
 /*
@@ -82,7 +82,7 @@ export function filledShapes(
     ];
 }
 
-export const drawing = (layers: FloorplanLayer[]): FloorplanDrawing => ({
+export const drawing = (layers: FloorplanLayer[]): FloorplanDrawingOutput => ({
     width: VIEW_W,
     height: VIEW_H,
     layers,

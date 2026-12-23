@@ -1,6 +1,8 @@
+import { decodeHeights } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import type { Triangle } from '../../dreamcast/ninja.js';
 import { cellKey } from '../../map/raster.js';
-import { waterOf, actLayer, actMap, bandsByRank, clipToExtent, despeckle, fillPinholes, GROUND_SHADES, groundOf, HEADING_OFFSET_DEG, HEADING_SIGN, WATER } from './maps.js';
+import { waterOf, actLayer, actMap, bandsByRank, clipToExtent, despeckle, fillPinholes, GROUND_SHADES, groundOf, HEADING_OFFSET_DEG, HEADING_SIGN, SHADED_EDGE, WATER } from './maps.js';
 import { SA_SURFACE } from './lands.js';
 
 const p = (x: number, y: number, z: number) => ({ x, y, z });
@@ -126,6 +128,47 @@ describe('clipToExtent', () => {
         const area = out.reduce((a, [q, r, s]) => a + Math.abs((r.x - q.x) * (s.z - q.z) - (s.x - q.x) * (r.z - q.z)) / 2, 0);
         expect(area).toBeCloseTo(100);
         expect(clipToExtent([[p(50, 0, 50), p(60, 0, 50), p(50, 0, 60)]], { xMin: 0, xMax: 10, zMin: 0, zMax: 10 })).toEqual([]);
+    });
+});
+
+describe('actMap', () => {
+    /* a road, one over it, a wall the game shows on the lower one and a barrier it doesn't */
+    const road = (y: number): Triangle[] => [
+        [p(0, y, 0), p(0, y, 100), p(100, y, 0)],
+        [p(100, y, 0), p(0, y, 100), p(100, y, 100)],
+    ];
+    const upright = (z: number, y1: number): Triangle[] => [[p(0, 0, z), p(100, 0, z), p(0, y1, z)], [p(100, 0, z), p(100, y1, z), p(0, y1, z)]];
+    const shown = SA_SURFACE.solid | SA_SURFACE.drawn;
+    const map = actMap([
+        { flags: shown, triangles: [...road(0), ...road(300), ...upright(20, 40)] },
+        { flags: SA_SURFACE.solid, triangles: upright(60, 50) },
+    ]);
+    const heights = map?.drawing.heights;
+    if (!map || !heights) throw new Error('no heights');
+    const { triangles, walls } = decodeHeights(heights.data);
+
+    it('SA-23: hands over every road with its height, the lower ones too, where the drawing puts them', () => {
+        const corners = Array.from({ length: triangles.length / 3 }, (_, i) => [...triangles.subarray(i * 3, i * 3 + 3)]);
+        expect(corners).toHaveLength(12);
+        const { scale, tx, ty } = map.affine;
+        for (const y of [0, 300]) {
+            const [us, vs] = [0, 1].map(k => corners.filter(c => c[2] === y).map(c => c[k] ?? NaN));
+            expect([Math.min(...(us ?? [])), Math.max(...(us ?? []))].map(Math.round)).toEqual([tx, scale * 100 + tx].map(Math.round));
+            expect([Math.min(...(vs ?? [])), Math.max(...(vs ?? []))].map(Math.round)).toEqual([ty, scale * 100 + ty].map(Math.round));
+        }
+        expect(heights.reach).toBeGreaterThan(0);
+    });
+
+    it('SA-23: draws the walls the game shows, not an unseen barrier', () => {
+        const tops = [...walls].filter((_, i) => i % 6 === 5);
+        expect(tops).toEqual([40, 40]);
+    });
+
+    it('SA-23: keeps only a quiet outline, under the ground, where the app shades it', () => {
+        const [first, ...rest] = map.drawing.layers;
+        expect([first?.stroke, first?.ground]).toEqual([SHADED_EDGE, undefined]);
+        expect(rest.length).toBeGreaterThan(0);
+        expect(rest.every(l => l.ground)).toBe(true);
     });
 });
 

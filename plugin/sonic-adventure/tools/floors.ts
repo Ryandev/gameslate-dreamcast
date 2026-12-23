@@ -1,9 +1,10 @@
 import { extent, type FloorplanLayer } from '@gameslate/sdk';
 import { drawing, linesPath } from '../../map/drawing.js';
 import { cellAt, cellColumns, cellLoops, sideNeighbours, stackedLevels } from '../../map/raster.js';
+import { heightsOf } from './heights.js';
 import type { LandPiece } from './lands.js';
-import { bandsByRank, despeckle, edge, fillPinholes, filledLayer, frameOf, GROUND_SHADES, groundOf, medianHeight, waterLayer, type ActMap } from './maps.js';
-import { floorWalls, wallsOf } from './walls.js';
+import { asGround, bandsByRank, clipBelow, despeckle, edge, edgeLines, fillPinholes, filledLayer, frameOf, GROUND_SHADES, groundEdges, groundOf, medianHeight, SHADED_EDGE, SHADED_EDGE_WIDTH, waterLayer, type ActMap } from './maps.js';
+import { floorWalls, wallParts, wallsOf } from './walls.js';
 
 /*
  * An indoor act whose floors stack, as a drawing a floor: the floor itself in light slate with its
@@ -156,19 +157,16 @@ export interface ActFloors {
     floorAt(world: readonly [number, number, number]): number;
 }
 
-/** What each floor of an act draws, by cell: the ground on it, the ground below it, and the ground
- * above it with neither under it. */
+/** What each floor of an act draws, by cell: the ground on it, and the ground below it. */
 function split(columns: Columns, [from, to]: readonly [number, number]) {
     const own = new Map<number, number>();
     const below = new Set<number>();
-    const above = new Set<number>();
     for (const [key, ys] of columns) {
         const y = ys.find(h => h >= from && h < to);
         if (y !== undefined) own.set(key, y);
         else if (ys.some(h => h < from)) below.add(key);
-        else above.add(key);
     }
-    return { own: fillPinholes(own), below, above };
+    return { own: fillPinholes(own), below };
 }
 
 /** An act's floors, each drawn in the act's one frame; undefined for an act whose ground doesn't
@@ -189,19 +187,27 @@ export function actFloors(land: readonly LandPiece[]): ActFloors | undefined {
     const loops = (cells: ReadonlySet<number>) => cellLoops(new Set(cells), cell);
     const floors = edges.slice(1).map((to, i): ActFloor => {
         const range: [number, number] = [edges[i] ?? ends[0], to];
-        const { own, below, above } = split(columns, range);
+        const { own, below } = split(columns, range);
         const refY = medianHeight(own.values());
         if (refY === undefined) throw new Error(`no ground between heights ${range.join(' and ')}`);
         const lines = floorWalls(walls, own, cell);
+        /* the floor and those below it */
+        const shown = clipBelow(ground, to);
+        const over = ground.filter(t => t.some(p => p.y >= to));
         const layers: FloorplanLayer[] = [
             ...waterLayer(land, frame, to),
-            ...filledLayer(affine, loops(below), BELOW, BELOW_EDGE),
-            ...edge(affine, loops(above), ABOVE, EDGE_WIDTH),
-            ...despeckle(bandsByRank(own, FLOOR_SHADES.length)).flatMap((cells, k) => filledLayer(affine, loops(cells), FLOOR_SHADES[k] ?? BELOW)),
-            ...edge(affine, loops(new Set(own.keys())), FLOOR_EDGE, EDGE_WIDTH),
-            ...(lines.length ? [{ stroke: WALL, strokeWidth: WALL_WIDTH, lineCap: 'round' as const, paths: [linesPath(affine, lines)] }] : []),
+            ...edgeLines(affine, groundEdges(over, cell, shown), ABOVE, EDGE_WIDTH),
+            ...edgeLines(affine, groundEdges(shown, cell), SHADED_EDGE, SHADED_EDGE_WIDTH),
+            ...asGround(filledLayer(affine, loops(below), BELOW)),
+            ...asGround(edge(affine, loops(below), BELOW_EDGE, EDGE_WIDTH)),
+            ...despeckle(bandsByRank(own, FLOOR_SHADES.length)).flatMap((cells, k) => asGround(filledLayer(affine, loops(cells), FLOOR_SHADES[k] ?? BELOW))),
+            ...asGround(edge(affine, loops(new Set(own.keys())), FLOOR_EDGE, EDGE_WIDTH)),
+            ...(lines.length ? [{ stroke: WALL, strokeWidth: WALL_WIDTH, lineCap: 'round' as const, paths: [linesPath(affine, lines)], walls: true as const }] : []),
         ];
-        return { name: `${i + 1}F`, map: { affine, drawing: drawing(layers), refY }, yRange: range };
+        /* the floors above are left out of the heights: they stay an outline, and never hide the
+         * player */
+        const heights = heightsOf(affine, shown, wallParts(walls, own, cell));
+        return { name: `${i + 1}F`, map: { affine, drawing: { ...drawing(layers), heights }, refY }, yRange: range };
     });
     const sink = Math.max(PIN_SINK, cell);
     const floorAt = ([x, y, z]: readonly [number, number, number]) => {

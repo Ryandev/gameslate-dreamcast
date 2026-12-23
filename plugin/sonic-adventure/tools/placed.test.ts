@@ -73,7 +73,8 @@ describe('placedGround', () => {
     it.each(SA_GROUND_KINDS.map(k => [`0x${k.step.toString(16)}`, k] as const))('SA-05: stands the object of step %s on its entry, solid', (_, kind) => {
         const files = filesOf({ [nameOf(kind.stage, playerOf(kind.stage))]: [{ kind: 0, pos: [900, 900, 900] }, { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0] }] });
         const land = placedGround(memWith(kind), kind.stage, act(kind.stage), files);
-        expect(land.map(p => p.flags)).toEqual([SA_SURFACE.solid]);
+        /* drawn too: an open act's shaded map draws the walls the game shows (SA-23) */
+        expect(land.map(p => p.flags)).toEqual([SA_SURFACE.solid | SA_SURFACE.drawn]);
         expect(box(land.flatMap(p => p.triangles))).toEqual({ x: [95, 105], y: [20, 20], z: [295, 305] });
     });
 

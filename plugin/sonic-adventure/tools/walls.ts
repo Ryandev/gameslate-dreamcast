@@ -1,7 +1,7 @@
 import { extent } from '@gameslate/sdk';
 import { cellAt } from '../../map/raster.js';
 import { SA_SURFACE, type LandPiece } from './lands.js';
-import { upness } from './maps.js';
+import type { Triangle } from '../../dreamcast/ninja.js';
 
 /*
  * An act's walls: the solid triangles that stand on edge or nearly, each a straight line seen from
@@ -19,6 +19,15 @@ const IN_FRONT = [1.2, 2.2] as const;
 /** Lines this close, in world units, along the same heading are one wall's (its two triangles). */
 const SAME_LINE = 1;
 const DEGREES = 180 / Math.PI;
+
+/* how level a triangle lies: 1 facing straight up, -1 straight down, 0 on edge */
+export const upness = ([a, b, c]: Triangle): number => {
+    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz);
+    return length > 0 ? ny / length : 0;
+};
 
 type Spot = [number, number];
 
@@ -78,8 +87,11 @@ function joined(stretches: readonly Stretch[], slack: number): Stretch[] {
     return out;
 }
 
-/* the parts of a wall (as shares of its length) that rise from the floor in front of them */
-function onFloor(wall: Wall, floor: ReadonlyMap<number, number>, cell: number): Stretch[] {
+/** The heights a wall may rise from, by cell: a floor's one, or every one an open act has there. */
+type Standing = ReadonlyMap<number, number | readonly number[]>;
+
+/* the parts of a wall (as shares of its length) that rise from the ground in front of them */
+function onFloor(wall: Wall, floor: Standing, cell: number): Stretch[] {
     const [x, z] = wall.from;
     const [dx, dz] = [wall.to[0] - x, wall.to[1] - z];
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (2 * cell)));
@@ -87,12 +99,31 @@ function onFloor(wall: Wall, floor: ReadonlyMap<number, number>, cell: number): 
     for (let i = 0; i < pieces; i++) {
         const mid = (i + 0.5) / pieces;
         const rises = IN_FRONT.some(cells => {
-            const y = floor.get(cellAt(x + dx * mid + wall.front[0] * cell * cells, z + dz * mid + wall.front[1] * cell * cells, cell));
-            return y !== undefined && wall.bottom <= y + FOOT_GAP && wall.top >= y + MIN_RISE;
+            const ys = floor.get(cellAt(x + dx * mid + wall.front[0] * cell * cells, z + dz * mid + wall.front[1] * cell * cells, cell)) ?? [];
+            return [ys].flat().some(y => wall.bottom <= y + FOOT_GAP && wall.top >= y + MIN_RISE);
         });
         if (rises) out.push([i / pieces, (i + 1) / pieces]);
     }
     return out;
+}
+
+const lengthOf = (wall: Wall): number => Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1]);
+/* shorter than half a cell: a post's side, a speck on the map */
+const isSpeck = (wall: Wall, cell: number): boolean => lengthOf(wall) < cell / 2;
+
+/** A stretch of a wall that rises from the ground, with the heights the wall spans. */
+export type WallPart = Omit<Wall, 'front'>;
+
+/** The stretches of walls that rise from the ground (its cells' heights), each with its own wall's
+ * heights: not joined along a line, since a wall running down a hill is near the player only where
+ * it is at their height. */
+export function wallParts(walls: readonly Wall[], ground: Standing, cell: number): WallPart[] {
+    return walls
+        .filter(wall => !isSpeck(wall, cell))
+        .flatMap(wall => {
+            const at = (k: number): Spot => [wall.from[0] + (wall.to[0] - wall.from[0]) * k, wall.from[1] + (wall.to[1] - wall.from[1]) * k];
+            return joined(onFloor(wall, ground, cell), 0).map(([from, to]) => ({ from: at(from), to: at(to), bottom: wall.bottom, top: wall.top }));
+        });
 }
 
 /** The walls that rise from a floor (its cells' heights), as lines seen from above: a wall's
@@ -100,9 +131,8 @@ function onFloor(wall: Wall, floor: ReadonlyMap<number, number>, cell: number): 
 export function floorWalls(walls: readonly Wall[], floor: ReadonlyMap<number, number>, cell: number): Array<[Spot, Spot]> {
     const lines = new Map<string, Line[]>();
     for (const wall of walls) {
-        const length = Math.hypot(wall.to[0] - wall.from[0], wall.to[1] - wall.from[1]);
-        /* shorter than half a cell: a post's side, a speck on the map */
-        if (length < cell / 2) continue;
+        const length = lengthOf(wall);
+        if (isSpeck(wall, cell)) continue;
         const parts = onFloor(wall, floor, cell);
         if (!parts.length) continue;
         let [dx, dz] = [(wall.to[0] - wall.from[0]) / length, (wall.to[1] - wall.from[1]) / length];

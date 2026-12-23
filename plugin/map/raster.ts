@@ -139,19 +139,6 @@ function eachCellHeight(tris: readonly Triangle[], g: number, visit: (key: numbe
     }
 }
 
-/**
- * Each cell a triangle covers, with the highest height a triangle has at its centre: the ground
- * seen from above.
- */
-export function cellTops(tris: readonly Triangle[], g: number): Map<number, number> {
-    const tops = new Map<number, number>();
-    eachCellHeight(tris, g, (key, y) => {
-        const top = tops.get(key);
-        if (top === undefined || y > top) tops.set(key, y);
-    });
-    return tops;
-}
-
 /** Each cell a triangle covers, with every height a triangle has at its centre, highest first. */
 export function cellColumns(tris: readonly Triangle[], g: number): Map<number, number[]> {
     const columns = new Map<number, number[]>();
