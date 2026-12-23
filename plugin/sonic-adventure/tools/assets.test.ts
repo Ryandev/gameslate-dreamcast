@@ -1,5 +1,5 @@
-import type { FloorplanDrawing, LocationMeta } from '@gameslate/sdk';
-import { describe, expect, it } from 'vitest';
+import { selectMapLayer, type FloorplanDrawing, type LocationMeta } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { FAKE_BRIDGE, fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
 import { ActorNotesFileSchema } from '@gameslate/sdk';
@@ -11,6 +11,10 @@ import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js'
 import { SA_SURFACE } from './lands.js';
 import { GROUND_EDGE, WATER } from './maps.js';
 import { SA_GROUND_KINDS } from './placed.js';
+
+/* an act's grid is drawn floor by floor: past vitest's 5 s on a loaded machine (2026-12-23); not a
+ * budget */
+vi.setConfig({ testTimeout: 60_000 });
 
 const floor = (x: number, y = 0) => ({ x, z: 0, size: 200, y });
 const inputsWith = (stages: ReadonlyMap<number, readonly FakeAct[]>) => fakeDisc({ files: fakeSaFiles(stages) });
@@ -118,6 +122,64 @@ describe('saExtractor', () => {
         const wall = { ...floor(0), flags: SA_SURFACE.drawn };
         expect(() => build('map.hedgehog-hammer', new Map([[0, [[wall]]]]))).toThrow(/no ground to draw/);
         expect(() => build('map.emerald-coast', new Map([[1, [[floor(0)]]]]))).toThrow(/act 1 has no land/);
+    });
+});
+
+describe('floors', () => {
+    const HOT_SHELTER = 12;
+    /* the first act's hall under a room, its second one floor, its third three */
+    const stages = new Map([[HOT_SHELTER, [[floor(0), floor(0, 150)], [floor(0)], [floor(0), floor(0, 150), floor(0, 300)]]]]);
+    const boxes = {
+        stage: HOT_SHELTER,
+        act: 0,
+        steps: [SA_STEPS.itemBox, SA_STEPS.itemBoxAir],
+        /* on the hall's floor, on the room's, and floating over the room's */
+        files: { 'SONICADV/SET1200S.BIN': [{ kind: 0, pos: [10, 0, 0] as [number, number, number] }, { kind: 0, pos: [20, 150, 0] as [number, number, number] }, { kind: 1, pos: [30, 200, 0] as [number, number, number] }] },
+    };
+    const outputs = saExtractor().buildAsset('map.hot-shelter', fakeDisc({ files: fakeSaFiles(stages, [boxes]) }));
+    const map = outputs.flatMap(o => (o.kind === 'location' && o.location.map ? [o.location.map] : []))[0];
+    if (!map) throw new Error('no map');
+
+    it('SA-20: gives an indoor act whose floors stack a layer a floor, the top first, and any other act one', () => {
+        const [one, two, three] = [0, 1, 2].map(act => [saRoomId(HOT_SHELTER, act)]);
+        expect(map.layers.map(l => [l.id, l.name, l.levels, l.rooms])).toEqual([
+            ['hot-shelter.12-0-2f', 'Act 1, 2F', ['Hot Shelter', 'Act 1', '2F'], one],
+            ['hot-shelter.12-0-1f', 'Act 1, 1F', ['Hot Shelter', 'Act 1', '1F'], one],
+            ['hot-shelter.12-1', 'Act 2', undefined, two],
+            ['hot-shelter.12-2-3f', 'Act 3, 3F', ['Hot Shelter', 'Act 3', '3F'], three],
+            ['hot-shelter.12-2-2f', 'Act 3, 2F', ['Hot Shelter', 'Act 3', '2F'], three],
+            ['hot-shelter.12-2-1f', 'Act 3, 1F', ['Hot Shelter', 'Act 3', '1F'], three],
+        ]);
+        expect(new Set(map.layers.map(l => l.priority)).size).toBe(map.layers.length);
+        expect(outputs.flatMap(o => (o.kind === 'floorplan' ? [`maps/${o.id}.svg`] : [])).sort()).toEqual(map.layers.map(l => l.svg).sort());
+    });
+
+    it("SA-20: shows the player the floor their height is on, and the lowest past the act's bottom", () => {
+        const shown = (act: number, y: number) => selectMapLayer(map, { x: 0, y, z: 0, headingDeg: 0, roomId: saRoomId(HOT_SHELTER, act) }, null, 0).layerId;
+        expect([0, 60, 150, 190].map(y => shown(0, y))).toEqual(['hot-shelter.12-0-1f', 'hot-shelter.12-0-1f', 'hot-shelter.12-0-2f', 'hot-shelter.12-0-2f']);
+        expect([0, 150, 300].map(y => shown(2, y))).toEqual(['hot-shelter.12-2-1f', 'hot-shelter.12-2-2f', 'hot-shelter.12-2-3f']);
+        expect([shown(1, 0), shown(1, 5000)]).toEqual(['hot-shelter.12-1', 'hot-shelter.12-1']);
+        expect([shown(0, -20_000), shown(2, -20_000)]).toEqual(['hot-shelter.12-0-1f', 'hot-shelter.12-2-1f']);
+    });
+
+    it('SA-20: puts each pin on its own floor alone', () => {
+        const pinned = map.layers.map(l => l.landmarks.filter(p => p.category !== undefined).map(p => p.world[0]));
+        expect(pinned).toEqual([[20, 30], [10], [], [], [], []]);
+    });
+
+    it('SA-20: leaves an act that climbs in the open one layer, however its roads cross', () => {
+        const SPEED_HIGHWAY = 4;
+        const crossing = [floor(0), floor(0, 150)];
+        const layers = layersOf(build('map.speed-highway', new Map([[SPEED_HIGHWAY, [crossing, [floor(0)], [floor(0)]]]])).location);
+        expect(layers.map(l => [l.name, l.yRange])).toEqual([['Act 1', undefined], ['Act 2', undefined], ['Act 3', undefined]]);
+    });
+
+    it('SA-20: names the floors of a place with one act by the floor alone', () => {
+        const layers = layersOf(build('map.e-101-beta', new Map([[24, [[floor(0), floor(0, 150)]]]])).location);
+        expect(layers.map(l => [l.id, l.name, l.levels])).toEqual([
+            ['e-101-beta.24-0-2f', '2F', ['E-101 Beta', '2F']],
+            ['e-101-beta.24-0-1f', '1F', ['E-101 Beta', '1F']],
+        ]);
     });
 });
 

@@ -30,7 +30,7 @@ are available too" (2026-12-20):
 
 - **SA-05** The cog builds a map of every place with land (each action stage, boss, field,
   mini-game and Chao garden) from the player's own US disc, on their PC: a layer per act or
-  area, drawn from the act's land and the ground its objects place (Emerald Coast's piers and bridge,
+  area (or per floor, SA-20), drawn from the act's land and the ground its objects place (Emerald Coast's piers and bridge,
   Sky Deck's walkways, Perfect Chaos's roads and buildings; 2026-12-23), seen from above (the highest
   floor at each spot that faces up, so no ceiling is drawn as ground, shaded by
   height, water under it). Nothing derived from the disc is committed. A place with no land
@@ -98,3 +98,12 @@ are available too" (2026-12-20):
 - **SA-19** No text the pack draws tells the story's turns: the ancient past and who is in it, the
   last story and its fight, how a story ends; and no part names what a later part brings in.
   (2026-12-22)
+- **SA-20** An indoor act whose floors stack (Hot Shelter, Casinopolis, Final Egg, the Egg Carrier's
+  decks and rooms, Twinkle Park's castle, Ice Cap's cave, E-101 Beta's room, the Final Egg base in
+  Mystic Ruins, Station Square's station) has a map layer a floor, named from its lowest (1F, 2F),
+  the top one first; the Map shows the floor the player's height is on, and each pin is on the
+  floor it stands on or floats over. An act that climbs in the open (Speed Highway) stays one
+  layer. (the maintainer, 2026-12-23, "Floor buttons indoors, like Zelda's")
+- **SA-21** A floor's drawing is the floor itself in light slate with its walls as white lines, the
+  floors below it still drawn, darker than any of it, and those above it only a thin outline where
+  nothing is under them. (the maintainer, 2026-12-23)

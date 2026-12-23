@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellLoops, gridSize, trianglesToCells, type Cells, type Loop, type Triangle } from './raster.js';
+import { cellAt, cellColumns, cellLoops, gridSize, stackedLevels, trianglesToCells, type Cells, type Loop, type Triangle } from './raster.js';
 
 /* copied with raster.ts from gameslate-gamecube's plugin/wind-waker/tools/raster.test.ts */
 
@@ -86,4 +86,19 @@ describe('cellLoops', () => {
     });
 
     it('draws nothing for no cells', () => expect(cellLoops(new Set(), 10)).toEqual([]));
+});
+
+describe('cellColumns and stackedLevels', () => {
+    const at = (y: number) => block(0, 0, 10, 10).map(([a, b, c]): Triangle => [{ ...a, y }, { ...b, y }, { ...c, y }]);
+
+    it('gives every height over a cell, highest first, counting those close under another as it', () => {
+        const columns = cellColumns([...at(0), ...at(90), ...at(100), ...at(76)], 10);
+        expect([...columns].map(([key, ys]) => [key, [...new Set(ys)]])).toEqual([[cellAt(5, 5, 10), [100, 90, 76, 0]]]);
+        /* 90 and 76 are within 25 of 100; 0 is a floor of its own */
+        expect([...stackedLevels(columns, 25)]).toEqual([[cellAt(5, 5, 10), [100, 0]]]);
+    });
+
+    it('measures from the last height kept: one 25 lower is another floor', () => {
+        expect([...stackedLevels(cellColumns([...at(100), ...at(75), ...at(50)], 10), 25).values()]).toEqual([[100, 75, 50]]);
+    });
 });

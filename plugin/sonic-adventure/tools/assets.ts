@@ -1,10 +1,11 @@
-import type { AssetList, AssetOutput, InputFile, MapLayer } from '@gameslate/sdk';
+import { append, type AssetList, type AssetOutput, type InputFile, type MapLayer } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { findDisc, type Disc } from '../../dreamcast/disc.js';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_STAGES, type SaPlace } from '../places.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
+import { actFloors, hasFloors } from './floors.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.js';
 import { actLayer, actMap, placeLocation } from './maps.js';
 import { ENEMIES_ASSET } from '../enemies.js';
@@ -102,20 +103,38 @@ export function placeLayers(memOf: (stage: number) => Memory, place: SaPlace, st
     return [...byTable.values()];
 }
 
-/** A place's map: a floorplan and a layer for each of its lands, pinned from the set files of
- * the act that names it, and the location naming them. */
+/** A place's map: a floorplan and a layer for each of its lands, or for each floor of one whose
+ * floors stack, the top floor first; pinned from the set files of the act that names it, each pin
+ * on its floor; and the location naming them. */
 export function buildPlaceMap(memOf: (stage: number) => Memory, files: SetFiles, place: SaPlace, stages: readonly number[]): AssetOutput[] {
     const all = placeLayers(memOf, place, stages);
     const outputs: AssetOutput[] = [];
     const layers: MapLayer[] = [];
-    all.forEach(({ mem, table, stage, act, rooms }, i) => {
+    let priority = 0;
+    for (const { mem, table, stage, act, rooms } of all) {
         const id = `${place.id}.${stage}-${act}`;
-        const name = actName(stage, act, all.length) || place.name;
-        const map = actMap([...readLand(mem, table), ...placedGround(mem, stage, act, files)]);
+        const actLabel = actName(stage, act, all.length);
+        const land = [...readLand(mem, table), ...placedGround(mem, stage, act, files)];
+        const pins = actPins(mem, stage, act, files);
+        const stacked = hasFloors(stage, act) ? actFloors(land) : undefined;
+        if (stacked) {
+            /* the lowest floor first in priority: it's where a fall past the act's end is shown */
+            const floors = stacked.floors.map(({ name, map, yRange }, i): MapLayer => {
+                const floorId = `${id}-${i + 1}f`;
+                outputs.push({ kind: 'floorplan', id: floorId, drawing: map.drawing });
+                const levels = [place.name, actLabel, name].filter(l => l !== '');
+                const spec = { id: floorId, name: levels.slice(1).join(', '), rooms, levels, yRange };
+                return actLayer(spec, map, ++priority, pins.filter(p => stacked.floorAt(p.world) === i));
+            });
+            append(layers, floors.reverse());
+            continue;
+        }
+        const name = actLabel || place.name;
+        const map = actMap(land);
         if (!map) throw new Error(`${place.name}: ${name} has no ground to draw`);
         outputs.push({ kind: 'floorplan', id, drawing: map.drawing });
-        layers.push(actLayer({ id, name, rooms }, map, i + 1, actPins(mem, stage, act, files)));
-    });
+        layers.push(actLayer({ id, name, rooms }, map, ++priority, pins));
+    }
     outputs.push({ kind: 'location', id: place.id, location: placeLocation(place.name, layers) });
     return outputs;
 }

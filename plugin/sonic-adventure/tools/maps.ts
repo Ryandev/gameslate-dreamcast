@@ -45,7 +45,7 @@ export const HEADING_OFFSET_DEG = 90;
 export const HEADING_SIGN = 1;
 
 /* how level a triangle lies: 1 facing straight up, -1 straight down, 0 on edge */
-const upness = ([a, b, c]: Triangle): number => {
+export const upness = ([a, b, c]: Triangle): number => {
     const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
     const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -222,16 +222,47 @@ export function bandsByRank(tops: ReadonlyMap<number, number>, bands: number): A
     return out;
 }
 
-/** Shapes filled, and edged in a thin line when given one; nothing for no shapes. */
-function filledLayer(a: Affine, loops: readonly Loop[], fill: string, edge?: string): FloorplanLayer[] {
-    if (!loops.length) return [];
-    const paths = [loopsPath(a, loops)];
-    return [{ fill, fillRule: 'evenodd', paths }, ...(edge ? [{ stroke: edge, strokeWidth: BAND_EDGE_WIDTH, paths }] : [])];
+/** How an act is framed, every floor of it alike. */
+export interface ActFrame {
+    readonly extent: Extent;
+    readonly affine: Affine;
+    /** the side of a grid cell, in world units */
+    readonly cell: number;
 }
 
-/** The ground's outer edge, over everything. */
-const outline = (a: Affine, loops: readonly Loop[]): FloorplanLayer[] =>
-    loops.length ? [{ stroke: GROUND_EDGE, strokeWidth: GROUND_EDGE_WIDTH, paths: [loopsPath(a, loops)] }] : [];
+/** The frame of an act's ground; undefined for no ground. */
+export function frameOf(ground: readonly Triangle[]): ActFrame | undefined {
+    const extent = extentOf(ground);
+    if (!extent) return undefined;
+    return {
+        extent,
+        affine: computeAffine(extent, MIN_SPAN),
+        cell: gridSize(extent.xMax - extent.xMin, extent.zMax - extent.zMin, CELLS_ACROSS),
+    };
+}
+
+/** The height half the cells stand below. */
+export function medianHeight(heights: Iterable<number>): number | undefined {
+    const sorted = [...heights].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** Water within an act's frame, those of its triangles that lie at or under a height. */
+export function waterLayer(land: readonly LandPiece[], { extent, affine, cell }: ActFrame, upTo = Infinity): FloorplanLayer[] {
+    const water = clipToExtent(waterOf(land), extent).filter(t => Math.min(t[0].y, t[1].y, t[2].y) <= upTo);
+    return filledLayer(affine, cellLoops(trianglesToCells(water, cell), cell), WATER);
+}
+
+/** Shapes filled, and edged in a thin line when given one; nothing for no shapes. */
+export function filledLayer(a: Affine, loops: readonly Loop[], fill: string, stroke?: string): FloorplanLayer[] {
+    if (!loops.length) return [];
+    const paths = [loopsPath(a, loops)];
+    return [{ fill, fillRule: 'evenodd', paths }, ...(stroke ? [{ stroke, strokeWidth: BAND_EDGE_WIDTH, paths }] : [])];
+}
+
+/** Shapes' outlines alone; nothing for no shapes. */
+export const edge = (a: Affine, loops: readonly Loop[], stroke: string, strokeWidth: number): FloorplanLayer[] =>
+    loops.length ? [{ stroke, strokeWidth, paths: [loopsPath(a, loops)] }] : [];
 
 export interface ActMap {
     readonly affine: Affine;
@@ -244,21 +275,19 @@ export interface ActMap {
  * whose land is the sky). */
 export function actMap(land: readonly LandPiece[]): ActMap | undefined {
     const ground = groundOf(land);
-    const extent = extentOf(ground);
-    if (!extent) return undefined;
-    const water = clipToExtent(waterOf(land), extent);
-    const affine = computeAffine(extent, MIN_SPAN);
-    const g = gridSize(extent.xMax - extent.xMin, extent.zMax - extent.zMin, CELLS_ACROSS);
-    const tops = fillPinholes(cellTops(ground, g));
-    const heights = [...tops.values()].sort((a, b) => a - b);
-    const refY = heights[Math.floor(heights.length / 2)];
+    const frame = frameOf(ground);
+    if (!frame) return undefined;
+    const { affine, cell } = frame;
+    const tops = fillPinholes(cellTops(ground, cell));
+    const refY = medianHeight(tops.values());
     if (refY === undefined) return undefined;
     const layers: FloorplanLayer[] = [
-        ...filledLayer(affine, cellLoops(trianglesToCells(water, g), g), WATER),
+        ...waterLayer(land, frame),
         ...despeckle(bandsByRank(tops, GROUND_SHADES.length)).flatMap((cells, i) =>
-            filledLayer(affine, cellLoops(cells, g), GROUND_SHADES[i] ?? BAND_EDGE, BAND_EDGE),
+            filledLayer(affine, cellLoops(cells, cell), GROUND_SHADES[i] ?? BAND_EDGE, BAND_EDGE),
         ),
-        ...outline(affine, cellLoops(new Set(tops.keys()), g)),
+        /* the ground's outer edge, over everything */
+        ...edge(affine, cellLoops(new Set(tops.keys()), cell), GROUND_EDGE, GROUND_EDGE_WIDTH),
     ];
     return { affine, drawing: drawing(layers), refY };
 }
@@ -269,16 +298,22 @@ export interface ActLayerSpec {
     readonly name: string;
     /** the state's roomId for each stage and act this layer draws (stage × 8 + act) */
     readonly rooms: readonly number[];
+    /** where one of an act's floors is, broadest first: the place, the act, the floor */
+    readonly levels?: readonly string[];
+    /** the heights the player is on this floor at, where the act has several */
+    readonly yRange?: [number, number];
 }
 
 /** An act's layer: its drawing's frame, the player's heading as the game turns, and the core's
  * calibration pins. */
-export function actLayer(spec: ActLayerSpec, map: ActMap, priority: number, pins: readonly MapLandmark[] = []): MapLayer {
+export function actLayer(spec: ActLayerSpec, map: Pick<ActMap, 'affine' | 'refY'>, priority: number, pins: readonly MapLandmark[] = []): MapLayer {
     return {
         id: spec.id,
         name: spec.name,
         priority,
         rooms: [...spec.rooms],
+        ...(spec.levels ? { levels: [...spec.levels] } : {}),
+        ...(spec.yRange ? { yRange: spec.yRange } : {}),
         svg: `maps/${spec.id}.svg`,
         affine: affineMatrix(map.affine),
         headingOffsetDeg: HEADING_OFFSET_DEG,

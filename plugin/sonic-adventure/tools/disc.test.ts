@@ -9,6 +9,8 @@ import type { MapLandmark } from '@gameslate/sdk';
 import { SA_CHARACTERS, type SaCharacter } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
 import { actPins, type SetFiles } from './pins.js';
+import { cellColumns, stackedLevels } from '../../map/raster.js';
+import { actFloors, HEADROOM, SA_FLOOR_ACTS } from './floors.js';
 import { groundOf } from './maps.js';
 import { placedGround, SA_BRIDGE, SA_GROUND_KINDS } from './placed.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
@@ -27,7 +29,7 @@ import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targ
 /* On the player's own disc's files (SONIC_ADVENTURE_FILES, .env.local.example): skipped
  * otherwise. Expectations come from the disc at test time, none written here. */
 const FOLDER = process.env.SONIC_ADVENTURE_FILES;
-const BUILD_ALL_MS = 120_000;
+const BUILD_ALL_MS = 600_000;
 /* texture.c's CON_REGULAR_LATIN (TEXT_1, the start of its US rodata: config/us/1st_read/splits.txt,
  * offsets/us/src/system/texture.txt), and hud.c's HUD_LABELS, the TIME and ring labels' sprite */
 const CON_REGULAR_LATIN = 0x8c159e38;
@@ -162,9 +164,43 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     it('SA-05: draws every place with land', { timeout: BUILD_ALL_MS }, () => {
         for (const { place, stages } of mapPlaces()) {
             const outputs = buildPlaceMap(stage => stageMemory(folder, stage), folderFiles(folder), place, stages);
-            const rooms = outputs.flatMap(o => (o.kind === 'location' ? (o.location.map?.layers ?? []).flatMap(l => l.rooms ?? []) : []));
+            const layers = outputs.flatMap(o => (o.kind === 'location' ? (o.location.map?.layers ?? []) : []));
+            /* an act with floors has a layer each, any other act one */
+            const rooms = [...layers.filter(l => !l.yRange).flatMap(l => l.rooms ?? []), ...new Set(layers.filter(l => l.yRange).flatMap(l => l.rooms ?? []))];
             const expected = stages.flatMap(s => [...Array(SA_LAND_ACTS.get(s) ?? 0).keys()].map(a => s * SA_STAGE_ACTS + a));
             expect(rooms.sort((a, b) => a - b), place.name).toEqual(expected.sort((a, b) => a - b));
+        }
+    });
+
+    it('SA-20: finds floors in every act listed as having them, parted where the ground stacks and not through it', { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const CELL = 10;
+        for (const [stage, acts] of SA_FLOOR_ACTS) {
+            const mem = stageMemory(folder, stage);
+            for (const act of acts) {
+                const what = `stage ${stage} act ${act}`;
+                const table = landTableOf(mem, stage, act);
+                if (table === undefined) throw new Error(`${what}: no land`);
+                const land = [...readLand(mem, table), ...placedGround(mem, stage, act, files)];
+                const stacked = actFloors(land);
+                if (!stacked) throw new Error(`${what}: one floor`);
+                /* the heights 10 apart round a cut hold little of the ground, and the cuts part a good
+                 * share of the spots with ground over ground (one floor's own props stay together) */
+                const cuts = stacked.floors.slice(1).map(f => f.yRange[0]);
+                const columns = [...stackedLevels(cellColumns(groundOf(land), CELL), HEADROOM).values()];
+                const heights = columns.flat();
+                for (const cut of cuts) expect(heights.filter(y => Math.abs(y - cut) < 10).length / heights.length, `${what}, the cut at ${cut}`).toBeLessThan(0.2);
+                const stacks = columns.flatMap(ys => ys.slice(1).map((low, i) => [low, ys[i] ?? low] as const));
+                expect(stacks.filter(([low, high]) => cuts.some(c => low < c && high >= c)).length / stacks.length, what).toBeGreaterThan(0.35);
+                /* each spot on the ground is on the floor whose heights hold it; most spots in the
+                 * middle of a triangle, since a slope's cells take their height at the cell's own */
+                const spots = groundOf(land).map(([a, b, c]) => [(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3] as const);
+                const right = spots.filter(s => {
+                    const range = stacked.floors[stacked.floorAt(s)]?.yRange;
+                    return range !== undefined && s[1] >= range[0] && s[1] < range[1];
+                });
+                expect(right.length / spots.length, what).toBeGreaterThan(0.9);
+            }
         }
     });
 

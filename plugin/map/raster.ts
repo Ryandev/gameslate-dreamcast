@@ -113,12 +113,8 @@ export function cellLoops(cells: Cells, g: number): Loop[] {
     return loops;
 }
 
-/**
- * Each cell a triangle covers, with the highest height a triangle has at its centre: the ground
- * seen from above. Cells as `addTriangleCells` fills them.
- */
-export function cellTops(tris: readonly Triangle[], g: number): Map<number, number> {
-    const tops = new Map<number, number>();
+/* each cell a triangle covers (as `addTriangleCells` fills them), with its height at the centre */
+function eachCellHeight(tris: readonly Triangle[], g: number, visit: (key: number, y: number) => void): void {
     for (const [a, b, c] of tris) {
         const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
         if (d === 0) continue;
@@ -137,15 +133,53 @@ export function cellTops(tris: readonly Triangle[], g: number): Map<number, numb
                 const wc = ((b.x - a.x) * (pz - a.z) - (px - a.x) * (b.z - a.z)) / d;
                 const wa = 1 - wb - wc;
                 if (wa < 0 || wb < 0 || wc < 0) continue;
-                const y = wa * a.y + wb * b.y + wc * c.y;
-                const key = cellKey(i, j);
-                const top = tops.get(key);
-                if (top === undefined || y > top) tops.set(key, y);
+                visit(cellKey(i, j), wa * a.y + wb * b.y + wc * c.y);
             }
         }
     }
+}
+
+/**
+ * Each cell a triangle covers, with the highest height a triangle has at its centre: the ground
+ * seen from above.
+ */
+export function cellTops(tris: readonly Triangle[], g: number): Map<number, number> {
+    const tops = new Map<number, number>();
+    eachCellHeight(tris, g, (key, y) => {
+        const top = tops.get(key);
+        if (top === undefined || y > top) tops.set(key, y);
+    });
     return tops;
 }
+
+/** Each cell a triangle covers, with every height a triangle has at its centre, highest first. */
+export function cellColumns(tris: readonly Triangle[], g: number): Map<number, number[]> {
+    const columns = new Map<number, number[]>();
+    eachCellHeight(tris, g, (key, y) => {
+        const column = columns.get(key);
+        if (column) column.push(y);
+        else columns.set(key, [y]);
+    });
+    for (const ys of columns.values()) ys.sort((a, b) => b - a);
+    return columns;
+}
+
+/** Columns of heights, those closer than `apart` below another counted as that one: the floors
+ * stacked at each spot. */
+export function stackedLevels(columns: ReadonlyMap<number, readonly number[]>, apart: number): Map<number, number[]> {
+    const stacked = new Map<number, number[]>();
+    for (const [key, ys] of columns) {
+        const levels: number[] = [];
+        for (const y of ys) {
+            if ((levels[levels.length - 1] ?? Infinity) - y >= apart) levels.push(y);
+        }
+        stacked.set(key, levels);
+    }
+    return stacked;
+}
+
+/** The cell a point is in. */
+export const cellAt = (x: number, z: number, g: number): number => cellKey(Math.floor(x / g), Math.floor(z / g));
 
 /** The four cells sharing a side with a cell. */
 export function sideNeighbours(key: number): [number, number, number, number] {

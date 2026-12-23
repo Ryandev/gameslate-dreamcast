@@ -9,7 +9,7 @@ map:
   status: partial
   assetSource: local_rom
   geometry: vector_surfaces
-  layers: per_room
+  layers: multi_floor
   controls:
     panZoom: true
     rotate2d: false
@@ -75,7 +75,8 @@ derived from the decomp's MIT-licensed prskit), loaded where the decomp's `split
 Each land table's entries are Ninja models (`dreamcast/ninja.ts`: `NJS_OBJECT`, `NJS_MODEL`,
 `NJS_MESHSET`, from the decomp's headers; the order a node turns in and how a strip is read are
 facts from its `njRotateY.c` and `collision/polygon.c`, no code taken). Nothing
-read from the disc is committed. About 26 s for all 33 maps on the PC.
+read from the disc is committed. About 26 s for all 33 maps on the PC before the floors,
+which about double the build's work (not timed on the PC yet).
 
 Decomp search (2026-12-14): reshaped/sonic-adventure decompiles Sonic Adventure (JP, US, EU) and
 its US target hashes match the maintainer's disc; this pack reads its addresses.
@@ -95,7 +96,20 @@ collides with (`WORLD_SOLID`) and the ground the act's objects place (below), th
 whose front faces up (a ceiling faces down, and isn't drawn), the highest floor at each spot
 of a 400-cell grid along the act's longer side, in four shades of slate by height (by rank, so
 one deep pit doesn't flatten the rest), with water (entries flagged water and not solid) under
-it in deep blue. Walls aren't drawn.
+it in deep blue.
+
+**Floors.** An indoor act whose floors stack has a layer a floor instead ("Act 1, 2F" and "Act 1,
+1F", from its lowest; the picker lists the top one first): Hot Shelter's three acts, Casinopolis's
+first three, Final Egg's second and third, the Egg Carrier's outside areas 1, 2, 3 and 6 and
+inside areas 1, 2, 5 and 6, Twinkle Park's castle, Ice Cap's cave and Big's act, E-101 Beta's
+room, Station Square's station and the Final Egg base in Mystic Ruins (`tools/floors.ts`,
+`SA_FLOOR_ACTS`). The Map follows the player up and down by their height. The floor shown is in
+light slate with its walls as white lines (`tools/walls.ts`: the walls the game collides with that
+rise from it), the floors below it dark, and those above only a thin outline where nothing is
+under them. A pin is on the floor of the ground under it. Where one floor ends and the next starts
+is found in the act's own ground at the build: the height that parts the most stacked ground while
+cutting through the least. An act that climbs in the open (Speed Highway, Windy Valley, Sky Deck)
+is one drawing, without walls.
 
 Some ground isn't in an act's land: an object places it, from the act's set files or its code, and
 gives it to the game's collision (`world_add`). The map draws it where it stands at rest
@@ -152,7 +166,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
 | Rings, lives, time | the Stage counters; Rings with the HUD's ring, Lives with the face the HUD draws for the character played | read live; pictures built locally |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
-| Map | the Map tab, a layer per act or area, built by the cog's build from the disc | built locally |
+| Map | the Map tab, a layer per act or area, or per floor of an indoor act whose floors stack, built by the cog's build from the disc | built locally |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
 | Emblem pins | the Map tab, Field emblems in the filter: the fields' emblems, gone once taken | built locally, taken read live |
 | Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
@@ -185,8 +199,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
   Big shows his lives, though the HUD draws none there.
 - **The clock** can read a second off for one poll.
-- **The map shows the top floor only:** a path under another (a loop, a tunnel, Speed Highway's
-  roads under the buildings) is hidden by the one above it.
+- **An act without floors shows its top ground only:** a path under another (a loop, a tunnel,
+  Speed Highway's roads under the buildings) is hidden by the one above it.
+- **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
+  flight can show the floor above until the player comes down.
 - **Ground an object places** is drawn for Emerald Coast, Sky Deck and Perfect Chaos only; other
   acts can still show a gap where the run crosses a moving platform or another object.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
@@ -231,12 +247,12 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
   the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
-  the map: walls; the ground objects place outside Emerald Coast, Sky Deck and Perfect Chaos, and
+  the map: walls, in an act without floors; the ground objects place outside Emerald Coast, Sky Deck and Perfect Chaos, and
   what moves (lifts, cranes);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
   the upgrades given rather than placed (Amy's) and a lure no act places;
-  the lower of two floors at one spot (the drawing is the highest floor, so a path under
-  another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
+  the lower of two paths at one spot in an act without floors (the drawing is the highest ground,
+  so a path under another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
 - **Not shown:** a map, when the build can't find the disc: it finds it only as a `.gdi` with its track files
   at the top of one of the manifest's folders (ChimeraOS's `~/.local/share/chimera/content/dreamcast`,
   `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
@@ -335,6 +351,11 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     from the disc, read as the game's collision reads it: most lie on a floor triangle under them.
     The rest were read in the menus (no position is sent there) or in the air (Speed Highway's run
     down the building, Ice Cap's board jumps).
+- **Floors, from the disc (2026-12-23, `MK-51000.V1.005`).** Every act listed as having floors was
+  built from the disc's files and looked at, floor by floor: rooms, decks and corridors whole on
+  their floor, pins on the ground they stand on. In each, the cuts part the stacked ground and pass
+  through little of it (`tools/disc.test.ts`). The whole build ran in the core's sandbox. No run has
+  watched the Map change floor with the game (untested).
 - **Emblems and upgrades on the gaming PC (2026-12-20, `MK-51000.V1.005`).**
   - Offsets: `saves` (0x8C7989A0), `save_slot` (0x8C161CA4) and `event_flags` (0x8C799920) from
     the decomp's US symbols; `struct save`'s size and its `emblems` offset by `offsetof` and
@@ -437,9 +458,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
   `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, ceilings, names),
-  `tools/placed.test.ts` (the ground objects place, and the bridge, from hand-made ones),
+  `tools/floors.test.ts` and `tools/walls.test.ts` (where floors part, each floor's drawing, a pin's
+  floor, a floor's walls), `tools/placed.test.ts` (the ground objects place, and the bridge, from hand-made ones),
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
-  (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
+  (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, floors in every act listed as having them, every
   field emblem pinned by its bit, each character's stages in the Emblem Results page's and the trial lists' order),
   `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
