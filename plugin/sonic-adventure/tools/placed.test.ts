@@ -16,6 +16,8 @@ import {
     SA_EGG_LIFT,
     SA_GEAR_5,
     SA_GROUND_KINDS,
+    SA_ICE_CAP_JOINED,
+    SA_RUBBLE,
     SA_SHELTER_BRIDGE,
     SA_SHELTER_ELEVATOR,
     SA_SPIN_TUBES,
@@ -79,23 +81,25 @@ describe('placedGround', () => {
         const at = (ang: [number, number, number]) =>
             box(placedGround(memWith(kind), kind.stage, act(kind.stage), filesOf({ [nameOf(kind.stage, playerOf(kind.stage))]: [{ kind: 1, pos: [0, 0, 0], ang }] })).flatMap(p => p.triangles));
         /* a turn of an eighth widens a square, whichever axis is level */
-        expect(at([0, QUARTER / 2, 0]).x).toEqual(turn === 'none' ? [-5, 5] : [-7.07, 7.07]);
+        expect(at([0, QUARTER / 2, 0]).x).toEqual(turn === 'none' || turn === 'xz' ? [-5, 5] : [-7.07, 7.07]);
         /* tipped a quarter over, the floor stands on edge; a y-only object doesn't tip */
-        const tipped = turn === 'xyz' ? [-5, 5] : [0, 0];
+        const tipped = turn === 'xyz' || turn === 'xz' ? [-5, 5] : [0, 0];
         expect([at([QUARTER, 0, 0]).y, at([0, 0, QUARTER]).y]).toEqual([tipped, tipped]);
     });
 
     it('SA-05: turns each object as its task does: about y alone, about all three, or not at all', () => {
         /* by step, from the tasks' sources (pier.c, connect_0.c and its kin, building.c; road.c,
          * sky_deck.c's sky_deck_model_world; rane.c; stg10's and stg12's floating_island.c,
-         * turntable.c, handle_lift.c, box_hole.c and gear_1.c, gear_4.c and gear_6.c), apart from the table */
-        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910640, 0x0c9131a0, 0x0c908480];
-        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901ffc, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e];
-        const none = [0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a, 0x0c90cbec, 0x0c910a20, 0x0c907640, 0x0c9035e0, 0x0c9040e0, 0x0c904840];
+         * turntable.c, handle_lift.c, box_hole.c and gear_1.c, gear_4.c and gear_6.c; object_tasks.c's
+         * model_start_world, jump.c, stg03's and stg04's platforms, propeller.c, raft.c), apart from the table */
+        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910640, 0x0c9131a0, 0x0c908480, 0x0c909940, 0x0c909d76, 0x0c90d8c0];
+        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901ffc, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e, 0x0c900840, 0x0c90084a, 0x0c900854, 0x0c9012e0, 0x0c908a08, 0x0c9096b6, 0x0c9050e0, 0x0c906de2, 0x0c909c36];
+        const none = [0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a, 0x0c90cbec, 0x0c910a20, 0x0c907640, 0x0c9035e0, 0x0c9040e0, 0x0c904840, 0x0c904ab2, 0x0c904e4a];
         const steps = (turn: string) => SA_GROUND_KINDS.filter(k => k.turn === turn).map(k => k.step).sort();
         expect(steps('y')).toEqual(yOnly.sort());
         expect(steps('xyz')).toEqual(allThree.sort());
         expect(steps('none')).toEqual(none.sort());
+        expect(steps('xz')).toEqual([0x0c9058ec]);
     });
 
     it("SA-05: draws every character's, and one several characters' files place once", () => {
@@ -109,7 +113,7 @@ describe('placedGround', () => {
     });
 
     it('SA-05: adds nothing to an act whose objects it knows no ground of, and reads nothing there', () => {
-        expect(placedGround(memoryOf([]), 2, 0, filesOf({ 'SONICADV/SET0200S.BIN': [{ kind: 0, pos: [0, 0, 0] }] }))).toEqual([]);
+        expect(placedGround(memoryOf([]), 9, 0, filesOf({ 'SONICADV/SET0900S.BIN': [{ kind: 0, pos: [0, 0, 0] }] }))).toEqual([]);
     });
 });
 
@@ -120,7 +124,7 @@ describe('objects posed by more than their entry', () => {
         const ram = new FakeRam(0x0c900000, 0x300000);
         o.write(ram);
         const mem = memoryOf([{ name: 'module', origin: ram.origin, data: ram.data }, ...listOf(o.stage, act, [OTHER_STEP, o.step])]);
-        const name = `SONICADV/SET${o.stage}0${act}${o.who ?? playerOf(o.stage)}.BIN`;
+        const name = `SONICADV/SET${String(o.stage).padStart(2, '0')}0${act}${o.who ?? playerOf(o.stage)}.BIN`;
         const entry: FakeEntry = { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0], ...o.entry };
         return placedGround(mem, o.stage, act, filesOf({ [name]: o.more ? [entry, { ...entry, ...o.more }] : [entry] })).flatMap(p => p.triangles);
     };
@@ -308,6 +312,92 @@ describe('objects posed by more than their entry', () => {
         const square = (x: number, z: number, size: number) => ({ x: [x - size / 2, x + size / 2], y: [60, 60], z: [z - size / 2, z + size / 2] });
         expect(pieces([7, 0, 0])).toEqual([square(20, -650, 10), square(20, -700, 20), square(20, -700, 30)]);
         expect(pieces([0, QUARTER, 0])).toEqual([square(50, -720, 10), square(0, -720, 20), square(0, -720, 30)]);
+    });
+
+    const RED_MOUNTAIN = 5;
+    const square = (half: number, y = 20) => ({ x: [100 - half, 100 + half], y: [y, y], z: [300 - half, 300 + half] });
+
+    it.each([
+        [0, 0, 10],
+        [2.9, 2, 20],
+        [5, 5, 30],
+        [6, 0, 10],
+        [-1, 0, 10],
+    ])("SA-05: lays Red Mountain's rubble of scale z %f as rock %i, the first when it names none", (pickedBy, index, size) => {
+        const write = (ram: FakeRam) => {
+            SA_RUBBLE.forEach((rock, i) => objectAt(ram, rock, i === 0 ? 10 : i === 2 ? 20 : i === 5 ? 30 : 90));
+        };
+        expect(SA_RUBBLE[index]).toBeDefined();
+        /* a fifth over the entry's scale: 0.8 + 0.2 */
+        expect(box(land({ stage: RED_MOUNTAIN, step: 0x0c90fb40, write, entry: { scl: [0.8, 3, pickedBy] } }))).toEqual(square(size / 2));
+        expect(box(land({ stage: RED_MOUNTAIN, step: 0x0c90fefa, write, entry: { scl: [3, 0.8, pickedBy] } }))).toEqual(square(size / 2));
+    });
+
+    it("SA-05: stretches Red Mountain's scaffold by one more than its entry's scale, an axis each, turned about y alone", () => {
+        const at = (ang: [number, number, number]) => box(land({ stage: RED_MOUNTAIN, step: 0x0c90f500, write: ram => objectAt(ram, 0x0ca82900, SIZE), entry: { scl: [1, 5, 0], ang } }));
+        expect(at([0, 0, 0])).toEqual({ x: [90, 110], y: [20, 20], z: [295, 305] });
+        expect(at([QUARTER, QUARTER, 0])).toEqual({ x: [95, 105], y: [20, 20], z: [290, 310] });
+    });
+
+    it("SA-05: lays Red Mountain's toppled pillar at a tenth of its model's size, whatever its entry's scale (its targets and range)", () => {
+        /* its far end is the object's child */
+        const write = (ram: FakeRam) => {
+            ram.skipTo(0x0ca3fb58);
+            const pillar = ram.object({});
+            ram.u32(pillar + 4, ram.floor(0, 0, 100, 0));
+            ram.u32(pillar + 44, ram.object({ model: ram.floor(500, 0, 100, 0) }));
+        };
+        expect(box(land({ stage: RED_MOUNTAIN, step: 0x0c910720, write, entry: { scl: [4, 300, 0] } }))).toEqual({ x: [95, 155], y: [20, 20], z: [295, 305] });
+    });
+
+    it.each([
+        [2, 0x0c908e20, 0x0c9c5cbc],
+        [2, 0x0c908e66, 0x0c9c73a8],
+        [2, 0x0c90926a, 0x0c9c5cbc],
+        [5, 0x0c90f4a0, 0x0ca7eda8],
+        [5, 0x0c90f4ac, 0x0ca7fcfc],
+        [8, 0x0c905a08, 0x0ca536b4],
+    ])('SA-05: hangs the rope bridge of stage %i step %i level, turned about y', (stage, step, model) => {
+        const write = (ram: FakeRam) => {
+            const at = (address: number) => new FakeRam(address, 0x400).floor(20, 0, SIZE, 0) - address;
+            ram.skipTo(model - at(model));
+            expect(ram.floor(20, 0, SIZE, 0)).toBe(model);
+        };
+        expect(box(land({ stage, step, write, entry: { ang: [QUARTER, QUARTER, QUARTER] } }))).toEqual({ x: [95, 105], y: [20, 20], z: [275, 285] });
+    });
+
+    it.each([
+        [0x0c90d6e0, 0x0ca9aa04],
+        [0x0c90d8fa, 0x0ca9ef08],
+    ])("SA-05: stands Ice Cap's join of step %i where its object's own position puts it, not at its entry", (step, object) => {
+        const write = (ram: FakeRam) => {
+            ram.skipTo(object);
+            const join = ram.object({ pos: { x: 1000, y: 7, z: -40 } });
+            ram.u32(join + 4, ram.floor(0, 0, SIZE, 0));
+        };
+        expect(box(land({ stage: 8, step, write, entry: { ang: [QUARTER, QUARTER, 0] } }))).toEqual({ x: [995, 1005], y: [7, 7], z: [-45, -35] });
+    });
+
+    it("SA-05: stands Ice Cap's first join in the act it leads into too, which no set file does, and not in the third", () => {
+        const { object } = SA_ICE_CAP_JOINED;
+        const ram = new FakeRam(object);
+        const join = ram.object({ pos: { x: 1000, y: 7, z: -40 } });
+        ram.u32(join + 4, ram.floor(0, 0, SIZE, 0));
+        expect(join).toBe(object);
+        const at = (act: number) => placedGround(memoryOf([{ name: 'module', origin: object, data: ram.data }]), 8, act, filesOf({})).flatMap(p => p.triangles);
+        expect(box(at(1))).toEqual({ x: [995, 1005], y: [7, 7], z: [-45, -35] });
+        expect(at(2)).toEqual([]);
+    });
+
+    it.each([
+        [0x0c90d4f2, 0x0ca63dd4],
+        [0x0c90d4f6, 0x0ca64924],
+        [0x0c90d4fa, 0x0ca654f0],
+        [0x0c90d4fe, 0x0ca6604c],
+    ])("SA-05: sizes Ice Cap's snow mound of step %i by its entry's own scale, tipped with it", (step, object) => {
+        const at = (ang: [number, number, number]) => box(land({ stage: 8, step, write: ram => objectAt(ram, object, SIZE), entry: { scl: [2, 1, 3], ang } }));
+        expect(at([0, 0, 0])).toEqual({ x: [90, 110], y: [20, 20], z: [285, 315] });
+        expect(at([QUARTER, 0, 0]).y).toEqual([5, 35]);
     });
 
     it("SA-05: leaves out Sonic's file in a stage only others play (Hot Shelter)", () => {

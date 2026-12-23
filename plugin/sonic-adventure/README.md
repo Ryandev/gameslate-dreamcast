@@ -117,10 +117,18 @@ gives it to the game's collision (`world_add`). The map draws it where it stands
 (`stg01/pier.c`, `bridge.c`), Sky Deck's walkways, towers and the sections of its second act's deck (`stg06/`),
 Final Egg's conveyor belts, lifts, swaying islands and the tubes you spin through (`stg10/`), Hot
 Shelter's turntable, lifts, bridge, islands, breaking floors and the gears that carry you over a
-gap (`stg12/`), and Perfect Chaos's roads and buildings (`b_chaos7/road.c`, `building.c`). What the
+gap (`stg12/`), Perfect Chaos's roads and buildings (`b_chaos7/road.c`, `building.c`), Emerald
+Coast's floats, rocks, beach huts and ramps, Windy Valley's rope bridges, platforms and
+walkways
+(`stg02/`), the Twinkle Park castle's floating platforms and turning roofs (`stg03/`), Speed
+Highway's sinking, standing and flying platforms (`stg04/`), Red Mountain's rope bridges, rubble, scaffolds, fans, lava rafts and
+the pillars that topple into a way across (`stg05/`), and Ice Cap's bridge, snow mounds and the
+ways joining its first acts (`stg08/`). What the
 player or the boss breaks stays on the map, and what moves is drawn where it starts. Left out: the
-block in Sky Deck's trench that only Tails' stage has (it would cover the others' path), and Hot
-Shelter's cargo train, pushed stairs and computers. Sonic's set files for Hot Shelter, which he
+block in Sky Deck's trench that only Tails' stage has (it would cover the others' path), Hot
+Shelter's cargo train, pushed stairs and computers, the trapdoors under Amy's corridor in Twinkle
+Park (those level with its floor are drawn), Speed Highway's turning lifts, cranes, escalators and road rafts,
+Lost World's stones in the water, Sand Hill's pillars, Emerald Coast's bobbing rocks, Red Mountain's poles and rockers, and Ice Cap's loose rocks, jump ramps and the lids that break off its water. Sonic's set files for Hot Shelter, which he
 never plays, are leftovers: no ground is drawn from them.
 
 The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
@@ -211,9 +219,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Speed Highway's roads under the buildings) is hidden by the one above it.
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
-- **Ground an object places** is drawn for Emerald Coast, Sky Deck, Final Egg, Hot Shelter and
-  Perfect Chaos only; other acts can still show a gap where the run crosses a moving platform or
-  another object. A lift, a gear or an island is drawn where it starts, not where it is now.
+- **Ground an object places** is drawn for the action stages the Map section lists and Perfect
+  Chaos; Lost World, Sand Hill, Casinopolis, the adventure fields and Speed Highway's lifts, cranes
+  and escalators can still show a gap where the way crosses an object. A lift, a gear, a raft or an island is
+  drawn where it starts, not where it is now, and Red Mountain's pillars as they lie once toppled.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
   below.
 - **Upgrades taken (untested):** an upgrade's or lure's pin goes once its event flag is set. The
@@ -256,8 +265,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
   the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
-  the map: walls, in an act without floors; the ground objects place outside Emerald Coast, Sky Deck, Final Egg, Hot
-  Shelter and Perfect Chaos, and where a moving one is now (lifts, gears);
+  the map: walls, in an act without floors; the ground objects place in Lost World, Sand Hill,
+  Casinopolis and the adventure fields, Speed Highway's lifts, cranes and escalators, and where a moving one is now (lifts, gears, rafts);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
   the upgrades given rather than placed (Amy's) and a lure no act places;
   the lower of two paths at one spot in an act without floors (the drawing is the highest ground,

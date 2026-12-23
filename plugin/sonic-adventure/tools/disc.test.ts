@@ -12,7 +12,7 @@ import { actPins, type SetFiles } from './pins.js';
 import { cellColumns, stackedLevels } from '../../map/raster.js';
 import { actFloors, HEADROOM, SA_FLOOR_ACTS } from './floors.js';
 import { groundOf } from './maps.js';
-import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PLACED_PIECES } from './placed.js';
+import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PIT, SA_PLACED_PIECES } from './placed.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
@@ -235,6 +235,8 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
                 if (table === undefined) throw new Error(`stage ${stage} act ${act} has no land`);
                 const land = groundOf(readLand(mem, table)).flat();
                 const pieces: Array<{ step: number; ground: Vec3[] }> = [];
+                /* what the act's code places, whatever its files do */
+                const byCode = placedGround(mem, stage, act, { has: () => false, read: () => new Uint8Array(32) }).flatMap(p => p.triangles).length;
                 for (const name of new Set(setFilesOf(stage, act, p => files.has(p)))) {
                     if (name === undefined) continue;
                     const data = files.read(name);
@@ -244,7 +246,8 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
                         const one = new Uint8Array(64);
                         one[0] = 1;
                         one.set(data.subarray(32 + i * 32, 64 + i * 32), 32);
-                        const own = placedGround(mem, stage, act, { has: p => p === name, read: () => one }).flatMap(p => p.triangles);
+                        const all = placedGround(mem, stage, act, { has: p => p === name, read: () => one }).flatMap(p => p.triangles);
+                        const own = byCode ? all.slice(0, -byCode) : all;
                         /* a file the game never plays the act with */
                         if (own.length === 0) return;
                         met.add(step);
@@ -262,6 +265,63 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             }
         }
         expect([...met].sort()).toEqual(SA_PLACED_PIECES.map(k => k.step).sort());
+    });
+
+    it("SA-05: pairs each ground object with the task that places it: the first ground object the task's code loads", { timeout: BUILD_ALL_MS }, () => {
+        const CODE = 0x1000;
+        /* whose code reaches the object another way (a table, a routine they share), so this can't tell
+         * their pairing: pier.c, raft.c, and some of Sky Deck's, Hot Shelter's and Perfect Chaos's */
+        const ELSEWHERE = [
+            0x0c903240, 0x0c9058ec, 0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038,
+            0x0c901fe4, 0x0c901ffc, 0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a,
+            0x0c90cbec, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910a20,
+        ];
+        /* SH-4's mov.l @(disp,PC),Rn: 0xDndd loads the word dd words past the next aligned one */
+        const loaded = (mem: Memory, at: number): number | undefined => {
+            const op = mem.u16(at);
+            return op >> 12 === 0xd ? mem.u32((at & ~3) + 4 + (op & 0xff) * 4) & 0x1fffffff : undefined;
+        };
+        const odd: number[] = [];
+        for (const stage of new Set(SA_GROUND_KINDS.map(k => k.stage))) {
+            const mem = stageMemory(folder, stage);
+            const kinds = SA_GROUND_KINDS.filter(k => k.stage === stage);
+            const objects = new Set(kinds.map(k => k.object & 0x1fffffff));
+            for (const { step, object } of kinds) {
+                let first: number | undefined;
+                for (let at = step; at < step + CODE && first === undefined; at += 2) {
+                    const value = loaded(mem, at);
+                    if (value !== undefined && objects.has(value)) first = value;
+                }
+                if (first !== (object & 0x1fffffff)) odd.push(step);
+            }
+        }
+        expect(odd.sort()).toEqual(ELSEWHERE.sort());
+    });
+
+    it("SA-05: fills the holes in Twinkle Park's corridor with the trapdoors level with it, and widens it by none", { timeout: BUILD_ALL_MS }, () => {
+        const [stage, act] = [3, 2];
+        const mem = stageMemory(folder, stage);
+        const table = landTableOf(mem, stage, act);
+        if (table === undefined) throw new Error('no land');
+        const land = groundOf(readLand(mem, table));
+        const files = folderFiles(folder);
+        const steps = objectSteps(mem, stage, act);
+        const laid = setFilesOf(stage, act, p => files.has(p)).flatMap(f => (f === undefined ? [] : readSet(files.read(f)))).filter(e => steps[e.kind] === SA_PIT.step);
+        const tiles = groundOf(placedGround(mem, stage, act, files));
+        expect(tiles.length).toBeGreaterThan(0);
+        expect(tiles.length / 2).toBeLessThan(laid.length / 4);
+        /* ground drawn by no land: each tile's middle, with land on both sides of it along the corridor */
+        const over = (x: number, z: number) => land.some(([a, b, c]) => {
+            const side = (p: Vec3, q: Vec3) => (x - q.x) * (p.z - q.z) - (p.x - q.x) * (z - q.z);
+            const s = [side(a, b), side(b, c), side(c, a)];
+            return s.every(v => v >= 0) || s.every(v => v <= 0);
+        });
+        for (const t of tiles) {
+            const [x, z] = [(Math.min(...t.map(v => v.x)) + Math.max(...t.map(v => v.x))) / 2, (Math.min(...t.map(v => v.z)) + Math.max(...t.map(v => v.z))) / 2];
+            expect(over(x, z)).toBe(false);
+            const reach = [35, 45];
+            expect(reach.some(d => over(x, z - d)) && reach.some(d => over(x, z + d))).toBe(true);
+        }
     });
 
     it("SA-05: finds each kind of ground object placed in its stage, and ground facing up at each on its own", { timeout: BUILD_ALL_MS }, () => {

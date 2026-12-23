@@ -1,8 +1,8 @@
-import { append } from '@gameslate/sdk';
+import { append, guard } from '@gameslate/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
 import { collisionModel, collisionTriangles, modelOf, posedPoint, type Triangle, type Vec3 } from '../../dreamcast/ninja.js';
 import { SA_STORY_CHARACTERS, storyStages } from '../progress.js';
-import { SA_SURFACE, type LandPiece } from './lands.js';
+import { landTableOf, readLand, SA_SURFACE, type LandPiece } from './lands.js';
 import type { SetFiles } from './pins.js';
 import { objectSteps, readSet, setFileName, setFilesOf, type SetEntry } from './sets.js';
 
@@ -15,6 +15,8 @@ import { objectSteps, readSet, setFileName, setFilesOf, type SetEntry } from './
 
 const UNIT: Vec3 = { x: 1, y: 1, z: 1 };
 const LEVEL: Vec3 = { x: 0, y: 0, z: 0 };
+/* an NJS_OBJECT's own position, past its flags and model */
+const OBJECT_POS = 8;
 
 /** A kind of object the player stands on, by its step in the act's object list. */
 interface GroundKind {
@@ -22,12 +24,18 @@ interface GroundKind {
     readonly step: number;
     /** the NJS_OBJECT whose model its task gives the collision world */
     readonly object: number;
-    /** which of the entry's angles the copy takes: all three, only its turn about y, or none */
-    readonly turn: 'xyz' | 'y' | 'none';
+    /** which of the entry's angles the copy takes: all three, its turn about y or its tilt alone,
+     * or none */
+    readonly turn: 'xyz' | 'y' | 'xz' | 'none';
 }
 
 const EMERALD_COAST = 1;
+const WINDY_VALLEY = 2;
+const TWINKLE_PARK = 3;
+const SPEED_HIGHWAY = 4;
+const RED_MOUNTAIN = 5;
 const SKY_DECK = 6;
+const ICE_CAP = 8;
 const FINAL_EGG = 10;
 const HOT_SHELTER = 12;
 const PERFECT_CHAOS = 19;
@@ -36,6 +44,27 @@ export const SA_GROUND_KINDS: readonly GroundKind[] = [
     /* stg01/pier.c: O PIER, the boardwalk's sections, before the orca breaks them. Either kind of
      * section has the one deck. */
     { stage: EMERALD_COAST, step: 0x0c903240 /* beach_pier_init */, object: 0x0ca736c4 /* beach_pier_deck_object */, turn: 'y' },
+    /* object/common.h's model_start_world: a copy of the kind's model where its entry puts it.
+     * stg01's floats and rocks to hop across and its beach huts */
+    { stage: EMERALD_COAST, step: 0x0c900840 /* beach_float_step */, object: 0x0ca24ea8 /* beach_float_object */, turn: 'xyz' },
+    { stage: EMERALD_COAST, step: 0x0c90084a /* bungalow_step */, object: 0x0ca247b4 /* bungalow_object */, turn: 'xyz' },
+    { stage: EMERALD_COAST, step: 0x0c900854 /* beach_rock_step */, object: 0x0ca7e154 /* beach_rock_object */, turn: 'xyz' },
+    /* stg01/jump.c: O JUMP, a ramp */
+    { stage: EMERALD_COAST, step: 0x0c9012e0 /* beach_jump_step */, object: 0x0ca83cdc /* beach_jump_object */, turn: 'xyz' },
+    { stage: WINDY_VALLEY, step: 0x0c908a08 /* windy_bigfla_step */, object: 0x0c9c36d4 /* windy_bigfla_object */, turn: 'xyz' },
+    { stage: WINDY_VALLEY, step: 0x0c9096b6 /* windy_stbrid_step */, object: 0x0c9da8fc /* windy_stbrid_object */, turn: 'xyz' },
+    /* stg03/platforms.c and roof.c */
+    { stage: TWINKLE_PARK, step: 0x0c904ab2 /* twinkle_float_step */, object: 0x0c9b812c /* twinkle_float_object */, turn: 'none' },
+    { stage: TWINKLE_PARK, step: 0x0c904e4a /* twinkle_flyer_step */, object: 0x0c9a6cd8 /* twinkle_flyer_object */, turn: 'none' },
+    { stage: TWINKLE_PARK, step: 0x0c9050e0 /* twinkle_foothold_step */, object: 0x0c9b2a40 /* twinkle_foothold_object */, turn: 'xyz' },
+    { stage: TWINKLE_PARK, step: 0x0c906de2 /* roof_step */, object: 0x0c9b9e98 /* roof_object */, turn: 'xyz' },
+    /* stg04/platform.c */
+    { stage: SPEED_HIGHWAY, step: 0x0c909940 /* platform_sink_step */, object: 0x0ca434f4 /* platform_sink_object */, turn: 'y' },
+    { stage: SPEED_HIGHWAY, step: 0x0c909c36 /* platform_step */, object: 0x0ca48880 /* platform_object */, turn: 'xyz' },
+    { stage: SPEED_HIGHWAY, step: 0x0c909d76 /* platform_fly_step */, object: 0x0ca6b954 /* platform_fly_object */, turn: 'y' },
+    /* stg05/propeller.c's and raft.c's world objects */
+    { stage: RED_MOUNTAIN, step: 0x0c90d8c0 /* mountain_propeller_step */, object: 0x0ca6f364 /* mountain_propeller_world_object */, turn: 'y' },
+    { stage: RED_MOUNTAIN, step: 0x0c9058ec /* raft_step */, object: 0x0ca4f970 /* raft_object */, turn: 'xz' },
     /* stg06/connect_0.c, talap_0.c, talap_1.c, edge_1.c and cyl_0.c to cyl_2.c: Sky Deck's walkways,
      * decks and towers, before they're shot down */
     { stage: SKY_DECK, step: 0x0c912e80 /* connect_0_start */, object: 0x0ca78ddc /* connect_0_world_object */, turn: 'y' },
@@ -93,18 +122,28 @@ export const SA_GROUND_KINDS: readonly GroundKind[] = [
 ];
 
 /** One model a task puts in the collision world, and how it poses it. */
-interface Piece {
-    readonly model: number;
+type Piece = {
     readonly pos: Vec3;
     readonly ang: Vec3;
+    /** 1 on each axis when it isn't given */
     readonly scl?: Vec3;
-}
+} & (
+    | {
+          /** the model alone */
+          readonly model: number;
+      }
+    | {
+          /** an object, with its children */
+          readonly object: number;
+      }
+);
 /** A kind whose task does more than stand an object on its entry: it picks the model, stretches
  * it, or puts it where the code says. */
 export interface PlacedPieces {
     readonly stage: number;
     readonly step: number;
-    pieces(mem: Memory, entry: SetEntry, act: number): readonly Piece[];
+    /** `land` reads the act's own land, for an object that is ground only level with it */
+    pieces(mem: Memory, entry: SetEntry, act: number, land: () => readonly LandPiece[]): readonly Piece[];
 }
 
 const vec3 = ([x, y, z]: readonly [number, number, number]): Vec3 => ({ x, y, z });
@@ -152,7 +191,73 @@ export const SA_SHELTER_BRIDGE = {
     hub: 0x0ca54af8 /* shelter_bridge_hub_object */,
 } as const;
 
+/* stg05/rubble.c: the rocks a rubble entry picks from by its scl.z (the first when it names none), and
+ * what the task adds to the entry's own scale */
+export const SA_RUBBLE = [0x0ca5ee74, 0x0ca5f0dc, 0x0ca5f350, 0x0ca5f574, 0x0ca5f77c, 0x0ca5f93c] as const;
+const RUBBLE_BASE_SCALE = 0.2;
+const rubbleOf = (e: SetEntry): number => SA_RUBBLE[Math.trunc(e.scl[2])] ?? SA_RUBBLE[0];
+/* stg05/scaffold.c: a scaffold's size over its entry's scale */
+const SCAFFOLD_BASE_SCALE = 1;
+/* stg05/rock_pillar.c's PILLAR_SCALE */
+const PILLAR_SCALE = 0.1;
+const alike = (s: number): Vec3 => ({ x: s, y: s, z: s });
+
+/* An object with its children, turned as its entry is */
+const turned = (object: number, e: SetEntry, scl: Vec3 = UNIT): Piece => ({ object, pos: vec3(e.pos), ang: vec3(e.ang), scl });
+/* object/bridge.c: a rope bridge's own model, level but for its turn, as it hangs before anyone treads on it */
+const ropeBridge = (stage: number, step: number, model: number): PlacedPieces => ({ stage, step, pieces: (_, e) => [{ model, pos: vec3(e.pos), ang: about(e.ang[1]) }] });
+/* stg08/act_joins.c: posed by its object's own `pos` on the disc, the entry's ignored */
+const joinPiece = (mem: Memory, object: number): Piece => ({ object, pos: pointAt(mem, object + OBJECT_POS), ang: LEVEL });
+const actJoin = (step: number, object: number): PlacedPieces => ({ stage: ICE_CAP, step, pieces: mem => [joinPiece(mem, object)] });
+/* The two joins' objects, icecap.c also making the first by code in the act it leads into */
+const ICE_CAP_JOIN_1 = 0x0ca9ef08; /* icecap_act12_join_object */
+const ICE_CAP_JOIN_2 = 0x0ca9aa04; /* icecap_act23_join_object */
+/** The act Ice Cap's first join leads into, whose set files don't place it. */
+export const SA_ICE_CAP_JOINED = { stage: ICE_CAP, act: 1, object: ICE_CAP_JOIN_1 } as const;
+
+/** stg03/pit.c: a trapdoor, its top above its entry and its reach, both by its collision shape. */
+export const SA_PIT = { step: 0x0c906600 /* pit_step */, object: 0x0c9b0818 /* pit_object */, top: 2, reach: 60 } as const;
+const LEVEL_WITHIN = 0.5;
+/* Whether a trapdoor is the floor itself, level with a corner of the land beside it. Most lie below
+ * Amy's corridor and past its walls, to drop who falls through its holes: drawn, they'd widen it. */
+function isFloor(e: SetEntry, land: readonly LandPiece[]): boolean {
+    const [x, y, z] = e.pos;
+    return land.some(p => p.triangles.some(t => t.some(v => Math.abs(v.y - (y + SA_PIT.top)) < LEVEL_WITHIN && Math.hypot(v.x - x, v.z - z) < SA_PIT.reach)));
+}
+
+/* stg08's snow mounds, at the entry's own scale */
+const snowMount = (step: number, object: number): PlacedPieces => ({ stage: ICE_CAP, step, pieces: (_, e) => [turned(object, e, vec3(e.scl))] });
+
 export const SA_PLACED_PIECES: readonly PlacedPieces[] = [
+    { stage: TWINKLE_PARK, step: SA_PIT.step, pieces: (_, e, _act, land) => (isFloor(e, land()) ? [{ object: SA_PIT.object, pos: vec3(e.pos), ang: about(e.ang[1]) }] : []) },
+    /* stg05/rubble.c, scaffold.c, and rock_pillar.c's pillar where it lies once toppled */
+    { stage: RED_MOUNTAIN, step: 0x0c90fb40 /* rubble_step */, pieces: (_, e) => [turned(rubbleOf(e), e, { x: e.scl[0] + RUBBLE_BASE_SCALE, y: e.scl[1] + RUBBLE_BASE_SCALE, z: e.scl[0] + RUBBLE_BASE_SCALE })] },
+    { stage: RED_MOUNTAIN, step: 0x0c90fefa /* rubble_b_step */, pieces: (_, e) => [turned(rubbleOf(e), e, alike(e.scl[1] + RUBBLE_BASE_SCALE))] },
+    {
+        stage: RED_MOUNTAIN,
+        step: 0x0c90f500 /* scaffold_step */,
+        pieces: (mem, e) => [
+            {
+                model: modelOf(mem, 0x0ca82900 /* scaffold_object */),
+                pos: vec3(e.pos),
+                ang: about(e.ang[1]),
+                scl: { x: e.scl[0] + SCAFFOLD_BASE_SCALE, y: e.scl[1] + SCAFFOLD_BASE_SCALE, z: e.scl[2] + SCAFFOLD_BASE_SCALE },
+            },
+        ],
+    },
+    { stage: RED_MOUNTAIN, step: 0x0c910720 /* rock_pillar_step */, pieces: (_, e) => [turned(0x0ca3fb58 /* rock_pillar_world_object */, e, alike(PILLAR_SCALE))] },
+    ropeBridge(WINDY_VALLEY, 0x0c908e20 /* windy_rope_bridge_step */, 0x0c9c5cbc /* windy_rope_bridge_model */),
+    ropeBridge(WINDY_VALLEY, 0x0c90926a /* windy_sai_bridge_step */, 0x0c9c5cbc /* windy_rope_bridge_model */),
+    ropeBridge(RED_MOUNTAIN, 0x0c90f4a0 /* mountain_bridge_1_step */, 0x0ca7eda8 /* mountain_bridge_1_model */),
+    ropeBridge(RED_MOUNTAIN, 0x0c90f4ac /* mountain_bridge_2_step */, 0x0ca7fcfc /* mountain_bridge_2_model */),
+    ropeBridge(WINDY_VALLEY, 0x0c908e66 /* windy_falling_bridge_2_step */, 0x0c9c73a8 /* windy_rope_bridge_2_model */),
+    ropeBridge(ICE_CAP, 0x0c905a08 /* icecap_bridge_step */, 0x0ca536b4 /* icecap_bridge_1_model */),
+    actJoin(0x0c90d6e0 /* icecap_act23_join_step */, ICE_CAP_JOIN_2),
+    actJoin(0x0c90d8fa /* icecap_act12_join_step */, ICE_CAP_JOIN_1),
+    snowMount(0x0c90d4f2 /* snow_mount_a_step */, 0x0ca63dd4 /* snow_mount_a_object */),
+    snowMount(0x0c90d4f6 /* snow_mount_b_step */, 0x0ca64924 /* snow_mount_b_object */),
+    snowMount(0x0c90d4fa /* snow_mount_c_step */, 0x0ca654f0 /* snow_mount_c_object */),
+    snowMount(0x0c90d4fe /* snow_mount_d_step */, 0x0ca6604c /* snow_mount_d_object */),
     {
         stage: FINAL_EGG,
         step: SA_CONVEYOR.step,
@@ -232,12 +337,25 @@ const MAX_PLANKS = 1000;
 
 const posed = (mem: Memory, object: number, pos: Vec3, ang: Vec3): Triangle[] => collisionTriangles(mem, object, new Set(), { pos, ang, scl: UNIT });
 
+function actLand(mem: Memory, stage: number, act: number): LandPiece[] {
+    const table = landTableOf(mem, stage, act);
+    guard(table !== undefined, `stage ${stage} act ${act} has no land`);
+    return readLand(mem, table);
+}
+
+function pieceTriangles(mem: Memory, piece: Piece): Triangle[] {
+    const pose = { pos: piece.pos, ang: piece.ang, scl: piece.scl ?? UNIT };
+    return 'object' in piece ? collisionTriangles(mem, piece.object, new Set(), pose) : collisionModel(mem, piece.model, pose);
+}
+
 function turnOf({ turn }: GroundKind, [x, y, z]: SetEntry['ang']): Vec3 {
     switch (turn) {
         case 'xyz':
             return { x, y, z };
         case 'y':
             return { x: 0, y, z: 0 };
+        case 'xz':
+            return { x, y: 0, z };
         case 'none':
             return LEVEL;
     }
@@ -279,6 +397,8 @@ export function placedGround(mem: Memory, stage: number, act: number, files: Set
     const names = kinds.size + odd.size ? playedFiles(stage, act, files) : new Set<string>();
     const steps = names.size ? objectSteps(mem, stage, act) : [];
     const placed = new Set<string>();
+    let own: readonly LandPiece[] | undefined;
+    const land = () => (own ??= actLand(mem, stage, act));
     for (const name of names) {
         for (const e of readSet(files.read(name))) {
             const step = steps[e.kind] ?? 0;
@@ -288,9 +408,10 @@ export function placedGround(mem: Memory, stage: number, act: number, files: Set
             if ((!kind && !pieces) || placed.has(key)) continue;
             placed.add(key);
             if (kind) append(triangles, posed(mem, kind.object, vec3(e.pos), turnOf(kind, e.ang)));
-            for (const { model, pos, ang, scl } of pieces?.pieces(mem, e, act) ?? []) append(triangles, collisionModel(mem, model, { pos, ang, scl: scl ?? UNIT }));
+            for (const piece of pieces?.pieces(mem, e, act, land) ?? []) append(triangles, pieceTriangles(mem, piece));
         }
     }
     if (stage === SA_BRIDGE.stage && act === SA_BRIDGE.act) append(triangles, bridgeTriangles(mem));
+    if (stage === SA_ICE_CAP_JOINED.stage && act === SA_ICE_CAP_JOINED.act) append(triangles, pieceTriangles(mem, joinPiece(mem, SA_ICE_CAP_JOINED.object)));
     return triangles.length ? [{ flags: SA_SURFACE.solid, triangles }] : [];
 }
