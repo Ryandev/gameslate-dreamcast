@@ -114,9 +114,14 @@ is one drawing, without walls.
 Some ground isn't in an act's land: an object places it, from the act's set files or its code, and
 gives it to the game's collision (`world_add`). The map draws it where it stands at rest
 (`tools/placed.ts`): Emerald Coast's piers and the first act's floating bridge
-(`stg01/pier.c`, `bridge.c`), Sky Deck's walkways, towers and the sections of its second act's deck (`stg06/`), and Perfect Chaos's
-roads and buildings (`b_chaos7/road.c`, `building.c`). What the player or the boss breaks stays on
-the map.
+(`stg01/pier.c`, `bridge.c`), Sky Deck's walkways, towers and the sections of its second act's deck (`stg06/`),
+Final Egg's conveyor belts, lifts, swaying islands and the tubes you spin through (`stg10/`), Hot
+Shelter's turntable, lifts, bridge, islands, breaking floors and the gears that carry you over a
+gap (`stg12/`), and Perfect Chaos's roads and buildings (`b_chaos7/road.c`, `building.c`). What the
+player or the boss breaks stays on the map, and what moves is drawn where it starts. Left out: the
+block in Sky Deck's trench that only Tails' stage has (it would cover the others' path), and Hot
+Shelter's cargo train, pushed stairs and computers. Sonic's set files for Hot Shelter, which he
+never plays, are leftovers: no ground is drawn from them.
 
 The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
 facing where they face, while the game has a player in an act with land; not in an attract demo,
@@ -203,8 +208,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Speed Highway's roads under the buildings) is hidden by the one above it.
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
-- **Ground an object places** is drawn for Emerald Coast, Sky Deck and Perfect Chaos only; other
-  acts can still show a gap where the run crosses a moving platform or another object.
+- **Ground an object places** is drawn for Emerald Coast, Sky Deck, Final Egg, Hot Shelter and
+  Perfect Chaos only; other acts can still show a gap where the run crosses a moving platform or
+  another object. A lift, a gear or an island is drawn where it starts, not where it is now.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
   below.
 - **Upgrades taken (untested):** an upgrade's or lure's pin goes once its event flag is set. The

@@ -1,17 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { FakeRam } from '../../dreamcast/fixtures/fake-ninja.js';
+import { FakeRam, MESH } from '../../dreamcast/fixtures/fake-ninja.js';
 import { memoryOf, type Loaded, type Memory } from '../../dreamcast/memory.js';
 import type { Triangle } from '../../dreamcast/ninja.js';
 import { FAKE_BRIDGE, layBridge, objectAt } from '../fixtures/fake-lands.js';
 import { fakeSetFile, type FakeEntry } from '../fixtures/fake-sets.js';
 import { SA_STAGE_ACTS } from '../rooms.js';
 import { SA_SURFACE } from './lands.js';
-import { placedGround, SA_BRIDGE, SA_GROUND_KINDS } from './placed.js';
+import {
+    placedGround,
+    SA_BANJI,
+    SA_BREAK_FLOOR,
+    SA_BRIDGE,
+    SA_CONVEYOR,
+    SA_EGG_ELEVATOR,
+    SA_EGG_LIFT,
+    SA_GEAR_5,
+    SA_GROUND_KINDS,
+    SA_SHELTER_BRIDGE,
+    SA_SHELTER_ELEVATOR,
+    SA_SPIN_TUBES,
+} from './placed.js';
 import { SA_OBJECT_LISTS } from './sets.js';
 
 const QUARTER = 0x4000;
 const SIZE = 10;
 const OTHER_STEP = 0x8c123456;
+const FINAL_EGG = 10;
+const HOT_SHELTER = 12;
+/* a character who plays the stage: Hot Shelter isn't Sonic's */
+const playerOf = (stage: number) => (stage === HOT_SHELTER ? 'E' : 'S');
 
 /* An act's object list, apart from its module: the steps its kinds have */
 function listOf(stage: number, act: number, steps: readonly number[]): Loaded[] {
@@ -52,7 +69,7 @@ describe('placedGround', () => {
     }
 
     it.each(SA_GROUND_KINDS.map(k => [`0x${k.step.toString(16)}`, k] as const))('SA-05: stands the object of step %s on its entry, solid', (_, kind) => {
-        const files = filesOf({ [nameOf(kind.stage, 'S')]: [{ kind: 0, pos: [900, 900, 900] }, { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0] }] });
+        const files = filesOf({ [nameOf(kind.stage, playerOf(kind.stage))]: [{ kind: 0, pos: [900, 900, 900] }, { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0] }] });
         const land = placedGround(memWith(kind), kind.stage, act(kind.stage), files);
         expect(land.map(p => p.flags)).toEqual([SA_SURFACE.solid]);
         expect(box(land.flatMap(p => p.triangles))).toEqual({ x: [95, 105], y: [20, 20], z: [295, 305] });
@@ -60,7 +77,7 @@ describe('placedGround', () => {
 
     it.each(SA_GROUND_KINDS.map(k => [`0x${k.step.toString(16)}`, k.turn, k] as const))('SA-05: turns the object of step %s as its task does (%s)', (_, turn, kind) => {
         const at = (ang: [number, number, number]) =>
-            box(placedGround(memWith(kind), kind.stage, act(kind.stage), filesOf({ [nameOf(kind.stage, 'S')]: [{ kind: 1, pos: [0, 0, 0], ang }] })).flatMap(p => p.triangles));
+            box(placedGround(memWith(kind), kind.stage, act(kind.stage), filesOf({ [nameOf(kind.stage, playerOf(kind.stage))]: [{ kind: 1, pos: [0, 0, 0], ang }] })).flatMap(p => p.triangles));
         /* a turn of an eighth widens a square, whichever axis is level */
         expect(at([0, QUARTER / 2, 0]).x).toEqual(turn === 'none' ? [-5, 5] : [-7.07, 7.07]);
         /* tipped a quarter over, the floor stands on edge; a y-only object doesn't tip */
@@ -70,10 +87,11 @@ describe('placedGround', () => {
 
     it('SA-05: turns each object as its task does: about y alone, about all three, or not at all', () => {
         /* by step, from the tasks' sources (pier.c, connect_0.c and its kin, building.c; road.c,
-         * sky_deck.c's sky_deck_model_world; rane.c), apart from the table */
-        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00];
-        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e];
-        const none = [0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a, 0x0c90cbec];
+         * sky_deck.c's sky_deck_model_world; rane.c; stg10's and stg12's floating_island.c,
+         * turntable.c, handle_lift.c, box_hole.c and gear_1.c, gear_4.c and gear_6.c), apart from the table */
+        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910640, 0x0c9131a0, 0x0c908480];
+        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901ffc, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e];
+        const none = [0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a, 0x0c90cbec, 0x0c910a20, 0x0c907640, 0x0c9035e0, 0x0c9040e0, 0x0c904840];
         const steps = (turn: string) => SA_GROUND_KINDS.filter(k => k.turn === turn).map(k => k.step).sort();
         expect(steps('y')).toEqual(yOnly.sort());
         expect(steps('xyz')).toEqual(allThree.sort());
@@ -92,6 +110,209 @@ describe('placedGround', () => {
 
     it('SA-05: adds nothing to an act whose objects it knows no ground of, and reads nothing there', () => {
         expect(placedGround(memoryOf([]), 2, 0, filesOf({ 'SONICADV/SET0200S.BIN': [{ kind: 0, pos: [0, 0, 0] }] }))).toEqual([]);
+    });
+});
+
+describe('objects posed by more than their entry', () => {
+    /* the stage's module, its pieces written lowest address first, and one entry of the step */
+    const land = (o: { stage: number; act?: number; step: number; write: (ram: FakeRam) => void; entry?: Partial<FakeEntry>; more?: Partial<FakeEntry>; who?: string }) => {
+        const act = o.act ?? 0;
+        const ram = new FakeRam(0x0c900000, 0x300000);
+        o.write(ram);
+        const mem = memoryOf([{ name: 'module', origin: ram.origin, data: ram.data }, ...listOf(o.stage, act, [OTHER_STEP, o.step])]);
+        const name = `SONICADV/SET${o.stage}0${act}${o.who ?? playerOf(o.stage)}.BIN`;
+        const entry: FakeEntry = { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0], ...o.entry };
+        return placedGround(mem, o.stage, act, filesOf({ [name]: o.more ? [entry, { ...entry, ...o.more }] : [entry] })).flatMap(p => p.triangles);
+    };
+    /* an object with its floor off its centre, so how it's turned shows */
+    const offCentre = (ram: FakeRam, address: number, size: number) => {
+        ram.skipTo(address);
+        const object = ram.object({});
+        ram.u32(object + 4, ram.floor(20, 0, size, 0));
+    };
+    const floats = (ram: FakeRam, at: number, values: readonly number[]) => {
+        ram.skipTo(at);
+        const a = ram.alloc(values.length * 4);
+        values.forEach((v, i) => ram.f32(a + i * 4, v));
+    };
+
+    it.each([
+        [0, 2.5],
+        [0.8, 4],
+        [9, 10],
+    ])("SA-05: stretches Final Egg's conveyor belt along z by its scale %f, held to a half and to double", (scale, half) => {
+        const belt = (ang: [number, number, number]) =>
+            box(land({ stage: FINAL_EGG, step: SA_CONVEYOR.step, write: ram => objectAt(ram, SA_CONVEYOR.top, SIZE), entry: { scl: [7, 7, scale], ang } }));
+        expect(belt([0, 0, 0])).toEqual({ x: [95, 105], y: [20, 20], z: [300 - half, 300 + half] });
+        /* turned about y after the stretch, and not tipped */
+        expect(belt([21, QUARTER, 0])).toEqual({ x: [100 - half, 100 + half], y: [20, 20], z: [295, 305] });
+    });
+
+    it('SA-05: draws a piece placed twice once, and both where the kind, the turn or the scale differs', () => {
+        const belts = (more: Partial<FakeEntry>) =>
+            land({ stage: FINAL_EGG, step: SA_CONVEYOR.step, write: ram => objectAt(ram, SA_CONVEYOR.top, SIZE), entry: { scl: [0, 0, 0.5] }, more });
+        expect(belts({})).toHaveLength(2);
+        expect(box(belts({ scl: [0, 0, 2] })).z).toEqual([290, 310]);
+        expect(belts({ ang: [0, QUARTER, 0] })).toHaveLength(4);
+        /* another kind first in the same place doesn't stand in for it */
+        const after = land({ stage: FINAL_EGG, step: SA_CONVEYOR.step, write: ram => objectAt(ram, SA_CONVEYOR.top, SIZE), entry: { kind: 0 }, more: { kind: 1 } });
+        expect(after).toHaveLength(2);
+    });
+
+    it.each([0, 1, 2])("SA-05: stands Final Egg's lift at the top of act %i's shaft, by its own offset, not at its entry", act => {
+        const tops = [1000, 10, 2000, 3000, 30, 4000, 5000, 50, 6000];
+        const triangles = land({
+            stage: FINAL_EGG,
+            act,
+            step: SA_EGG_ELEVATOR.step,
+            write: ram => {
+                floats(ram, SA_EGG_ELEVATOR.tops, tops);
+                ram.skipTo(SA_EGG_ELEVATOR.car);
+                const car = ram.object({ pos: { x: 1, y: 2, z: 3 } });
+                /* off its centre, so half a turn shows */
+                ram.u32(car + 4, ram.floor(20, 0, SIZE, 0));
+            },
+            entry: { ang: [QUARTER, QUARTER / 2, QUARTER] },
+        });
+        const [x = 0, y = 0, z = 0] = tops.slice(act * 3);
+        expect(box(triangles)).toEqual({ x: [x + 1 - 25, x + 1 - 15], y: [y + 2, y + 2], z: [z + 3 - 5, z + 3 + 5] });
+    });
+
+    it("SA-05: turns Final Egg's falling lift by the code's own angle, whatever its entry says", () => {
+        const b = box(
+            land({
+                stage: FINAL_EGG,
+                step: SA_EGG_LIFT.step,
+                write: ram => offCentre(ram, SA_EGG_LIFT.floor, SIZE),
+                entry: { ang: [QUARTER, QUARTER / 2, QUARTER] },
+            }),
+        );
+        /* elevator2.c's FACING, apart from the table */
+        const turn = (-35899 * 2 * Math.PI) / 0x10000;
+        const [x, z] = [100 + 20 * Math.cos(turn), 300 - 20 * Math.sin(turn)];
+        expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(x, 1);
+        expect((b.z[0]! + b.z[1]!) / 2).toBeCloseTo(z, 1);
+        expect(b.y).toEqual([20, 20]);
+    });
+
+    it.each(SA_SPIN_TUBES)("SA-05: lays the lining of Final Egg's tube of step %i, turned about all three", (step, lining) => {
+        const at = (ang: [number, number, number]) =>
+            box(
+                land({
+                    stage: FINAL_EGG,
+                    step,
+                    /* a model, not an object: its points and meshset come after it */
+                    write: ram => {
+                        const scratch = new FakeRam(lining, 0x400);
+                        const model = scratch.floor(0, 0, SIZE, 0);
+                        ram.skipTo(lining - (model - lining));
+                        const placed = ram.floor(0, 0, SIZE, 0);
+                        expect(placed).toBe(lining);
+                    },
+                    entry: { ang },
+                }),
+            );
+        expect(at([0, 0, 0])).toEqual({ x: [95, 105], y: [20, 20], z: [295, 305] });
+        expect([at([QUARTER, 0, 0]).y, at([0, 0, QUARTER]).y, at([0, QUARTER / 2, 0]).x]).toEqual([
+            [15, 25],
+            [15, 25],
+            [92.93, 107.07],
+        ]);
+    });
+
+    it.each([
+        [7.5, 40],
+        [-7.5, 40],
+        [6.5, 10],
+        [0, 10],
+    ])("SA-05: lays Hot Shelter's breaking floor of scale %f by whether it's even, level", (scale, size) => {
+        const write = (ram: FakeRam) => {
+            objectAt(ram, SA_BREAK_FLOOR.objects[1], 40);
+            objectAt(ram, SA_BREAK_FLOOR.objects[0], 10);
+        };
+        const b = box(land({ stage: HOT_SHELTER, step: SA_BREAK_FLOOR.step, write, entry: { scl: [scale, 0, 0], ang: [QUARTER, QUARTER / 2, QUARTER] } }));
+        expect(b).toEqual({ x: [100 - size / 2, 100 + size / 2], y: [20, 20], z: [300 - size / 2, 300 + size / 2] });
+    });
+
+    it("SA-05: stands Hot Shelter's fifth gear half as large again across and up, not deeper, level", () => {
+        /* a slope, so its height shows */
+        const write = (ram: FakeRam) => {
+            ram.skipTo(SA_GEAR_5.gear);
+            const gear = ram.object({});
+            const points = [
+                { x: -4, y: 0, z: -2 },
+                { x: 4, y: 0, z: -2 },
+                { x: 0, y: 6, z: 2 },
+            ];
+            ram.u32(gear + 4, ram.model(points, [{ kind: MESH.tri, polys: [[0, 1, 2]] }]));
+        };
+        const b = box(land({ stage: HOT_SHELTER, step: SA_GEAR_5.step, write, entry: { ang: [0, QUARTER, 0], scl: [9, 9, 9] } }));
+        expect(b).toEqual({ x: [94, 106], y: [20, 29], z: [298, 302] });
+    });
+
+    it("SA-05: lays Hot Shelter's hung platform without its object's children, tipped about z alone", () => {
+        const at = (ang: [number, number, number]) =>
+            box(
+                land({
+                    stage: HOT_SHELTER,
+                    step: SA_BANJI.step,
+                    write: ram => {
+                        ram.skipTo(SA_BANJI.platform);
+                        const platform = ram.object({});
+                        ram.u32(platform + 4, ram.floor(0, 0, SIZE, 0));
+                        ram.u32(platform + 44, ram.object({ model: ram.floor(500, 500, SIZE, 0) }));
+                    },
+                    entry: { ang },
+                }),
+            );
+        expect(at([QUARTER, QUARTER / 2, 0])).toEqual({ x: [95, 105], y: [20, 20], z: [295, 305] });
+        expect(at([0, 0, QUARTER]).y).toEqual([15, 25]);
+    });
+
+    it.each([0, 1, 2])("SA-05: stands Hot Shelter's lift at the top of act %i's shaft, level, not at its entry", act => {
+        /* a top and a bottom an act */
+        const shafts = Array.from({ length: 18 }, (_, i) => 1000 + i * 100);
+        const triangles = land({
+            stage: HOT_SHELTER,
+            act,
+            step: SA_SHELTER_ELEVATOR.step,
+            write: ram => {
+                objectAt(ram, SA_SHELTER_ELEVATOR.car, SIZE);
+                floats(ram, SA_SHELTER_ELEVATOR.shafts, shafts);
+            },
+            entry: { ang: [QUARTER, QUARTER / 2, QUARTER] },
+        });
+        const [x = 0, y = 0, z = 0] = shafts.slice(act * 6);
+        expect(box(triangles)).toEqual({ x: [x - 5, x + 5], y: [y, y], z: [z - 5, z + 5] });
+    });
+
+    const shelterBridge = (ang: [number, number, number], who?: string) =>
+        land({
+            stage: HOT_SHELTER,
+            step: SA_SHELTER_BRIDGE.step,
+            write: ram => {
+                floats(ram, SA_SHELTER_BRIDGE.y, [60, -700, 50]);
+                offCentre(ram, SA_SHELTER_BRIDGE.walkway, 10);
+                offCentre(ram, SA_SHELTER_BRIDGE.hub, 30);
+                offCentre(ram, SA_SHELTER_BRIDGE.arm, 20);
+            },
+            entry: { ang },
+            who,
+        });
+
+    it("SA-05: lays Hot Shelter's bridge where its code says, the walkway out along the way it faces", () => {
+        const pieces = (ang: [number, number, number]) => {
+            const t = shelterBridge(ang);
+            return Array.from({ length: t.length / 2 }, (_, i) => box(t.slice(i * 2, i * 2 + 2)));
+        };
+        const square = (x: number, z: number, size: number) => ({ x: [x - size / 2, x + size / 2], y: [60, 60], z: [z - size / 2, z + size / 2] });
+        expect(pieces([7, 0, 0])).toEqual([square(20, -650, 10), square(20, -700, 20), square(20, -700, 30)]);
+        expect(pieces([0, QUARTER, 0])).toEqual([square(50, -720, 10), square(0, -720, 20), square(0, -720, 30)]);
+    });
+
+    it("SA-05: leaves out Sonic's file in a stage only others play (Hot Shelter)", () => {
+        expect(shelterBridge([0, 0, 0], 'A')).not.toHaveLength(0);
+        expect(shelterBridge([0, 0, 0], 'S')).toEqual([]);
     });
 });
 

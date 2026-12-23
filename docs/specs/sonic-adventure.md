@@ -31,7 +31,8 @@ are available too" (2026-12-20):
 - **SA-05** The cog builds a map of every place with land (each action stage, boss, field,
   mini-game and Chao garden) from the player's own US disc, on their PC: a layer per act or
   area (or per floor, SA-20), drawn from the act's land and the ground its objects place (Emerald Coast's piers and bridge,
-  Sky Deck's walkways, Perfect Chaos's roads and buildings; 2026-12-23), seen from above (the highest
+  Sky Deck's walkways, Final Egg's belts and lifts, Hot Shelter's gears, lifts and bridge, Perfect
+  Chaos's roads and buildings, each where it starts; 2026-12-23), seen from above (the highest
   floor at each spot that faces up, so no ceiling is drawn as ground, shaded by
   height, water under it). Nothing derived from the disc is committed. A place with no land
   (Sky Chase) gets no map and the build says so. (2026-12-20)

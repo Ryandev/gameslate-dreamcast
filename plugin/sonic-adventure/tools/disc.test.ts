@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
-import { collisionTriangles, type Triangle } from '../../dreamcast/ninja.js';
+import { collisionTriangles, type Triangle, type Vec3 } from '../../dreamcast/ninja.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_LAND_ACTS, SA_STAGE_ACTS } from '../rooms.js';
 import type { MapLandmark } from '@gameslate/sdk';
@@ -12,7 +12,7 @@ import { actPins, type SetFiles } from './pins.js';
 import { cellColumns, stackedLevels } from '../../map/raster.js';
 import { actFloors, HEADROOM, SA_FLOOR_ACTS } from './floors.js';
 import { groundOf } from './maps.js';
-import { placedGround, SA_BRIDGE, SA_GROUND_KINDS } from './placed.js';
+import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PLACED_PIECES } from './placed.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
@@ -218,6 +218,50 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         expect(near([x, z], land, 2 * end)).toBe(true);
         /* past the far end, a pier's section (not the bridge's own pieces) */
         expect(near([x + length, z], placed.filter(([px]) => px > x + length + end), 2 * end)).toBe(true);
+    });
+
+    it("SA-05: finds each object posed by more than its entry in a file its stage is played with, by the act's land or another", { timeout: BUILD_ALL_MS }, () => {
+        /* a constant read from the wrong place would put it far from anything; belts cross a void in
+         * a chain, each near the next, so another piece counts as well as the land */
+        const NEAR = 250;
+        const files = folderFiles(folder);
+        const met = new Set<number>();
+        for (const stage of new Set(SA_PLACED_PIECES.map(k => k.stage))) {
+            const mem = stageMemory(folder, stage);
+            const odd = new Set(SA_PLACED_PIECES.filter(k => k.stage === stage).map(k => k.step));
+            for (let act = 0; act < (SA_LAND_ACTS.get(stage) ?? 0); act++) {
+                const steps = objectSteps(mem, stage, act);
+                const table = landTableOf(mem, stage, act);
+                if (table === undefined) throw new Error(`stage ${stage} act ${act} has no land`);
+                const land = groundOf(readLand(mem, table)).flat();
+                const pieces: Array<{ step: number; ground: Vec3[] }> = [];
+                for (const name of new Set(setFilesOf(stage, act, p => files.has(p)))) {
+                    if (name === undefined) continue;
+                    const data = files.read(name);
+                    readSet(data).forEach((e, i) => {
+                        const step = steps[e.kind] ?? 0;
+                        if (!odd.has(step)) return;
+                        const one = new Uint8Array(64);
+                        one[0] = 1;
+                        one.set(data.subarray(32 + i * 32, 64 + i * 32), 32);
+                        const own = placedGround(mem, stage, act, { has: p => p === name, read: () => one }).flatMap(p => p.triangles);
+                        /* a file the game never plays the act with */
+                        if (own.length === 0) return;
+                        met.add(step);
+                        const what = `stage ${stage} act ${act} step 0x${step.toString(16)}`;
+                        const ground = groundOf([{ flags: SA_SURFACE.solid, triangles: own }]).flat();
+                        expect(ground.length, what).toBeGreaterThan(0);
+                        pieces.push({ step, ground });
+                    });
+                }
+                for (const piece of pieces) {
+                    const around = [land, ...pieces.filter(p => p !== piece).map(p => p.ground)].flat();
+                    const near = piece.ground.some(g => around.some(p => Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z) < NEAR));
+                    expect(near, `stage ${stage} act ${act} step 0x${piece.step.toString(16)}`).toBe(true);
+                }
+            }
+        }
+        expect([...met].sort()).toEqual(SA_PLACED_PIECES.map(k => k.step).sort());
     });
 
     it("SA-05: finds each kind of ground object placed in its stage, and ground facing up at each on its own", { timeout: BUILD_ALL_MS }, () => {

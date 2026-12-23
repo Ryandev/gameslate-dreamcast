@@ -183,6 +183,16 @@ const poseOf = (mem: Memory, node: number): Pose => ({
 const poseMatrix = ({ pos, ang, scl }: Pose): Matrix =>
     [translate(pos.x, pos.y, pos.z), rotateZ(ang.z), rotateY(ang.y), rotateX(ang.x), scale(scl.x, scl.y, scl.z)].reduce(multiply);
 
+/** One model's triangles where a task poses it, with no children: a task that copies only a model
+ * into the world. */
+export const collisionModel = (mem: Memory, model: number, pose: Pose): Triangle[] => modelTriangles(mem, model, poseMatrix(pose));
+
+/** The model an object draws. */
+export const modelOf = (mem: Memory, object: number): number => mem.u32(object + OBJECT.model);
+
+/** A point of an object, where its pose puts it. */
+export const posedPoint = (pose: Pose, p: Vec3): Vec3 => apply(poseMatrix(pose), p);
+
 /** The triangles the game collides with for one object: the root and its children (each child's siblings too), every node
  * placed by its position, turn and scale whatever its flags, hidden ones included; the root's own
  * siblings are other things, not this one. A model pointer in `placeholders` draws nothing. The

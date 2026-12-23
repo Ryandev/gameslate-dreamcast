@@ -1,9 +1,10 @@
 import { append } from '@gameslate/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
-import { collisionTriangles, type Triangle, type Vec3 } from '../../dreamcast/ninja.js';
+import { collisionModel, collisionTriangles, modelOf, posedPoint, type Triangle, type Vec3 } from '../../dreamcast/ninja.js';
+import { SA_STORY_CHARACTERS, storyStages } from '../progress.js';
 import { SA_SURFACE, type LandPiece } from './lands.js';
 import type { SetFiles } from './pins.js';
-import { objectSteps, readSet, setFilesOf, type SetEntry } from './sets.js';
+import { objectSteps, readSet, setFileName, setFilesOf, type SetEntry } from './sets.js';
 
 /*
  * The ground an act places rather than holds in its land: objects whose task puts a copy of a
@@ -11,6 +12,9 @@ import { objectSteps, readSet, setFilesOf, type SetEntry } from './sets.js';
  * from reshaped/sonic-adventure's modules, addresses from config/us/<module>/symbols.txt; what
  * each places and where is read from the disc.
  */
+
+const UNIT: Vec3 = { x: 1, y: 1, z: 1 };
+const LEVEL: Vec3 = { x: 0, y: 0, z: 0 };
 
 /** A kind of object the player stands on, by its step in the act's object list. */
 interface GroundKind {
@@ -24,6 +28,8 @@ interface GroundKind {
 
 const EMERALD_COAST = 1;
 const SKY_DECK = 6;
+const FINAL_EGG = 10;
+const HOT_SHELTER = 12;
 const PERFECT_CHAOS = 19;
 
 export const SA_GROUND_KINDS: readonly GroundKind[] = [
@@ -49,8 +55,10 @@ export const SA_GROUND_KINDS: readonly GroundKind[] = [
     { stage: SKY_DECK, step: 0x0c901fd2 /* rest_45_step */, object: 0x0ca77808 /* row 23 */, turn: 'xyz' },
     { stage: SKY_DECK, step: 0x0c902038 /* rest_9_step */, object: 0x0ca782a8 /* row 48 */, turn: 'xyz' },
     { stage: SKY_DECK, step: 0x0c901fe4 /* block_2_step */, object: 0x0ca31d70 /* row 26 */, turn: 'xyz' },
-    /* not cover_step or block_5_step (Tails' file), which stand high over the sections below: drawn,
-     * they would hide the deck under them */
+    /* a hood over the machinery beside Sonic's run, solid all round: its top is the ground there */
+    { stage: SKY_DECK, step: 0x0c901ffc /* cover_step */, object: 0x0ca358c4 /* row 30 */, turn: 'xyz' },
+    /* not block_5_step (row 29), of Tails' file alone: a solid block filling the trench the others
+     * run through, over ground every character's act has. Drawn, it would shade the trench as high */
     /* stg06/rane.c: the second act's deck, in sections, before some drop away; each stands unturned */
     { stage: SKY_DECK, step: 0x0c90c952 /* rane_a_step */, object: 0x0ca7a1b0 /* rane_a_world_object */, turn: 'none' },
     { stage: SKY_DECK, step: 0x0c90c9a4 /* rane_b_step */, object: 0x0ca31084 /* rane_b_object */, turn: 'none' },
@@ -65,10 +73,137 @@ export const SA_GROUND_KINDS: readonly GroundKind[] = [
     { stage: PERFECT_CHAOS, step: 0x0c91c97a /* chaos7_road_2_step */, object: 0x0c991554 /* road_2_ground_object */, turn: 'xyz' },
     { stage: PERFECT_CHAOS, step: 0x0c91c984 /* chaos7_road_3_step */, object: 0x0c9921d4 /* road_3_ground_object */, turn: 'xyz' },
     { stage: PERFECT_CHAOS, step: 0x0c91c98e /* chaos7_road_4_step */, object: 0x0c9928cc /* road_4_ground_object */, turn: 'xyz' },
+    /* stg10/floating_island.c: O Ukishima, an island that sways, about where it's placed */
+    { stage: FINAL_EGG, step: 0x0c910640 /* floating_island_step */, object: 0x0cad8000 /* floating_island_world_object */, turn: 'y' },
+    /* stg12/floating_island.c, turntable.c, handle_lift.c and box_hole.c: islands that bob, the big
+     * turntable, the lifts at the height they start from, and the floor round the box switches */
+    { stage: HOT_SHELTER, step: 0x0c910a20 /* floating_island_step */, object: 0x0ca0b224 /* floating_island_world_object */, turn: 'none' },
+    { stage: HOT_SHELTER, step: 0x0c907640 /* turntable_step */, object: 0x0ca24a50 /* turntable_object */, turn: 'none' },
+    { stage: HOT_SHELTER, step: 0x0c9131a0 /* handle_lift_step */, object: 0x0ca5af90 /* handle_lift_world_object */, turn: 'y' },
+    { stage: HOT_SHELTER, step: 0x0c908480 /* box_hole_step */, object: 0x0ca6e47c /* box_hole_world_object */, turn: 'y' },
+    /* stg12/gear_1.c, gear_4.c and gear_6.c: the gears on edge that carry the player over a gap,
+     * as they stand before they turn (gear_5.c's is stretched: SA_GEAR_5; no file places 2 or 3) */
+    { stage: HOT_SHELTER, step: 0x0c9035e0 /* gear_1_step */, object: 0x0ca59674 /* gear_1_world_object */, turn: 'none' },
+    { stage: HOT_SHELTER, step: 0x0c9040e0 /* gear_4_step */, object: 0x0ca55e04 /* gear_4_world_object */, turn: 'none' },
+    { stage: HOT_SHELTER, step: 0x0c904840 /* gear_6_step */, object: 0x0ca56a20 /* gear_6_world_object */, turn: 'none' },
     /* b_chaos7/building.c: O GRAY BLD, O BROWN BLD and O RED BLD, before Chaos blows them apart */
     { stage: PERFECT_CHAOS, step: 0x0c91bd9c /* chaos7_gray_building_step */, object: 0x0c99c57c /* gray_building_object */, turn: 'y' },
     { stage: PERFECT_CHAOS, step: 0x0c91bda6 /* chaos7_brown_building_step */, object: 0x0c9a0acc /* brown_building_object */, turn: 'y' },
     { stage: PERFECT_CHAOS, step: 0x0c91be00 /* chaos7_red_building_step */, object: 0x0c9a4cf4 /* red_building_object */, turn: 'y' },
+];
+
+/** One model a task puts in the collision world, and how it poses it. */
+interface Piece {
+    readonly model: number;
+    readonly pos: Vec3;
+    readonly ang: Vec3;
+    readonly scl?: Vec3;
+}
+/** A kind whose task does more than stand an object on its entry: it picks the model, stretches
+ * it, or puts it where the code says. */
+export interface PlacedPieces {
+    readonly stage: number;
+    readonly step: number;
+    pieces(mem: Memory, entry: SetEntry, act: number): readonly Piece[];
+}
+
+const vec3 = ([x, y, z]: readonly [number, number, number]): Vec3 => ({ x, y, z });
+const about = (y: number): Vec3 => ({ x: 0, y, z: 0 });
+const pointAt = (mem: Memory, at: number): Vec3 => ({ x: mem.f32(at), y: mem.f32(at + 4), z: mem.f32(at + 8) });
+
+/** stg10/conveyor_belt.c: O CONV_BELT's top, as long as its scl.z says, held to SCALE_MIN and
+ * SCALE_MAX. */
+export const SA_CONVEYOR = { step: 0x0c902520 /* conveyor_belt_step */, top: 0x0ca8bbec /* conveyor_belt_top_object */, shortest: 0.5, longest: 2 } as const;
+/** stg10/elevator1.c: O Elevator1 ignores its entry. Its car waits up the shaft, turned half
+ * about, at a place for each act that elevator1_step's own constants hold, a point each. Its model stands off by its world object's pos. */
+export const SA_EGG_ELEVATOR = { step: 0x0c911420 /* elevator1_step */, car: 0x0cae1ec4 /* elevator1_world_object */, pos: 8, tops: 0x0c911578, turn: 0x8000 } as const;
+/** stg10/elevator2.c: O Elevator2's floor, before it goes down, faces FACING. */
+export const SA_EGG_LIFT = { step: 0x0c911ce0 /* elevator2_step */, floor: 0x0cae7168 /* elevator2_world_object */, facing: -35899 } as const;
+/** stg10/spin_tube_big.c, _medium.c and _small.c: the lining the player runs in. */
+export const SA_SPIN_TUBES: ReadonlyArray<readonly [step: number, lining: number]> = [
+    [0x0c9055a0 /* spin_tube_big_step */, 0x0caa8830 /* spin_tube_big_lining_model */],
+    [0x0c905980 /* spin_tube_medium_step */, 0x0caa9150 /* spin_tube_medium_lining_model */],
+    [0x0c905d60 /* spin_tube_small_step */, 0x0caa98ac /* spin_tube_small_lining_model */],
+];
+/** stg12/hiyoko_floor.c: O HIYOKOYUKA, a floor before it's broken: the first or the second object
+ * by whether scl.x, whole and unsigned, is even. */
+export const SA_BREAK_FLOOR = { step: 0x0c90d0e0 /* hiyoko_floor_start */, objects: [0x0ca275c8 /* hiyoko_floor_0_object */, 0x0ca268dc /* hiyoko_floor_1_object */] } as const;
+/** stg12/gear_5.c: gear_4's world object, wider and higher by its SCALE, level. */
+export const SA_GEAR_5 = { step: 0x0c904480 /* gear_5_step */, gear: 0x0ca55e04 /* gear_4_world_object */, scl: { x: 1.5, y: 1.5, z: 1 } } as const;
+/** stg12/banji.c: the platform alone (its object's children stay out), tipped about z. */
+export const SA_BANJI = { step: 0x0c905340 /* banji_step */, platform: 0x0ca62c68 /* banji_platform_object */ } as const;
+/** stg12/elevator.c: the car at the top of its act's shaft (shelter_elevator_shafts: a top and a
+ * bottom each), level, wherever its entry says. */
+export const SA_SHELTER_ELEVATOR = {
+    step: 0x0c901ee0 /* shelter_elevator_step */,
+    car: 0x0ca551e8 /* shelter_elevator_world_object */,
+    shafts: 0x0ca8a9c8 /* shelter_elevator_shafts */,
+    shaftBytes: 24,
+} as const;
+/** stg12/bridge.c: O BRIDGE at its first stop: a hub, an arm over it, and a walkway out along
+ * the arm by REACH_FIRST, where the code's constants say (its x is 0). */
+export const SA_SHELTER_BRIDGE = {
+    step: 0x0c902400 /* shelter_bridge_step */,
+    y: 0x0c9028d4,
+    z: 0x0c9028d8,
+    reach: 0x0c9028dc,
+    walkway: 0x0ca2f074 /* shelter_bridge_object */,
+    arm: 0x0ca54db0 /* shelter_bridge_arm_object */,
+    hub: 0x0ca54af8 /* shelter_bridge_hub_object */,
+} as const;
+
+export const SA_PLACED_PIECES: readonly PlacedPieces[] = [
+    {
+        stage: FINAL_EGG,
+        step: SA_CONVEYOR.step,
+        pieces: (mem, e) => [
+            {
+                model: modelOf(mem, SA_CONVEYOR.top),
+                pos: vec3(e.pos),
+                ang: about(e.ang[1]),
+                scl: { x: 1, y: 1, z: Math.min(SA_CONVEYOR.longest, Math.max(SA_CONVEYOR.shortest, e.scl[2])) },
+            },
+        ],
+    },
+    {
+        stage: FINAL_EGG,
+        step: SA_EGG_ELEVATOR.step,
+        pieces: (mem, _, act) => {
+            const top = pointAt(mem, SA_EGG_ELEVATOR.tops + act * 12);
+            const off = pointAt(mem, SA_EGG_ELEVATOR.car + SA_EGG_ELEVATOR.pos);
+            return [{ model: modelOf(mem, SA_EGG_ELEVATOR.car), pos: { x: top.x + off.x, y: top.y + off.y, z: top.z + off.z }, ang: about(SA_EGG_ELEVATOR.turn) }];
+        },
+    },
+    { stage: FINAL_EGG, step: SA_EGG_LIFT.step, pieces: (mem, e) => [{ model: modelOf(mem, SA_EGG_LIFT.floor), pos: vec3(e.pos), ang: about(SA_EGG_LIFT.facing) }] },
+    ...SA_SPIN_TUBES.map(([step, lining]): PlacedPieces => ({ stage: FINAL_EGG, step, pieces: (_, e) => [{ model: lining, pos: vec3(e.pos), ang: vec3(e.ang) }] })),
+    {
+        stage: HOT_SHELTER,
+        step: SA_BREAK_FLOOR.step,
+        pieces: (mem, e) => [{ model: modelOf(mem, SA_BREAK_FLOOR.objects[Math.trunc(Math.abs(e.scl[0])) % 2 === 0 ? 0 : 1]), pos: vec3(e.pos), ang: LEVEL }],
+    },
+    { stage: HOT_SHELTER, step: SA_GEAR_5.step, pieces: (mem, e) => [{ model: modelOf(mem, SA_GEAR_5.gear), pos: vec3(e.pos), ang: LEVEL, scl: SA_GEAR_5.scl }] },
+    { stage: HOT_SHELTER, step: SA_BANJI.step, pieces: (mem, e) => [{ model: modelOf(mem, SA_BANJI.platform), pos: vec3(e.pos), ang: { x: 0, y: 0, z: e.ang[2] } }] },
+    {
+        stage: HOT_SHELTER,
+        step: SA_SHELTER_ELEVATOR.step,
+        pieces: (mem, _, act) => [
+            { model: modelOf(mem, SA_SHELTER_ELEVATOR.car), pos: pointAt(mem, SA_SHELTER_ELEVATOR.shafts + act * SA_SHELTER_ELEVATOR.shaftBytes), ang: LEVEL },
+        ],
+    },
+    {
+        stage: HOT_SHELTER,
+        step: SA_SHELTER_BRIDGE.step,
+        pieces: (mem, e) => {
+            const pos = { x: 0, y: mem.f32(SA_SHELTER_BRIDGE.y), z: mem.f32(SA_SHELTER_BRIDGE.z) };
+            const ang = about(e.ang[1]);
+            const out = posedPoint({ pos, ang, scl: UNIT }, { x: 0, y: 0, z: mem.f32(SA_SHELTER_BRIDGE.reach) });
+            return [
+                { model: modelOf(mem, SA_SHELTER_BRIDGE.walkway), pos: out, ang },
+                { model: modelOf(mem, SA_SHELTER_BRIDGE.arm), pos, ang },
+                { model: modelOf(mem, SA_SHELTER_BRIDGE.hub), pos, ang },
+            ];
+        },
+    },
 ];
 
 /* stg01/bridge.c: Emerald Coast's first act has one floating bridge, which its code makes
@@ -94,9 +229,6 @@ const SEA_LEVEL = -1.5;
 const PLANK_Y = SEA_LEVEL - 1 + 9.5;
 /** More planks than the bridge has: constants read from the wrong place. */
 const MAX_PLANKS = 1000;
-
-const UNIT: Vec3 = { x: 1, y: 1, z: 1 };
-const LEVEL: Vec3 = { x: 0, y: 0, z: 0 };
 
 const posed = (mem: Memory, object: number, pos: Vec3, ang: Vec3): Triangle[] => collisionTriangles(mem, object, new Set(), { pos, ang, scl: UNIT });
 
@@ -126,23 +258,37 @@ function bridgeTriangles(mem: Memory): Triangle[] {
     ];
 }
 
+/* the stages someone's story plays, and Sonic's */
+const STORY_STAGES = new Set(SA_STORY_CHARACTERS.flatMap(storyStages));
+const SONIC_STAGES = new Set(storyStages('sonic'));
+
+/** The set files the game plays an act with, each once. Sonic's is left out of a stage others play
+ * and he doesn't (Hot Shelter): a leftover, its objects not where the act's are. */
+function playedFiles(stage: number, act: number, files: SetFiles): Set<string> {
+    const leftover = STORY_STAGES.has(stage) && !SONIC_STAGES.has(stage) ? setFileName(stage, act, 'S') : undefined;
+    return new Set(setFilesOf(stage, act, p => files.has(p)).filter(f => f !== undefined).filter(f => f !== leftover));
+}
+
 /** The ground an act's objects add to its land, each placed as its task poses it at rest. An
  * object several characters' files place is there once. No act here has a last-story file of its
  * own (lastStoryFileOf; tools/disc.test.ts checks), so the characters' files are all there is. */
 export function placedGround(mem: Memory, stage: number, act: number, files: SetFiles): LandPiece[] {
     const triangles: Triangle[] = [];
     const kinds = new Map(SA_GROUND_KINDS.filter(k => k.stage === stage).map(k => [k.step, k]));
-    const names = new Set(kinds.size ? setFilesOf(stage, act, p => files.has(p)).filter(f => f !== undefined) : []);
+    const odd = new Map(SA_PLACED_PIECES.filter(k => k.stage === stage).map(k => [k.step, k]));
+    const names = kinds.size + odd.size ? playedFiles(stage, act, files) : new Set<string>();
     const steps = names.size ? objectSteps(mem, stage, act) : [];
     const placed = new Set<string>();
     for (const name of names) {
         for (const e of readSet(files.read(name))) {
-            const kind = kinds.get(steps[e.kind] ?? 0);
-            const key = JSON.stringify([e.kind, e.pos, e.ang]);
-            if (!kind || placed.has(key)) continue;
+            const step = steps[e.kind] ?? 0;
+            const [kind, pieces] = [kinds.get(step), odd.get(step)];
+            /* a scale counts only where it shapes the ground */
+            const key = JSON.stringify([e.kind, e.pos, e.ang, pieces && e.scl]);
+            if ((!kind && !pieces) || placed.has(key)) continue;
             placed.add(key);
-            const [x, y, z] = e.pos;
-            append(triangles, posed(mem, kind.object, { x, y, z }, turnOf(kind, e.ang)));
+            if (kind) append(triangles, posed(mem, kind.object, vec3(e.pos), turnOf(kind, e.ang)));
+            for (const { model, pos, ang, scl } of pieces?.pieces(mem, e, act) ?? []) append(triangles, collisionModel(mem, model, { pos, ang, scl: scl ?? UNIT }));
         }
     }
     if (stage === SA_BRIDGE.stage && act === SA_BRIDGE.act) append(triangles, bridgeTriangles(mem));
