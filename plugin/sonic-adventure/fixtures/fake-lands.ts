@@ -1,6 +1,7 @@
 import { FakeRam, prsLiterals } from '../../dreamcast/fixtures/fake-ninja.js';
 import { SA_STAGE_ACTS } from '../rooms.js';
 import { SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT, SA_SURFACE, SA_WORLD_LANDS } from '../tools/lands.js';
+import { SA_BRIDGE, SA_GROUND_KINDS } from '../tools/placed.js';
 import { SA_OBJECT_LISTS } from '../tools/sets.js';
 import { SA_MISSION_TIMES } from '../tools/targets.js';
 import { fakeSetFile, type FakeEntry } from './fake-sets.js';
@@ -43,6 +44,28 @@ function landTable(ram: FakeRam, floors: readonly FakeFloor[]): number {
     return table;
 }
 
+/** An object at the address the code knows it by, its model a flat square floor. */
+export function objectAt(ram: FakeRam, address: number, size: number): void {
+    ram.skipTo(address);
+    const object = ram.object({});
+    ram.u32(object + 4, ram.floor(0, 0, size, 0));
+}
+
+/** Emerald Coast's bridge, as its code holds it: made-up numbers, three planks. */
+export const FAKE_BRIDGE = { x: 1000, z: 300, length: 100, firstPlank: 30, plankStep: 20, endSize: 40, plankSize: 20 } as const;
+export function layBridge(ram: FakeRam): void {
+    for (const k of ['x', 'z', 'length', 'firstPlank', 'plankStep'] as const) {
+        ram.skipTo(SA_BRIDGE[k]);
+        ram.f32(ram.alloc(4), FAKE_BRIDGE[k]);
+    }
+    objectAt(ram, SA_BRIDGE.end, FAKE_BRIDGE.endSize);
+    objectAt(ram, SA_BRIDGE.plank, FAKE_BRIDGE.plankSize);
+}
+/* Emerald Coast's module, big enough to hold the bridge's objects and the pier's */
+const BEACH_BYTES = 0x180000;
+/** the side of Emerald Coast's hand-made pier section */
+export const FAKE_PIER_SIZE = 60;
+
 /** The disc's files for these stages' acts, and `mission_times` as the test gives it, its ints in
  * the table's order (made-up values; all 0 when it gives none). */
 export function fakeSaFiles(
@@ -58,7 +81,7 @@ export function fakeSaFiles(
     for (const [stage, acts] of stages) {
         const module = SA_LAND_MODULES.get(stage);
         if (!module) throw new Error(`stage ${stage} has no module`);
-        const ram = modules.get(module.file) ?? new FakeRam(0x80000000 | module.origin);
+        const ram = modules.get(module.file) ?? new FakeRam(0x80000000 | module.origin, stage === SA_BRIDGE.stage ? BEACH_BYTES : undefined);
         modules.set(module.file, ram);
         acts.forEach((act, i) => {
             const shared = typeof act === 'number' ? { stage, act } : Array.isArray(act) ? undefined : act;
@@ -80,6 +103,12 @@ export function fakeSaFiles(
         ram.u32(list + 4, kinds);
         boot.u32(SA_OBJECT_LISTS + (stage * SA_STAGE_ACTS + act) * 4, list);
         for (const [name, entries] of Object.entries(files)) setFiles[name] = fakeSetFile(entries);
+    }
+    const beach = stages.has(SA_BRIDGE.stage) ? modules.get(SA_LAND_MODULES.get(SA_BRIDGE.stage)?.file ?? '') : undefined;
+    const pier = SA_GROUND_KINDS.find(k => k.stage === SA_BRIDGE.stage);
+    if (beach && pier) {
+        layBridge(beach);
+        objectAt(beach, pier.object, FAKE_PIER_SIZE);
     }
     return {
         ...setFiles,

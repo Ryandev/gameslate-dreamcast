@@ -6,7 +6,12 @@ export const MESH = { tri: 0x0000, quad: 0x4000, ngon: 0x8000, strip: 0xc000 } a
 /* a meshset's material id, in type_matId's low bits: any but 0, so a test sees it masked off */
 const MATERIAL = 0x0123;
 const TRIMESH_END = 0x8000;
+/* NJS_MATERIAL's size, and where its flags are */
+const MATERIAL_BYTES = 20;
+const MATERIAL_FLAGS = 16;
 export const EVAL = { unitPos: 1, unitAng: 2, unitScl: 4, hide: 8, break: 0x10, zxy: 0x20 } as const;
+
+const PHYSICAL = 0x1fffffff;
 
 /** RAM being written from `origin` up, each piece placed after the last. */
 export class FakeRam {
@@ -23,6 +28,12 @@ export class FakeRam {
     get data(): Uint8Array {
         return this.buf.slice(0, Math.max(this.next, 4));
     }
+    /** moves on to an address, for what the code finds by it */
+    skipTo(address: number): void {
+        const at = (address & PHYSICAL) - (this.origin & PHYSICAL);
+        if (at < this.next) throw new Error(`0x${address.toString(16)} is already written`);
+        this.next = at;
+    }
     /** room for n bytes, 4-aligned: its address */
     alloc(n: number): number {
         const at = this.next;
@@ -37,16 +48,20 @@ export class FakeRam {
     f32 = (a: number, v: number) => this.view.setFloat32(this.at(a), v, true);
 
     /** an NJS_MODEL: its points and meshsets, each a kind and its polygons' indices (a strip's
-     * or N-gon's polygon written with its count first) */
-    model(points: readonly Vec3[], meshsets: ReadonlyArray<{ kind: number; material?: number; polys: ReadonlyArray<readonly number[]> }>): number {
+     * or N-gon's polygon written with its count first, and NJD_TRIMESH_END where `reversed`
+     * says so for that polygon); and its materials, by their flags, where it has any */
+    model(
+        points: readonly Vec3[],
+        meshsets: ReadonlyArray<{ kind: number; material?: number; polys: ReadonlyArray<readonly number[]>; reversed?: readonly boolean[] }>,
+        materials: readonly number[] = [],
+    ): number {
         const pts = this.alloc(points.length * 12);
         points.forEach((p, i) => [p.x, p.y, p.z].forEach((v, k) => this.f32(pts + i * 12 + k * 4, v)));
         const sets = this.alloc(meshsets.length * 24);
         meshsets.forEach((s, i) => {
             const counted = s.kind === MESH.ngon || s.kind === MESH.strip;
-            /* the last strip's count carries NJD_TRIMESH_END, as the game's do */
             const words = s.polys.flatMap((p, k) =>
-                counted ? [p.length | (k === s.polys.length - 1 ? TRIMESH_END : 0), ...p] : [...p],
+                counted ? [p.length | (s.reversed?.[k] ? TRIMESH_END : 0), ...p] : [...p],
             );
             const meshes = this.alloc(words.length * 2);
             words.forEach((w, k) => this.u16(meshes + k * 2, w));
@@ -54,10 +69,13 @@ export class FakeRam {
             this.u16(sets + i * 24 + 2, s.polys.length);
             this.u32(sets + i * 24 + 4, meshes);
         });
+        const mats = materials.length ? this.alloc(materials.length * MATERIAL_BYTES) : 0;
+        materials.forEach((flags, i) => this.u32(mats + i * MATERIAL_BYTES + MATERIAL_FLAGS, flags));
         const model = this.alloc(40);
         this.u32(model, pts);
         this.s32(model + 8, points.length);
         this.u32(model + 12, sets);
+        this.u32(model + 16, mats);
         this.u16(model + 20, meshsets.length);
         return model;
     }
@@ -78,7 +96,7 @@ export class FakeRam {
         return n;
     }
 
-    /** a flat square floor of side `size` at height y, centred on (x, z), as one quad */
+    /** a flat square floor of side `size` at height y, centred on (x, z), as one quad facing up */
     floor(x: number, z: number, size: number, y: number): number {
         const h = size / 2;
         return this.model(
@@ -88,7 +106,7 @@ export class FakeRam {
                 { x: x - h, y, z: z + h },
                 { x: x + h, y, z: z + h },
             ],
-            [{ kind: MESH.quad, polys: [[0, 1, 2, 3]] }],
+            [{ kind: MESH.quad, polys: [[0, 2, 1, 3]] }],
         );
     }
 }

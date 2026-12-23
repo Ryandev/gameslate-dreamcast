@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { cellKey } from '../../map/raster.js';
-import { actLayer, actMap, bandsByRank, clipToExtent, despeckle, fillPinholes, GROUND_SHADES, groundOf, HEADING_OFFSET_DEG, HEADING_SIGN, WATER } from './maps.js';
+import { waterOf, actLayer, actMap, bandsByRank, clipToExtent, despeckle, fillPinholes, GROUND_SHADES, groundOf, HEADING_OFFSET_DEG, HEADING_SIGN, WATER } from './maps.js';
 import { SA_SURFACE } from './lands.js';
 
 const p = (x: number, y: number, z: number) => ({ x, y, z });
-const flat = [p(0, 0, 0), p(10, 0, 0), p(0, 0, 10)] as const;
+const flat = [p(0, 0, 0), p(0, 0, 10), p(10, 0, 0)] as const;
+const ceiling = [p(0, 50, 0), p(10, 50, 0), p(0, 50, 10)] as const;
 const wall = [p(0, 0, 0), p(10, 0, 0), p(0, 10, 0)] as const;
 const sorted = (s: ReadonlySet<number>) => [...s].sort((a, b) => a - b);
 
 describe('groundOf', () => {
     it('keeps the floors of solid land: not its walls, not what only draws', () => {
         expect(groundOf([{ flags: SA_SURFACE.solid, triangles: [flat, wall] }, { flags: SA_SURFACE.drawn, triangles: [flat] }])).toEqual([flat]);
+    });
+
+    it("SA-05: leaves out a ceiling, whose front faces down: it isn't ground, and would cover the ground under it", () => {
+        expect(groundOf([{ flags: SA_SURFACE.solid, triangles: [ceiling, flat] }])).toEqual([flat]);
+    });
+});
+
+describe('waterOf', () => {
+    it('SA-05: takes a surface facing either way: water is drawn, not stood on', () => {
+        expect(waterOf([{ flags: SA_SURFACE.water, triangles: [ceiling, flat, wall] }])).toEqual([ceiling, flat]);
     });
 });
 

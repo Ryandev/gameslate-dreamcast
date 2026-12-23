@@ -21,16 +21,20 @@ export type Triangle = readonly [Vec3, Vec3, Vec3];
 /* NJS_OBJECT: evalflags, model, pos[3], ang[3], scl[3], child, sibling */
 const OBJECT = { evalflags: 0, model: 4, pos: 8, ang: 20, scl: 32, child: 44, sibling: 48 } as const;
 /* NJS_MODEL: points, normals, nbPoint, meshsets, mats, nbMeshset (Uint16), nbMat */
-const MODEL = { points: 0, nbPoint: 8, meshsets: 12, nbMeshset: 20 } as const;
+const MODEL = { points: 0, nbPoint: 8, meshsets: 12, mats: 16, nbMeshset: 20 } as const;
 /* NJS_MESHSET: type_matId (Uint16), nbMesh (Uint16), meshes, attrs, normals, vertcolor, vertuv */
 const MESHSET = { typeMat: 0, nbMesh: 2, meshes: 4, bytes: 24 } as const;
-
+/* NJS_MATERIAL: diffuse, specular, exponent, attr_texId, attrflags */
+const MATERIAL = { attrflags: 16, bytes: 20 } as const;
+/* ninja.h's NJD_FLAG_DOUBLE_SIDE: the game collides with both faces */
+const DOUBLE_SIDE = 0x00800000;
 
 const MESHSET_MASK = 0xc000;
 const MESHSET_3 = 0x0000;
 const MESHSET_4 = 0x4000;
-/* polygon.c's strip count: the top bit (NJD_TRIMESH_END) is the only flag */
+/* polygon.c's strip count, and NJD_TRIMESH_END: the strip's first triangle winds the other way */
 const STRIP_COUNT = 0x7fff;
+const STRIP_REVERSED = 0x8000;
 
 /** A tree deeper or wider than any model has: a node that is its own child or sibling loops. */
 const MAX_DEPTH = 64;
@@ -88,8 +92,10 @@ export function rotateZ(angle: number): Matrix {
     return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0];
 }
 
-/** The polygons of one meshset, as triangles of point indices: a quad is two, an N-gon and a
- * strip each a run of consecutive triples (polygon.c's strip_next takes NJD_MESHSET_N as a strip). */
+/** The polygons of one meshset, as triangles of point indices, each wound as the game collides
+ * with it (its front is the side (b - a) × (c - a) points to): a quad is two, an N-gon and a strip
+ * each a run of consecutive triples, every other one turned (polygon.c's mesh_add_model and
+ * strip_next, which takes NJD_MESHSET_N as a strip). */
 function meshsetTriangles(mem: Memory, meshset: number, nbPoint: number): Array<[number, number, number]> {
     const kind = mem.u16(meshset + MESHSET.typeMat) & MESHSET_MASK;
     const count = mem.u16(meshset + MESHSET.nbMesh);
@@ -111,19 +117,29 @@ function meshsetTriangles(mem: Memory, meshset: number, nbPoint: number): Array<
             const header = mem.u16(at);
             at += 2;
             const points = header & STRIP_COUNT;
+            const reversed = header & STRIP_REVERSED ? 1 : 0;
             const run: number[] = [];
             for (let k = 0; k < points; k++) run.push(index());
             for (let k = 2; k < run.length; k++) {
                 const [p, q, r] = [run[k - 2], run[k - 1], run[k]];
                 if (p === undefined || q === undefined || r === undefined) throw new Error('a polygon ran short');
-                out.push([p, q, r]);
+                out.push((k + reversed) % 2 === 0 ? [p, q, r] : [p, r, q]);
             }
         }
     }
     return out;
 }
 
-/** A model's triangles, placed by the matrix. */
+/** Whether a meshset's material is two-sided; a model with no materials has none (mesh_add_model). */
+function twoSided(mem: Memory, model: number, meshset: number): boolean {
+    const mats = mem.u32(model + MODEL.mats);
+    if (mats === 0) return false;
+    const mat = mem.u16(meshset + MESHSET.typeMat) & ~MESHSET_MASK;
+    return (mem.u32(mats + mat * MATERIAL.bytes + MATERIAL.attrflags) & DOUBLE_SIDE) !== 0;
+}
+
+/** A model's triangles, placed by the matrix, each wound with its front the side the game
+ * collides with; a two-sided one is there both ways. */
 export function modelTriangles(mem: Memory, model: number, m: Matrix): Triangle[] {
     const nbPoint = mem.s32(model + MODEL.nbPoint);
     if (nbPoint < 0 || nbPoint > MAX_POINTS) throw new Error(`a model at 0x${model.toString(16)} with ${nbPoint} points`);
@@ -137,30 +153,56 @@ export function modelTriangles(mem: Memory, model: number, m: Matrix): Triangle[
     const nbMeshset = mem.u16(model + MODEL.nbMeshset);
     const out: Triangle[] = [];
     for (let s = 0; s < nbMeshset; s++) {
-        for (const [a, b, c] of meshsetTriangles(mem, meshsets + s * MESHSET.bytes, nbPoint)) {
+        const meshset = meshsets + s * MESHSET.bytes;
+        const both = twoSided(mem, model, meshset);
+        for (const [a, b, c] of meshsetTriangles(mem, meshset, nbPoint)) {
             const [pa, pb, pc] = [points[a], points[b], points[c]];
-            if (pa && pb && pc) out.push([pa, pb, pc]);
+            if (!pa || !pb || !pc) continue;
+            out.push([pa, pb, pc]);
+            if (both) out.push([pa, pc, pb]);
         }
     }
     return out;
 }
 
-/** The triangles the game collides with for one land entry's object: the root and its children (each child's siblings too), every node
+/** Where a node stands in its parent: moved, turned (0x10000 a turn) and scaled. */
+export interface Pose {
+    readonly pos: Vec3;
+    readonly ang: Vec3;
+    readonly scl: Vec3;
+}
+
+const vec = (read: (at: number) => number, at: number): Vec3 => ({ x: read(at), y: read(at + 4), z: read(at + 8) });
+
+const poseOf = (mem: Memory, node: number): Pose => ({
+    pos: vec(a => mem.f32(a), node + OBJECT.pos),
+    ang: vec(a => mem.s32(a), node + OBJECT.ang),
+    scl: vec(a => mem.f32(a), node + OBJECT.scl),
+});
+
+const poseMatrix = ({ pos, ang, scl }: Pose): Matrix =>
+    [translate(pos.x, pos.y, pos.z), rotateZ(ang.z), rotateY(ang.y), rotateX(ang.x), scale(scl.x, scl.y, scl.z)].reduce(multiply);
+
+/** The triangles the game collides with for one object: the root and its children (each child's siblings too), every node
  * placed by its position, turn and scale whatever its flags, hidden ones included; the root's own
- * siblings are other things, not this entry. A model pointer in `placeholders` draws nothing. */
-export function collisionTriangles(mem: Memory, root: number, placeholders: ReadonlySet<number> = new Set()): Triangle[] {
+ * siblings are other things, not this one. A model pointer in `placeholders` draws nothing. The
+ * root stands where it says, or at `rootPose`, as a task that copies a model into the world poses
+ * its copy. */
+export function collisionTriangles(
+    mem: Memory,
+    root: number,
+    placeholders: ReadonlySet<number> = new Set(),
+    rootPose: Pose = poseOf(mem, root),
+): Triangle[] {
     const out: Triangle[] = [];
     let nodes = 0;
-    const add = (node: number, parent: Matrix, depth: number) => {
+    const add = (node: number, pose: Pose, parent: Matrix, depth: number) => {
         if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw new Error(`a model tree that loops at 0x${node.toString(16)}`);
-        const [ax, ay, az] = [mem.s32(node + OBJECT.ang), mem.s32(node + OBJECT.ang + 4), mem.s32(node + OBJECT.ang + 8)];
-        let m = multiply(parent, translate(mem.f32(node + OBJECT.pos), mem.f32(node + OBJECT.pos + 4), mem.f32(node + OBJECT.pos + 8)));
-        for (const r of [rotateZ(az), rotateY(ay), rotateX(ax)]) m = multiply(m, r);
-        m = multiply(m, scale(mem.f32(node + OBJECT.scl), mem.f32(node + OBJECT.scl + 4), mem.f32(node + OBJECT.scl + 8)));
-        for (let child = mem.u32(node + OBJECT.child); child !== 0; child = mem.u32(child + OBJECT.sibling)) add(child, m, depth + 1);
+        const m = multiply(parent, poseMatrix(pose));
+        for (let child = mem.u32(node + OBJECT.child); child !== 0; child = mem.u32(child + OBJECT.sibling)) add(child, poseOf(mem, child), m, depth + 1);
         const model = mem.u32(node + OBJECT.model);
         if (model !== 0 && !placeholders.has(model)) for (const t of modelTriangles(mem, model, m)) out.push(t);
     };
-    add(root, IDENTITY, 0);
+    add(root, rootPose, IDENTITY, 0);
     return out;
 }

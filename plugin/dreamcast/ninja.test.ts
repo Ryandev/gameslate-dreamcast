@@ -20,13 +20,33 @@ describe('collisionTriangles', () => {
     it.each([
         ['a triangle list', MESH.tri, [[0, 1, 2], [1, 3, 2]], [[0, 1, 2], [1, 3, 2]]],
         ['a quad, as two', MESH.quad, [[0, 1, 2, 3]], [[0, 1, 2], [1, 3, 2]]],
-        ['an N-gon, as a strip (as polygon.c reads it)', MESH.ngon, [[0, 1, 2, 3]], [[0, 1, 2], [1, 2, 3]]],
-        ['a strip, as a run', MESH.strip, [[0, 1, 2, 3]], [[0, 1, 2], [1, 2, 3]]],
-        ['two strips, the last with its end bit', MESH.strip, [[0, 1, 2], [1, 3, 2]], [[0, 1, 2], [1, 3, 2]]],
-    ])('reads %s', (_, kind, polys, expected) => {
+        ['an N-gon, as a strip (as polygon.c reads it)', MESH.ngon, [[0, 1, 2, 3]], [[0, 1, 2], [1, 3, 2]]],
+        ['a strip, every other triangle turned back to face its way', MESH.strip, [[0, 1, 2, 3]], [[0, 1, 2], [1, 3, 2]]],
+        ['a strip that starts the other way, all of it facing back', MESH.strip, [[0, 1, 2, 3]], [[0, 2, 1], [1, 2, 3]], [true]],
+        ['two strips, each by its own bit', MESH.strip, [[0, 1, 2], [0, 1, 2]], [[0, 1, 2], [0, 2, 1]], [false, true]],
+    ])('reads %s', (_, kind, polys, expected, reversed: boolean[] = []) => {
         const ram = new FakeRam(ORIGIN);
-        const root = ram.object({ model: ram.model(SQUARE, [{ kind, polys }]) });
+        const root = ram.object({ model: ram.model(SQUARE, [{ kind, polys, reversed }]) });
         expect(trianglesOf(ram, root)).toEqual(expected.map(t => t.map(i => SQUARE[i])));
+    });
+
+    it('gives a two-sided material both faces, and a one-sided one its front', () => {
+        const DOUBLE_SIDE = 0x00800000;
+        const ram = new FakeRam(ORIGIN);
+        /* a strip, whose kind sits in the same word as its material's number */
+        const set = (material: number) => ({ kind: MESH.strip, material, polys: [[0, 1, 2]] });
+        /* every flag but the two-sided one on the first material */
+        const root = ram.object({ model: ram.model(SQUARE, [set(0), set(1)], [~DOUBLE_SIDE, DOUBLE_SIDE]) });
+        expect(trianglesOf(ram, root)).toEqual([[0, 1, 2], [0, 1, 2], [0, 2, 1]].map(t => t.map(i => SQUARE[i])));
+    });
+
+    it('stands the root where a task poses it, and its children by their own values in that', () => {
+        const ram = new FakeRam(ORIGIN);
+        const model = ram.model([{ x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }], [{ kind: MESH.tri, polys: [[0, 1, 2]] }]);
+        const root = ram.object({ pos: { x: 500, y: 500, z: 500 }, child: ram.object({ model, pos: { x: 10, y: 0, z: 0 } }) });
+        const mem = memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]);
+        const posed = collisionTriangles(mem, root, new Set(), { pos: { x: 0, y: 7, z: 0 }, ang: { x: 0, y: QUARTER, z: 0 }, scl: { x: 1, y: 1, z: 1 } });
+        expect(rounded(posed)[0]?.[0]).toEqual([0, 7, -11]);
     });
 
     it("places a node by its position, turn and scale, a child in its parent's frame", () => {

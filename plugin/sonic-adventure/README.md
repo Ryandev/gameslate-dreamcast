@@ -91,10 +91,18 @@ that layer's room too (Station Square's three stage numbers share their six area
 two acts one land).
 
 The drawing is the ground the player can stand on, seen from above: the land entries the game
-collides with (`WORLD_SOLID`), their triangles facing up or down, the highest floor at each spot
+collides with (`WORLD_SOLID`) and the ground the act's objects place (below), their triangles
+whose front faces up (a ceiling faces down, and isn't drawn), the highest floor at each spot
 of a 400-cell grid along the act's longer side, in four shades of slate by height (by rank, so
 one deep pit doesn't flatten the rest), with water (entries flagged water and not solid) under
 it in deep blue. Walls aren't drawn.
+
+Some ground isn't in an act's land: an object places it, from the act's set files or its code, and
+gives it to the game's collision (`world_add`). The map draws it where it stands at rest
+(`tools/placed.ts`): Emerald Coast's piers and the first act's floating bridge
+(`stg01/pier.c`, `bridge.c`), Sky Deck's walkways, towers and the sections of its second act's deck (`stg06/`), and Perfect Chaos's
+roads and buildings (`b_chaos7/road.c`, `building.c`). What the player or the boss breaks stays on
+the map.
 
 The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
 facing where they face, while the game has a player in an act with land; not in an attract demo,
@@ -178,10 +186,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Big shows his lives, though the HUD draws none there.
 - **The clock** can read a second off for one poll.
 - **The map shows the top floor only:** a path under another (a loop, a tunnel, Speed Highway's
-  roads under the buildings) is hidden by the one above it, and some acts show gaps where the
-  run crosses ground their land doesn't hold (Emerald Coast's first act between its beaches:
-  perhaps objects the stage places, not read yet), and Perfect Chaos's flooded city, whose
-  ground is mostly water, draws as a few small pieces.
+  roads under the buildings) is hidden by the one above it.
+- **Ground an object places** is drawn for Emerald Coast, Sky Deck and Perfect Chaos only; other
+  acts can still show a gap where the run crosses a moving platform or another object.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
   below.
 - **Upgrades taken (untested):** an upgrade's or lure's pin goes once its event flag is set. The
@@ -224,8 +231,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own); pictures for
   the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
-  the map: walls; ground an act's land doesn't hold (gaps in Emerald Coast's first act; the
-  objects the set files place are read for the pins, not for the ground);
+  the map: walls; the ground objects place outside Emerald Coast, Sky Deck and Perfect Chaos, and
+  what moves (lifts, cranes);
   pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
   the upgrades given rather than placed (Amy's) and a lure no act places;
   the lower of two floors at one spot (the drawing is the highest floor, so a path under
@@ -429,7 +436,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
-  `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, names),
+  `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, ceilings, names),
+  `tools/placed.test.ts` (the ground objects place, and the bridge, from hand-made ones),
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, every
   field emblem pinned by its bit, each character's stages in the Emblem Results page's and the trial lists' order),

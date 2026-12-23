@@ -1,7 +1,7 @@
 import type { FloorplanDrawing, LocationMeta } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
-import { fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
+import { FAKE_BRIDGE, fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
 import { ActorNotesFileSchema } from '@gameslate/sdk';
 import { SA_STEPS } from './sets.js';
 import { ENEMIES_NOTES_FILE, SA_ENEMIES } from '../enemies.js';
@@ -10,6 +10,7 @@ import { SA_STAGES } from '../places.js';
 import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
 import { SA_SURFACE } from './lands.js';
 import { GROUND_EDGE, WATER } from './maps.js';
+import { SA_GROUND_KINDS } from './placed.js';
 
 const floor = (x: number, y = 0) => ({ x, z: 0, size: 200, y });
 const inputsWith = (stages: ReadonlyMap<number, readonly FakeAct[]>) => fakeDisc({ files: fakeSaFiles(stages) });
@@ -88,6 +89,29 @@ describe('saExtractor', () => {
         const without = shapes(build('map.hedgehog-hammer', new Map([[0, [[floor(0), decor]]]])).floorplans.get('hedgehog-hammer.0-0'));
         expect(without).not.toContain(WATER);
         expect(without).toBe(shapes(build('map.hedgehog-hammer', new Map([[0, [[floor(0)]]]])).floorplans.get('hedgehog-hammer.0-0')));
+    });
+
+    it("SA-05: draws the ground an act's code places with its land, framed with it", () => {
+        /* the same land in the first act, which has the bridge, and in the second */
+        const { location } = build('map.emerald-coast', new Map([[1, [[floor(0)], [floor(0)], [floor(0)]]]]));
+        const [first, second] = layersOf(location).map(l => l.affine);
+        if (!first || !second) throw new Error('no frames');
+        const right = FAKE_BRIDGE.x + FAKE_BRIDGE.length + FAKE_BRIDGE.endSize / 2;
+        const u = (affine: readonly number[], x: number) => (affine[0] ?? 0) * x + (affine[2] ?? 0);
+        const width = 1000;
+        expect(u(first, right)).toBeLessThanOrEqual(width);
+        expect(u(second, right)).toBeGreaterThan(width);
+    });
+
+    it("SA-05: draws the ground an act's set file places with its land", () => {
+        const pier = SA_GROUND_KINDS.find(k => k.stage === 1);
+        if (!pier) throw new Error('no pier');
+        const land = new Map([[1, [[floor(0)], [floor(0)], [floor(0)]]]]);
+        const place = (x: number) => ({ stage: 1, act: 1, steps: [pier.step], files: { 'SONICADV/SET0101S.BIN': [{ kind: 0, pos: [x, 0, 0] as [number, number, number], ang: [0, 0, 0] as [number, number, number] }] } });
+        const affineWith = (x: number) => layersOf(saExtractor().buildAsset('map.emerald-coast', fakeDisc({ files: fakeSaFiles(land, [place(x)]) })).flatMap(o => (o.kind === 'location' ? [o.location] : []))[0])[1]?.affine;
+        /* one within the land leaves its frame; one far off widens it */
+        expect(affineWith(0)).toEqual(layersOf(build('map.emerald-coast', land).location)[1]?.affine);
+        expect(affineWith(2000)?.[0]).toBeLessThan(affineWith(0)?.[0] ?? 0);
     });
 
     it('SA-05: refuses an act with land but no ground to draw, and one the disc gives no land', () => {

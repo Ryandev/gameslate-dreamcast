@@ -46,6 +46,8 @@ const MAX_KINDS = 1024;
 export interface SetEntry {
     /** the kind's number in the act's object list */
     readonly kind: number;
+    /** its turn about each axis, 0x10000 a turn */
+    readonly ang: readonly [number, number, number];
     readonly pos: readonly [number, number, number];
     readonly scl: readonly [number, number, number];
 }
@@ -127,7 +129,8 @@ export function readSet(data: Uint8Array): SetEntry[] {
     for (let i = 0; i < count; i++) {
         const at = HEADER_BYTES + i * ENTRY_BYTES;
         const f = (k: number) => view.getFloat32(at + 8 + k * 4, true);
-        out.push({ kind: view.getUint16(at, true) & SET_KIND, pos: [f(0), f(1), f(2)], scl: [f(3), f(4), f(5)] });
+        const ang = (k: number) => view.getInt16(at + 2 + k * 2, true);
+        out.push({ kind: view.getUint16(at, true) & SET_KIND, ang: [ang(0), ang(1), ang(2)], pos: [f(0), f(1), f(2)], scl: [f(3), f(4), f(5)] });
     }
     return out;
 }

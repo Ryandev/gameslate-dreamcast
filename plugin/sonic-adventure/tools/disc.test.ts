@@ -2,18 +2,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
+import { collisionTriangles, type Triangle } from '../../dreamcast/ninja.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_LAND_ACTS, SA_STAGE_ACTS } from '../rooms.js';
 import type { MapLandmark } from '@gameslate/sdk';
 import { SA_CHARACTERS, type SaCharacter } from '../source.js';
 import { buildPlaceMap, mapPlaces } from './assets.js';
 import { actPins, type SetFiles } from './pins.js';
-import { lastStoryFileOf, setFileName } from './sets.js';
+import { groundOf } from './maps.js';
+import { placedGround, SA_BRIDGE, SA_GROUND_KINDS } from './placed.js';
+import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
 import { SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
-import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT } from './lands.js';
+import { landTableOf, readLand, type LandPiece, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT, SA_SURFACE } from './lands.js';
 import { checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
 import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS } from '../icons.js';
@@ -107,6 +110,19 @@ function stageMemory(folder: string, stage: number): Memory {
     return memoryOf([boot, { name: module.file, origin: module.origin, data: decompressPrs(fs.readFileSync(file)) }]);
 }
 
+type Spot = readonly [number, number];
+/** How far an object's triangles reach from where it stands, seen from above. */
+const reachOf = (triangles: readonly Triangle[]): number => Math.max(...triangles.flat().map(v => Math.hypot(v.x, v.z)));
+
+/** A triangle's height at a spot seen from above, or undefined beside it. */
+function heightAt([a, b, c]: Triangle, x: number, z: number): number | undefined {
+    const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+    if (d === 0) return undefined;
+    const wb = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / d;
+    const wc = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / d;
+    return wb < 0 || wc < 0 || wb + wc > 1 ? undefined : a.y + wb * (b.y - a.y) + wc * (c.y - a.y);
+}
+
 /** The disc's files as the folder holds them, `SONICADV/X.BIN` saved as `SONICADV_X.BIN`. */
 function folderFiles(folder: string): SetFiles {
     const at = (p: string) => path.join(folder, p.replace('/', '_'));
@@ -150,6 +166,98 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             const expected = stages.flatMap(s => [...Array(SA_LAND_ACTS.get(s) ?? 0).keys()].map(a => s * SA_STAGE_ACTS + a));
             expect(rooms.sort((a, b) => a - b), place.name).toEqual(expected.sort((a, b) => a - b));
         }
+    });
+
+    it("SA-05: bridges Emerald Coast's first act: the placed ground meets the land at the bridge's start and runs on", { timeout: BUILD_ALL_MS }, () => {
+        const mem = stageMemory(folder, SA_BRIDGE.stage);
+        const table = landTableOf(mem, SA_BRIDGE.stage, SA_BRIDGE.act);
+        if (table === undefined) throw new Error('no land');
+        const spots = (land: readonly LandPiece[]): Spot[] => groundOf(land).flatMap(t => t.map(v => [v.x, v.z] as const));
+        const land = spots(readLand(mem, table));
+        const placed = spots(placedGround(mem, SA_BRIDGE.stage, SA_BRIDGE.act, folderFiles(folder)));
+        const [x, z, length] = [mem.f32(SA_BRIDGE.x), mem.f32(SA_BRIDGE.z), mem.f32(SA_BRIDGE.length)];
+        const near = (at: Spot, list: readonly Spot[], reach: number) => list.some(([px, pz]) => Math.hypot(px - at[0], pz - at[1]) <= reach);
+        /* the reach of an end piece, from its own model, and as much again for a step across */
+        const end = reachOf(collisionTriangles(mem, SA_BRIDGE.end));
+        expect(near([x, z], land, 2 * end)).toBe(true);
+        /* past the far end, a pier's section (not the bridge's own pieces) */
+        expect(near([x + length, z], placed.filter(([px]) => px > x + length + end), 2 * end)).toBe(true);
+    });
+
+    it("SA-05: finds each kind of ground object placed in its stage, and ground facing up at each on its own", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const met = new Set<number>();
+        for (const stage of new Set(SA_GROUND_KINDS.map(k => k.stage))) {
+            const kinds = new Map(SA_GROUND_KINDS.filter(k => k.stage === stage).map(k => [k.step, k]));
+            const mem = stageMemory(folder, stage);
+            for (let act = 0; act < (SA_LAND_ACTS.get(stage) ?? 0); act++) {
+                expect(lastStoryFileOf(stage, act, p => files.has(p)), `stage ${stage} act ${act}`).toBeUndefined();
+                /* the bridge, which no file places */
+                const alone = (read: () => Uint8Array) => placedGround(mem, stage, act, { has: () => true, read }).flatMap(p => p.triangles);
+                const bridge = alone(() => new Uint8Array(32)).length;
+                const steps = objectSteps(mem, stage, act);
+                for (const name of new Set(setFilesOf(stage, act, p => files.has(p)))) {
+                    if (name === undefined) continue;
+                    const data = files.read(name);
+                    readSet(data).forEach((e, i) => {
+                        const kind = kinds.get(steps[e.kind] ?? 0);
+                        if (!kind) return;
+                        met.add(kind.step);
+                        const what = `stage ${stage} act ${act} step 0x${kind.step.toString(16)}`;
+                        /* a set file of this entry only: a count of 1, then its 32 bytes */
+                        const one = new Uint8Array(64);
+                        one[0] = 1;
+                        one.set(data.subarray(32 + i * 32, 64 + i * 32), 32);
+                        const all = alone(() => one);
+                        const own = bridge ? all.slice(0, -bridge) : all;
+                        /* the model as the task's copy poses it: moved and turned only, whatever pose the object itself has */
+                        const zero = { x: 0, y: 0, z: 0 };
+                        const model = collisionTriangles(mem, kind.object, new Set(), { pos: zero, ang: zero, scl: { x: 1, y: 1, z: 1 } });
+                        expect(own.length, what).toBe(model.length);
+                        const ground = groundOf([{ flags: SA_SURFACE.solid, triangles: own }]);
+                        expect(ground.length, what).toBeGreaterThan(0);
+                        /* within its own model's reach of where the file puts it, in height too */
+                        const [x, y, z] = e.pos;
+                        expect(Math.max(...own.flat().map(v => Math.hypot(v.x - x, v.y - y, v.z - z))), what).toBeCloseTo(Math.max(...model.flat().map(v => Math.hypot(v.x, v.y, v.z))), 1);
+                    });
+                }
+            }
+        }
+        expect([...met].sort()).toEqual(SA_GROUND_KINDS.map(k => k.step).sort());
+    });
+
+    it('SA-05: takes the side the game stands things on as up: item boxes on the ground have ground at their feet, not a ceiling', { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const back = (t: Triangle): Triangle => [t[0], t[2], t[1]];
+        /* a box rests on its floor, give or take a step */
+        const STEP = 6;
+        const under = (tris: readonly Triangle[], [x, y, z]: readonly [number, number, number]) => tris.some(t => {
+            const at = heightAt(t, x, z);
+            return at !== undefined && Math.abs(at - y) <= STEP;
+        });
+        let boxes = 0, onGround = 0, onCeiling = 0;
+        for (const [stage, acts] of SA_LAND_ACTS) {
+            const mem = stageMemory(folder, stage);
+            for (let act = 0; act < acts; act++) {
+                const name = setFileName(stage, act, 'S');
+                const table = landTableOf(mem, stage, act);
+                if (table === undefined || name === undefined || !files.has(name)) continue;
+                const steps = objectSteps(mem, stage, act);
+                const entries = readSet(files.read(name)).filter(e => steps[e.kind] === SA_STEPS.itemBox);
+                if (!entries.length) continue;
+                const land = readLand(mem, table);
+                const up = groundOf(land);
+                const down = groundOf(land.map(p => ({ ...p, triangles: p.triangles.map(back) })));
+                for (const e of entries) {
+                    boxes++;
+                    if (under(up, e.pos)) onGround++;
+                    else if (under(down, e.pos)) onCeiling++;
+                }
+            }
+        }
+        /* the rest stand on objects or float off the land */
+        expect(onGround).toBeGreaterThan(boxes / 2);
+        expect(onCeiling).toBeLessThan(boxes / 20);
     });
 
     /* not a budget: room for a loaded machine to read every act's set files */
@@ -218,7 +326,8 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         expect(shownPins).toBeGreaterThan(0);
     });
 
-    it('SA-09: finds every enemy in the table placed somewhere on the disc, each by a step its stage lists', () => {
+    /* not a budget: room for a loaded machine to unpack every stage's module */
+    it('SA-09: finds every enemy in the table placed somewhere on the disc, each by a step its stage lists', { timeout: BUILD_ALL_MS }, () => {
         const met = enemyStages(stage => stageMemory(folder, stage), folderFiles(folder), SA_LAND_ACTS);
         expect([...met.keys()].map(e => e.name).sort()).toEqual(SA_ENEMIES.map(e => e.name).sort());
         for (const enemy of SA_ENEMIES) {

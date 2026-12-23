@@ -225,6 +225,7 @@ describe('the README', () => {
         expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);
         expect(item(/^\*\*The clock/)).toMatch(/a second off/);
         expect(item(/^\*\*The map shows the top floor only/)).toMatch(/hidden/);
+        expect(item(/^\*\*Ground an object places/)).toMatch(/can still show a gap/);
         expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
         expect(item(/^\*\*Upgrades taken/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
@@ -234,6 +235,6 @@ describe('the README', () => {
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(3);
-        expect(items).toHaveLength(13);
+        expect(items).toHaveLength(14);
     });
 });

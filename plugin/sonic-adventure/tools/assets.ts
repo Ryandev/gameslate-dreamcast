@@ -9,6 +9,7 @@ import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.
 import { actLayer, actMap, placeLocation } from './maps.js';
 import { ENEMIES_ASSET } from '../enemies.js';
 import { enemyNotes, enemyStages } from './bestiary.js';
+import { placedGround } from './placed.js';
 import { actPins, type SetFiles } from './pins.js';
 import { missionTargetLabels, readMissionTimes } from './targets.js';
 import { buildIcons, SA_HUD_PVM } from './icons.js';
@@ -110,7 +111,7 @@ export function buildPlaceMap(memOf: (stage: number) => Memory, files: SetFiles,
     all.forEach(({ mem, table, stage, act, rooms }, i) => {
         const id = `${place.id}.${stage}-${act}`;
         const name = actName(stage, act, all.length) || place.name;
-        const map = actMap(readLand(mem, table));
+        const map = actMap([...readLand(mem, table), ...placedGround(mem, stage, act, files)]);
         if (!map) throw new Error(`${place.name}: ${name} has no ground to draw`);
         outputs.push({ kind: 'floorplan', id, drawing: map.drawing });
         layers.push(actLayer({ id, name, rooms }, map, i + 1, actPins(mem, stage, act, files)));

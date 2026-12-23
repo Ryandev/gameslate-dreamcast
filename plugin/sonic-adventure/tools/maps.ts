@@ -7,8 +7,9 @@ import { SA_SURFACE, type LandPiece } from './lands.js';
 /*
  * An act's map, from its land: the ground the player can stand on, seen from above (the highest
  * floor in each cell of a grid), in four shades by height, with water under it. A land entry is
- * ground when the game collides with it (world.h's WORLD_SOLID); of its triangles, those facing
- * up or down more than sideways are floors (a wall or a loop's side seen from above is a line).
+ * ground when the game collides with it (world.h's WORLD_SOLID); of its triangles, those
+ * facing up more than sideways are floors (a ceiling faces down; a wall or a loop's side seen from
+ * above is a line).
  */
 
 /** Grid cells along an act's longer side: Sonic's stages run for kilometres along roads a few
@@ -43,21 +44,26 @@ const HYSTERESIS_MS = 500;
 export const HEADING_OFFSET_DEG = 90;
 export const HEADING_SIGN = 1;
 
-const isFloor = ([a, b, c]: Triangle): boolean => {
+/* how level a triangle lies: 1 facing straight up, -1 straight down, 0 on edge */
+const upness = ([a, b, c]: Triangle): number => {
     const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
     const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const length = Math.hypot(nx, ny, nz);
-    return length > 0 && Math.abs(ny) >= FLOOR_UP * length;
+    return length > 0 ? ny / length : 0;
 };
+const isFloor = (t: Triangle): boolean => upness(t) >= FLOOR_UP;
+const isLevel = (t: Triangle): boolean => Math.abs(upness(t)) >= FLOOR_UP;
 
-/** The floor triangles of an act's land: solid entries' up- or down-facing triangles. */
+/** The floor triangles of an act's land: solid entries' triangles whose front faces up. One
+ * facing down is a ceiling: the game pushes the player to a triangle's front, so nobody stands on
+ * its back (polygon.c's sweep). */
 export const groundOf = (land: readonly LandPiece[]): Triangle[] =>
     land.filter(p => p.flags & SA_SURFACE.solid).flatMap(p => p.triangles.filter(isFloor));
 
 /** Water's triangles: entries the game swims the player in. */
 export const waterOf = (land: readonly LandPiece[]): Triangle[] =>
-    land.filter(p => p.flags & SA_SURFACE.water && !(p.flags & SA_SURFACE.solid)).flatMap(p => p.triangles.filter(isFloor));
+    land.filter(p => p.flags & SA_SURFACE.water && !(p.flags & SA_SURFACE.solid)).flatMap(p => p.triangles.filter(isLevel));
 
 type Point = Triangle[number];
 

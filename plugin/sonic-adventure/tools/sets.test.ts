@@ -46,14 +46,14 @@ describe('lastStoryFileOf', () => {
 });
 
 describe('readSet', () => {
-    it("reads each entry's kind (SET_PLAYER dropped), position and scale", () => {
+    it("reads each entry's kind (SET_PLAYER dropped), signed turns, position and scale", () => {
         const data = fakeSetFile([
-            { kind: 3, pos: [1.5, -2, 3], scl: [2, 0, 0] },
+            { kind: 3, ang: [1, -0x4000, 0x7fff], pos: [1.5, -2, 3], scl: [2, 0, 0] },
             { kind: 0x7ffe, pos: [-10, 20, -30], scl: [0.5, 1, 7], player: true },
         ]);
         expect(readSet(data)).toEqual([
-            { kind: 3, pos: [1.5, -2, 3], scl: [2, 0, 0] },
-            { kind: 0x7ffe, pos: [-10, 20, -30], scl: [0.5, 1, 7] },
+            { kind: 3, ang: [1, -0x4000, 0x7fff], pos: [1.5, -2, 3], scl: [2, 0, 0] },
+            { kind: 0x7ffe, ang: [0x1111, 0x2222, 0x3333], pos: [-10, 20, -30], scl: [0.5, 1, 7] },
         ]);
     });
 

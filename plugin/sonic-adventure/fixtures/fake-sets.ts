@@ -9,6 +9,7 @@ export interface FakeEntry {
     kind: number;
     pos: [number, number, number];
     scl?: [number, number, number];
+    ang?: [number, number, number];
     /** SET_PLAYER, the id's top bit */
     player?: boolean;
 }
@@ -21,10 +22,8 @@ export function fakeSetFile(entries: readonly FakeEntry[]): Uint8Array {
     entries.forEach((e, i) => {
         const at = 32 + i * 32;
         view.setUint16(at, e.kind | (e.player ? 0x8000 : 0), true);
-        /* the angles, which the pins don't read: nonzero, so a misplaced read shows */
-        view.setInt16(at + 2, 0x1111, true);
-        view.setInt16(at + 4, 0x2222, true);
-        view.setInt16(at + 6, 0x3333, true);
+        /* nonzero unless the test says, so a misplaced read shows */
+        (e.ang ?? [0x1111, 0x2222, 0x3333]).forEach((v, k) => view.setInt16(at + 2 + k * 2, v, true));
         [...e.pos, ...(e.scl ?? [0, 0, 0])].forEach((v, k) => view.setFloat32(at + 8 + k * 4, v, true));
     });
     return data;
