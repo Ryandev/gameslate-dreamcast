@@ -1,4 +1,5 @@
 import { selectMapLayer, type FloorplanDrawingOutput, type LocationMeta } from '@gameslate/sdk';
+import { currentLocationFirst } from '@gameslate/sdk/assets-core';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { FAKE_BRIDGE, fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
@@ -32,8 +33,17 @@ describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {
         const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
         expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets', 'icons']);
-        expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast' });
+        expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast', locations: ['emerald-coast'] });
         expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
+    });
+
+    it("SA-24: each map names its own place and nothing else does, so the core builds the player's first", () => {
+        const parts = saExtractor().listAssets(inputsWith(new Map()), 'folder').assets;
+        for (const { place } of mapPlaces()) {
+            expect(parts.filter(p => p.locations?.includes(place.id)).map(p => p.id)).toEqual([`map.${place.id}`]);
+            expect(currentLocationFirst(parts, place.id)[0]?.id).toBe(`map.${place.id}`);
+        }
+        expect(parts.filter(p => !p.locations).map(p => p.id)).toEqual(['enemies', 'mission-targets', 'icons']);
     });
 
     it('SA-05: every stage the game has land for is on some map; none without is', () => {

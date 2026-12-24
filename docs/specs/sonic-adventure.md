@@ -119,3 +119,5 @@ are available too" (2026-12-20):
   left out of the full bar's (halves as they are, below 0 as the empty bar the game draws), and the
   AI is told it. It goes when the bar does: a finished fight's health is never shown.
   (2026-12-23)
+- **SA-24** A build of the maps starts with the place the player is in, then the other places, and last
+  Ref's enemies, the target times and the pictures. _(the maintainer, 2026-12-24; the core's MAP-51)_

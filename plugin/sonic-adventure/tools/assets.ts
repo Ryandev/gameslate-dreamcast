@@ -181,8 +181,9 @@ export function saExtractor(): AssetExtractor {
         listAssets(inputs: readonly InputFile[]): AssetList {
             if (!memoriesFor(inputs)) return { assets: [], notes: [noDisc(inputs)] };
             return {
+                /* each map names its place, so the core builds the player's own first (its MAP-51) */
                 assets: [
-                    ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}` })),
+                    ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}`, locations: [place.id] })),
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
                     { id: TARGETS_ASSET, label: 'Missions: A target times' },
                     { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
