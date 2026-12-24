@@ -13,7 +13,8 @@ import { Bytes } from '@gameslate/sdk';
  * a texel's index takes its row's bits at the even places and its column's at the odd ones. One
  * with mipmaps holds its smaller sizes first, from 1 × 1 up, after a texel of padding. A VQ
  * texture is a codebook of 2 × 2 blocks (four texels each, twiddled) and a twiddled square of
- * bytes, each naming a block; a small one's codebook has fewer blocks.
+ * bytes, each naming a block; a small one's codebook has fewer blocks. A rectangle isn't twiddled:
+ * its texels run row by row.
  */
 
 export interface RgbaImage {
@@ -54,6 +55,7 @@ export const NJD_TEXFMT = {
     TWIDDLED_MM: 0x0200,
     VQ: 0x0300,
     VQ_MM: 0x0400,
+    RECTANGLE: 0x0900,
     SMALLVQ: 0x1000,
     SMALLVQ_MM: 0x1100,
     COLOR_MASK: 0xff,
@@ -181,18 +183,22 @@ function texelsOf(t: PvmTexture): TexelAt {
         case NJD_TEXFMT.SMALLVQ:
         case NJD_TEXFMT.SMALLVQ_MM:
             return vqTexels(t, smallVqBlocks(t.width, type === NJD_TEXFMT.SMALLVQ_MM), type === NJD_TEXFMT.SMALLVQ_MM);
+        case NJD_TEXFMT.RECTANGLE:
+            return (x, y) => (y * t.width + x) * 2;
         default:
             throw new Error(`${t.name}: PVR type 0x${type.toString(16)} isn't read`);
     }
 }
 
-/** A square 16-bit texture as RGBA, its full size where it has mipmaps. Throws on any other type
- * (palettes, rectangles: no picture read yet needs one) or on data too short for its size. */
+/** A 16-bit texture as RGBA, a twiddled one its full size where it has mipmaps. Throws on any other
+ * type (palettes: no picture read yet needs one) or on data too short for its size. */
 export function decodePvr(t: PvmTexture): RgbaImage {
     const color = t.format & NJD_TEXFMT.COLOR_MASK;
-    if (t.width !== t.height) throw new Error(`${t.name}: a twiddled texture ${t.width}×${t.height}, not square`);
-    /* a side that isn't a power of two would twiddle past the data, never a picture */
-    if ((t.width & (t.width - 1)) !== 0 || t.width < 2) throw new Error(`${t.name}: a twiddled side of ${t.width}, not a power of two`);
+    if ((t.format & NJD_TEXFMT.TYPE_MASK) !== NJD_TEXFMT.RECTANGLE) {
+        if (t.width !== t.height) throw new Error(`${t.name}: a twiddled texture ${t.width}×${t.height}, not square`);
+        /* a side that isn't a power of two would twiddle past the data, never a picture */
+        if ((t.width & (t.width - 1)) !== 0 || t.width < 2) throw new Error(`${t.name}: a twiddled side of ${t.width}, not a power of two`);
+    }
     const at = texelsOf(t);
     const pixels = new Uint8Array(t.width * t.height * 4);
     /* a DataView read throws past the data rather than reading a hole as black */

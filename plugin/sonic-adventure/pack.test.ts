@@ -246,7 +246,8 @@ describe('the README', () => {
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Boss health/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(5);
-        expect(items).toHaveLength(17);
+        expect(item(/^\*\*Bosses in Ref/)).toMatch(/\(untested\)/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(6);
+        expect(items).toHaveLength(18);
     });
 });

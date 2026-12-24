@@ -4,11 +4,12 @@ import { fakePvm } from '../../dreamcast/fixtures/fake-pvm.js';
 import { memoryOf } from '../../dreamcast/memory.js';
 import { NJD_FLAG } from '../../dreamcast/ninja.js';
 import { NJD_TEXFMT } from '../../dreamcast/pvr.js';
+import { SA_BOSSES } from '../bosses.js';
 import { SA_ENEMIES } from '../enemies.js';
 import { saPack } from '../pack.js';
 import { SA_PICTURE_ICON_IDS } from '../icons.js';
 import { SA_UPGRADES } from '../pins.js';
-import { buildEnemyPictures, buildUpgradePictures, CHARACTER_TEXTURES, ENEMY_MODELS, glowOf, SA_LEVEL_ITEM_MODELS, UPGRADE_MODELS, type PictureSource } from './pictures.js';
+import { BOSS_MODELS, buildBossPictures, buildEnemyPictures, buildUpgradePictures, CHARACTER_TEXTURES, ENEMY_MODELS, glowOf, MK_II, SA_LEVEL_ITEM_MODELS, UPGRADE_MODELS, type PictureSource } from './pictures.js';
 
 /* hand-made models and textures: no game data */
 const EMBLEM_OBJECT = 0x8c1c53a8;
@@ -90,6 +91,20 @@ describe('buildEnemyPictures', () => {
 
     it('SA-29: says which model is missing rather than leave a picture out', () => {
         expect(() => buildEnemyPictures(source())).toThrow();
+    });
+});
+
+describe('buildBossPictures', () => {
+    it('SA-31: has a model for every boss Ref lists, and no other', () => {
+        expect([...BOSS_MODELS.keys(), MK_II.id].sort()).toEqual(SA_BOSSES.map(b => b.id).sort());
+    });
+
+    it("SA-31: draws each from the module of the stage it's fought in, but ZERO, who the boot file has", () => {
+        for (const { id, stage } of SA_BOSSES) expect(id === MK_II.id ? MK_II.stage : BOSS_MODELS.get(id)?.stage, id).toBe(id === 'zero' ? undefined : stage);
+    });
+
+    it('SA-31: says which model is missing rather than leave a picture out', () => {
+        expect(() => buildBossPictures(source())).toThrow();
     });
 });
 

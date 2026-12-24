@@ -85,7 +85,7 @@ are available too" (2026-12-20):
   that face. Lives with no character known shows no face. Each picture is the sprite the HUD
   draws, cut from its texture as the game cuts it. (2026-12-21)
 - **SA-15** Ref reads like the game's manual: Backstory, The Story So Far, People and How to Play,
-  in that order, in the pack's own words, with Enemies kept as it was. (the lead, for the
+  in that order, in the pack's own words, then Bosses (SA-30), with Enemies kept as it was. (the lead, for the
   maintainer's manuals ask of 2026-12-21; 2026-12-22)
 - **SA-16** The Story So Far tells each character's story in parts, in the order the story plays.
   A part opens once that character is playable and their story has cleared every stage up to the
@@ -99,7 +99,8 @@ are available too" (2026-12-20):
   outline and saving, from the start. (2026-12-22)
 - **SA-19** No text the pack draws tells the story's turns: the ancient past and who is in it, the
   last story and its fight, how a story ends; and no part names what a later part brings in.
-  (2026-12-22)
+  Ref's Bosses are the one exception: each is told by its own entry, once beaten (SA-30).
+  (2026-12-22, 2026-12-24)
 - **SA-20** An indoor act whose floors stack (Hot Shelter, Casinopolis, Final Egg, the Egg Carrier's
   decks and rooms, Twinkle Park's castle, Ice Cap's cave, E-101 Beta's room, the Final Egg base in
   Mystic Ruins, Station Square's station) has a map layer a floor, named from its lowest (1F, 2F),
@@ -120,7 +121,7 @@ are available too" (2026-12-20):
   AI is told it. It goes when the bar does: a finished fight's health is never shown.
   (2026-12-23)
 - **SA-24** A build of the maps starts with the place the player is in, then the other places, and last
-  Ref's enemies, the target times and the pictures. _(the maintainer, 2026-12-24; the core's MAP-51)_
+  Ref's enemies, the target times and the pictures, the bosses' last. _(the maintainer, 2026-12-24; the core's MAP-51)_
 - **SA-25** On the Map, each adventure field's ways out are pinned where the disc places them, named by
   where they lead (a stage, another field, an area by its layer's name), under the app's Entrances & warps, each
   shown only to the characters it takes; where one door leads two ways by the Egg Carrier's shape, only the
@@ -136,3 +137,14 @@ are available too" (2026-12-20):
   _(the maintainer, 2026-12-24: "no graphics/icons under inventory")_
 - **SA-29** Ref's Enemies, and their pins on the Map, show each enemy's picture, drawn the same way.
   (2026-12-24)
+- **SA-30** Ref's Bosses lists every boss, with where and in whose story it's fought and a short tip.
+  Each is named and pictured once the save records it beaten in any story that fights it, and until
+  then only at the Everything spoiler level: "?" at the middle one, left out at the lowest. In the
+  menus and the demos none is named. _(the maintainer, 2026-12-24: pictures of bosses in every
+  game's Ref)_
+- **SA-31** Each boss's picture is drawn by the cog's build from the model the game draws for it, as
+  the enemies' are, and never committed; in the build's list its line names no boss. (2026-12-24)
+- **SA-32** Where an object, not the land, is the way, the Map draws it at rest, so the way has no hole: Lost
+  World's wheels, stones and steps, Casinopolis's gears and its gold (full, as Knuckles finds it), Station Square's lifts, the bridge inside the
+  Egg Carrier, and Mystic Ruins' way to Ice Cap and its pyramid, which the field's code makes. What a player
+  doesn't stand on isn't drawn. _(the maintainer, 2026-12-24: maps that are whole)_

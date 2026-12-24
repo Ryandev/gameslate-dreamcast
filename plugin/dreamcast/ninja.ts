@@ -43,8 +43,9 @@ export const NJD_FLAG = {
     flipV: 0x00020000,
 } as const;
 /* evalflags (draw/tree.c): a node drawn where its parent is, unturned or unscaled whatever it
- * says, one whose model isn't drawn, one whose children aren't, and one that turns Z, X, Y */
-const NJD_EVAL = { unitPos: 0x01, unitAng: 0x02, unitScl: 0x04, hide: 0x08, break: 0x10, zxy: 0x20 } as const;
+ * says, one whose model isn't drawn, one whose children aren't, one that turns Z, X, Y, and one a
+ * motion has no record for */
+const NJD_EVAL = { unitPos: 0x01, unitAng: 0x02, unitScl: 0x04, hide: 0x08, break: 0x10, zxy: 0x20, skip: 0x40 } as const;
 
 const MESHSET_MASK = 0xc000;
 const MESHSET_3 = 0x0000;
@@ -325,22 +326,89 @@ const drawnPose = (p: Pose, flags: number): Pose => ({
     scl: flags & NJD_EVAL.unitScl ? ONE : p.scl,
 });
 
+/** A motion, and the memory it's in: a bank of motions counts its offsets from its own start. */
+export interface Motion {
+    readonly mem: Memory;
+    readonly at: number;
+    /** bytes its records start after where it names them: an NJB bank's list has a head */
+    readonly headBytes?: number;
+}
+
+/* NJS_MOTION: mdata, nbFrame, type (Uint16), inp_fn (Uint16: how many factors a node's record has,
+ * under its two interpolation bits) */
+const MOTION = { mdata: 0, type: 8, inpFn: 10 } as const;
+const NJD_MTYPE = { pos: 0x1, ang: 0x2, scl: 0x4, factors: 0x7 } as const;
+const MAX_FACTORS = 4;
+const INTERPOLATION_BITS = 0xc0;
+/* NJS_MKEY_F and _A: the keyframe, then three values */
+const KEY_VALUES = 4;
+
+/** Each node's pose as a motion starts, asked for in the order the game draws them (draw/action.c):
+ * the first key of each factor the motion moves, and the node's own value for the rest. */
+function startingPoses({ mem, at, headBytes = 0 }: Motion): (own: Pose) => Pose {
+    const type = mem.u16(at + MOTION.type);
+    const factors = mem.u16(at + MOTION.inpFn) & ~INTERPOLATION_BITS;
+    if ((type & ~NJD_MTYPE.factors) !== 0 || factors > MAX_FACTORS) throw new Error(`no node motion at 0x${at.toString(16)} (type ${type}, ${factors} factors)`);
+    let record = mem.u32(at + MOTION.mdata) + headBytes;
+    return own => {
+        let factor = 0;
+        const first = (bit: number, read: (a: number) => number, still: Vec3): Vec3 => {
+            if (!(type & bit)) return still;
+            const [keys, count] = [mem.u32(record + factor * 4), mem.u32(record + (factors + factor) * 4)];
+            factor++;
+            if (keys === 0) return still;
+            if (count === 0 || mem.u32(keys) !== 0) throw new Error(`a motion at 0x${at.toString(16)} with no key at its start`);
+            return vec(read, keys + KEY_VALUES);
+        };
+        const pose = {
+            pos: first(NJD_MTYPE.pos, a => mem.f32(a), own.pos),
+            ang: first(NJD_MTYPE.ang, a => mem.s32(a), own.ang),
+            scl: first(NJD_MTYPE.scl, a => mem.f32(a), own.scl),
+        };
+        record += factors * 8;
+        return pose;
+    };
+}
+
+/** Where a task draws an object, and how it poses it. */
+export interface Drawn {
+    readonly at?: Vec3;
+    /** about Y, 0x10000 a turn, after it's moved: a part repeated round a body */
+    readonly turn?: number;
+    /** the motion it plays, drawn as it starts */
+    readonly motion?: Motion;
+}
+
+/** Where a point of an object's root is as a motion starts: what the game hangs from the body. */
+export function startPoint(mem: Memory, root: number, motion: Motion, p: Vec3): Vec3 {
+    const zxy = (mem.u32(root + OBJECT.evalflags) & NJD_EVAL.zxy) !== 0;
+    return apply(poseMatrix(startingPoses(motion)(poseOf(mem, root)), zxy), p);
+}
+
 /** The faces the game draws for an object (draw/tree.c): the root, its siblings and all their
- * children, but a hidden node's model and the children of a node that breaks off. `at` is where
- * the task draws it. */
-export function drawnFaces(mem: Memory, root: number, at: Vec3 = ZERO): Face[] {
+ * children, but a hidden node's model and the children of a node that breaks off. One that plays a
+ * motion (draw/action.c) takes each node's pose from it, turns every node as the root does, and
+ * leaves a node the motion skips where it is. */
+export function drawnFaces(mem: Memory, root: number, { at = ZERO, turn = 0, motion }: Drawn = {}): Face[] {
     const out: Face[] = [];
     let nodes = 0;
+    const moved = motion && startingPoses(motion);
+    const rootZxy = (mem.u32(root + OBJECT.evalflags) & NJD_EVAL.zxy) !== 0;
+    const place = (node: number, flags: number): Matrix => {
+        const own = poseOf(mem, node);
+        if (!moved) return poseMatrix(drawnPose(own, flags), (flags & NJD_EVAL.zxy) !== 0);
+        return flags & NJD_EVAL.skip ? poseMatrix(own, (flags & NJD_EVAL.zxy) !== 0) : poseMatrix(moved(own), rootZxy);
+    };
     const draw = (first: number, parent: Matrix, depth: number) => {
         for (let node = first; node !== 0; node = mem.u32(node + OBJECT.sibling)) {
             if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw new Error(`a model tree that loops at 0x${node.toString(16)}`);
             const flags = mem.u32(node + OBJECT.evalflags);
-            const m = multiply(parent, poseMatrix(drawnPose(poseOf(mem, node), flags), (flags & NJD_EVAL.zxy) !== 0));
+            const m = multiply(parent, place(node, flags));
             const model = mem.u32(node + OBJECT.model);
             if (model !== 0 && !(flags & NJD_EVAL.hide)) for (const f of modelFaces(mem, model, m)) out.push(f);
-            if (!(flags & NJD_EVAL.break)) draw(mem.u32(node + OBJECT.child), m, depth + 1);
+            if (moved || !(flags & NJD_EVAL.break)) draw(mem.u32(node + OBJECT.child), m, depth + 1);
         }
     };
-    draw(root, translate(at.x, at.y, at.z), 0);
+    draw(root, multiply(rotateY(turn), translate(at.x, at.y, at.z)), 0);
     return out;
 }

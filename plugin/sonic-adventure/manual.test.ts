@@ -116,9 +116,9 @@ const views = (e: ReferenceEntry, s: GameState) => {
 const openParts = (s: GameState) => story().filter(e => reveal(e, s) === 'met').map(e => e.id.replace(/^story_/, ''));
 
 describe("SA-15: Ref reads like the game's manual", () => {
-    it('SA-15: lists Backstory, The Story So Far, People and How to Play, in a manual’s order', () => {
-        expect(cat.reference.map(s => s.id)).toEqual(MANUAL_SECTIONS);
-        expect(cat.reference.map(s => s.title)).toEqual(['Backstory', 'The Story So Far', 'People', 'How to Play']);
+    it('SA-15: lists Backstory, The Story So Far, People and How to Play, in a manual’s order, then the Bosses', () => {
+        expect(cat.reference.map(s => s.id)).toEqual([...MANUAL_SECTIONS, 'bosses']);
+        expect(cat.reference.map(s => s.title)).toEqual(['Backstory', 'The Story So Far', 'People', 'How to Play', 'Bosses']);
         /* Enemies stays its own section, from the disc's build */
         expect(cat.actorNotes?.reference?.id).toBe('enemies');
     });
@@ -270,7 +270,9 @@ describe('SA-19: nothing tells a turn before its part, or a twist at all', () =>
         else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!SKIP.has(k) && !CONDITIONS.has(k)) strings(x, out);
         return out;
     }
-    const drawn = () => [...strings(cat, []), ...SA_ENEMIES.flatMap(e => [e.name, e.tip])].filter(t => !/^The last story$/.test(t));
+    /* a boss beaten is told by its own entry alone, held back until then (SA-30, bosses.test.ts) */
+    const shownEarly = { ...cat, reference: cat.reference.map(s => (s.id === 'bosses' ? { ...s, entries: [] } : s)) };
+    const drawn = () => [...strings(shownEarly, []), ...SA_ENEMIES.flatMap(e => [e.name, e.tip])].filter(t => !/^The last story$/.test(t));
 
     it('SA-19: no section, mission, step, item, chip, enemy or manual text tells a held-back turn', () => expect(drawn().filter(t => HELD_BACK.test(t))).toEqual([]));
 
@@ -316,7 +318,7 @@ describe('SA-19: nothing tells a turn before its part, or a twist at all', () =>
             expect(HELD_BACK.test(turn), turn).toBe(true);
         /* the one gated text the check lets by is the last story's own mission and emblem, held
          * back until all six stories end */
-        expect(strings(cat, []).filter(t => HELD_BACK.test(t)).every(t => t === 'The last story')).toBe(true);
+        expect(strings(shownEarly, []).filter(t => HELD_BACK.test(t)).every(t => t === 'The last story')).toBe(true);
     });
 
     it('SA-19: the only twist in a variant’s label is Tikal’s, drawn only while she is played', () =>

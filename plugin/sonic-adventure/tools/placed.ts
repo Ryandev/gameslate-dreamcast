@@ -35,10 +35,15 @@ const TWINKLE_PARK = 3;
 const SPEED_HIGHWAY = 4;
 const RED_MOUNTAIN = 5;
 const SKY_DECK = 6;
+const LOST_WORLD = 7;
 const ICE_CAP = 8;
+const CASINOPOLIS = 9;
 const FINAL_EGG = 10;
 const HOT_SHELTER = 12;
 const PERFECT_CHAOS = 19;
+const STATION_SQUARE = 26;
+const EGG_CARRIER_INSIDE = 32;
+const MYSTIC_RUINS = 33;
 
 export const SA_GROUND_KINDS: readonly GroundKind[] = [
     /* stg01/pier.c: O PIER, the boardwalk's sections, before the orca breaks them. Either kind of
@@ -115,6 +120,21 @@ export const SA_GROUND_KINDS: readonly GroundKind[] = [
     { stage: HOT_SHELTER, step: 0x0c9035e0 /* gear_1_step */, object: 0x0ca59674 /* gear_1_world_object */, turn: 'none' },
     { stage: HOT_SHELTER, step: 0x0c9040e0 /* gear_4_step */, object: 0x0ca55e04 /* gear_4_world_object */, turn: 'none' },
     { stage: HOT_SHELTER, step: 0x0c904840 /* gear_6_step */, object: 0x0ca56a20 /* gear_6_world_object */, turn: 'none' },
+    /* stg07/rraf.c: the wheels over the drop, each the way across, before they turn; damage_box.c's
+     * UkiUki, the stones to hop over the water; footholds.c's steps up the snake's chamber, the last a
+     * piece of wall on top of one */
+    { stage: LOST_WORLD, step: 0x0c9035c0 /* rraf_step */, object: 0x0ca2af1c /* rraf_world_object */, turn: 'xz' },
+    { stage: LOST_WORLD, step: 0x0c908410 /* ukiuki_step */, object: 0x0ca4d9c4 /* ukiuki_object */, turn: 'xyz' },
+    { stage: LOST_WORLD, step: 0x0c9001c4 /* ruin_foothold_1_step */, object: 0x0ca2bb88 /* ruin_foothold_1_object */, turn: 'xyz' },
+    { stage: LOST_WORLD, step: 0x0c9001c8 /* ruin_foothold_2_step */, object: 0x0ca2c218 /* ruin_foothold_2_object */, turn: 'xyz' },
+    { stage: LOST_WORLD, step: 0x0c9001cc /* ruin_foothold_3_step */, object: 0x0ca2c8b4 /* ruin_foothold_3_object */, turn: 'xyz' },
+    { stage: LOST_WORLD, step: 0x0c9001d0 /* ruin_foothold_wall_1_step */, object: 0x0ca2cf24 /* ruin_foothold_wall_1_object */, turn: 'xyz' },
+    /* stg09/gear.c and gold.c: the gears up Knuckles' shaft, and the heap of gold, full: as Knuckles
+     * finds it (gold_heap_run lowers Sonic's by the rings he has yet to pay in) */
+    { stage: CASINOPOLIS, step: 0x0c90b000 /* gear_step */, object: 0x0ca7338c /* gear_object */, turn: 'y' },
+    { stage: CASINOPOLIS, step: 0x0c9130a0 /* gold_heap_step */, object: 0x0ca91c40 /* gold_heap_object */, turn: 'y' },
+    /* adv00/twinkle_elevator.c: at the top, where it waits */
+    { stage: STATION_SQUARE, step: 0x0c901c60 /* twinkle_elevator_init */, object: 0x0ca6c3fc /* twinkle_elevator_object */, turn: 'xyz' },
     /* b_chaos7/building.c: O GRAY BLD, O BROWN BLD and O RED BLD, before Chaos blows them apart */
     { stage: PERFECT_CHAOS, step: 0x0c91bd9c /* chaos7_gray_building_step */, object: 0x0c99c57c /* gray_building_object */, turn: 'y' },
     { stage: PERFECT_CHAOS, step: 0x0c91bda6 /* chaos7_brown_building_step */, object: 0x0c9a0acc /* brown_building_object */, turn: 'y' },
@@ -225,6 +245,17 @@ function isFloor(e: SetEntry, land: readonly LandPiece[]): boolean {
     return land.some(p => p.triangles.some(t => t.some(v => Math.abs(v.y - (y + SA_PIT.top)) < LEVEL_WITHIN && Math.hypot(v.x - x, v.z - z) < SA_PIT.reach)));
 }
 
+/** adv0130/bridge.c: the bridge while it's down, where its own object stands, whatever its entry says. */
+export const SA_CARRIER_BRIDGE = { step: 0x0c922780 /* egg_carrier_bridge_step */, object: 0x0c9eefcc /* bridge_solid_object */ } as const;
+/** adv00/elevators.c and elevator_box.c: a car's floor, its object without the doors. The way out's
+ * (O ELEBOX OUT) is left out: its doors stay shut. */
+export const SA_CITY_ELEVATORS: ReadonlyArray<readonly [step: number, floor: number]> = [
+    [0x0c9022d0 /* elevator_box_in_init */, 0x0ca6d950 /* highway_elevator_object */],
+    [0x0c90af2a /* highway_elevator_init */, 0x0ca6d950 /* highway_elevator_object */],
+    [0x0c90aed0 /* hotel_elevator_init */, 0x0ca88a34 /* elevator_object */],
+    [0x0c90ae60 /* lookout_elevator_init */, 0x0ca88a34 /* elevator_object */],
+];
+
 /* stg08's snow mounds, at the entry's own scale */
 const snowMount = (step: number, object: number): PlacedPieces => ({ stage: ICE_CAP, step, pieces: (_, e) => [turned(object, e, vec3(e.scl))] });
 
@@ -309,6 +340,18 @@ export const SA_PLACED_PIECES: readonly PlacedPieces[] = [
             ];
         },
     },
+    { stage: EGG_CARRIER_INSIDE, step: SA_CARRIER_BRIDGE.step, pieces: mem => [{ model: modelOf(mem, SA_CARRIER_BRIDGE.object), pos: pointAt(mem, SA_CARRIER_BRIDGE.object + OBJECT_POS), ang: LEVEL }] },
+    ...SA_CITY_ELEVATORS.map(([step, floor]): PlacedPieces => ({ stage: STATION_SQUARE, step, pieces: (mem, e) => [{ model: modelOf(mem, floor), pos: vec3(e.pos), ang: about(e.ang[1]) }] })),
+];
+
+/** Ground a field's code makes in an act whatever its set files say (adv02/mystic_ruins.c), level,
+ * where the code's own constants on the disc put it: a point, plus each object's own pos where the
+ * task adds it. */
+export const SA_FIELD_GROUND: ReadonlyArray<{ readonly stage: number; readonly act: number; readonly at: number; readonly objects: readonly number[]; readonly ownPos: boolean }> = [
+    /* island_land.c: the way over to Ice Cap */
+    { stage: MYSTIC_RUINS, act: 1, at: 0x0c90bdb0, objects: [0x0cae7bc0 /* island_land_world_1_object */, 0x0cae7f8c /* island_land_world_2_object */], ownPos: true },
+    /* pyramid.c: the pyramid in the jungle, before it rises */
+    { stage: MYSTIC_RUINS, act: 2, at: 0x0c903db4, objects: [0x0caa6974 /* pyramid_object */], ownPos: false },
 ];
 
 /* stg01/bridge.c: Emerald Coast's first act has one floating bridge, which its code makes
@@ -388,8 +431,8 @@ function playedFiles(stage: number, act: number, files: SetFiles): Set<string> {
 }
 
 /** The ground an act's objects add to its land, each placed as its task poses it at rest. An
- * object several characters' files place is there once. No act here has a last-story file of its
- * own (lastStoryFileOf; tools/disc.test.ts checks), so the characters' files are all there is. */
+ * object several characters' files place is there once. A last-story file (lastStoryFileOf) isn't read:
+ * it places none of this ground that the characters' files don't (tools/disc.test.ts checks). */
 export function placedGround(mem: Memory, stage: number, act: number, files: SetFiles): LandPiece[] {
     const triangles: Triangle[] = [];
     const kinds = new Map(SA_GROUND_KINDS.filter(k => k.stage === stage).map(k => [k.step, k]));
@@ -412,6 +455,13 @@ export function placedGround(mem: Memory, stage: number, act: number, files: Set
         }
     }
     if (stage === SA_BRIDGE.stage && act === SA_BRIDGE.act) append(triangles, bridgeTriangles(mem));
+    for (const made of SA_FIELD_GROUND.filter(g => g.stage === stage && g.act === act)) {
+        const at = pointAt(mem, made.at);
+        for (const object of made.objects) {
+            const own = made.ownPos ? pointAt(mem, object + OBJECT_POS) : LEVEL;
+            append(triangles, pieceTriangles(mem, { model: modelOf(mem, object), pos: { x: at.x + own.x, y: at.y + own.y, z: at.z + own.z }, ang: LEVEL }));
+        }
+    }
     if (stage === SA_ICE_CAP_JOINED.stage && act === SA_ICE_CAP_JOINED.act) append(triangles, pieceTriangles(mem, joinPiece(mem, SA_ICE_CAP_JOINED.object)));
     return triangles.length ? [{ flags: SA_SURFACE.solid | SA_SURFACE.drawn, triangles }] : [];
 }

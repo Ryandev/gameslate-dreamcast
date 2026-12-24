@@ -14,14 +14,14 @@ import { placedGround } from './placed.js';
 import { actPins, type SetFiles } from './pins.js';
 import { missionTargetLabels, readMissionTimes } from './targets.js';
 import { buildIcons, SA_HUD_PVM } from './icons.js';
-import { buildEnemyPictures, buildUpgradePictures } from './pictures.js';
+import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
  * pinned from its set files; Ref's Enemies, the enemies each place's set files place; and the
  * stage missions' A target times, as their A steps' text; the HUD's ring and heads, as icons; and
- * pictures of the upgrades, the emblem and the enemies, drawn from their models.
+ * pictures of the upgrades, the emblem, the enemies and the bosses, drawn from their models.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -37,6 +37,7 @@ export const ICONS_ASSET = 'icons';
 /* the pictures of what the game draws as models (pictures.ts): Inventory's, then Ref's */
 export const UPGRADES_ASSET = 'upgrade-pictures';
 export const ENEMY_PICTURES_ASSET = 'enemy-pictures';
+export const BOSS_PICTURES_ASSET = 'boss-pictures';
 
 const noDisc = (inputs: readonly InputFile[]): string =>
     `no Sonic Adventure US disc (${SA_PRODUCT} ${SA_VERSION}) as a .gdi with its tracks among ${inputs.length} files`;
@@ -174,6 +175,7 @@ export function saExtractor(): AssetExtractor {
                     { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
                     { id: UPGRADES_ASSET, label: 'Icons: upgrades and the emblem' },
                     { id: ENEMY_PICTURES_ASSET, label: 'Ref: enemy pictures' },
+                    { id: BOSS_PICTURES_ASSET, label: 'Ref: boss pictures' },
                 ],
                 notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
             };
@@ -190,6 +192,7 @@ export function saExtractor(): AssetExtractor {
             const pictures = { memOf: disc.memOf, bootMem: disc.bootMem, read: (p: string) => disc.files.read(p) };
             if (id === UPGRADES_ASSET) return buildUpgradePictures(pictures);
             if (id === ENEMY_PICTURES_ASSET) return buildEnemyPictures(pictures);
+            if (id === BOSS_PICTURES_ASSET) return buildBossPictures(pictures);
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
             return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);

@@ -70,13 +70,22 @@ describe('decodePvr', () => {
     });
 
     it.each([
-        ['a rectangle', 0x0900 | NJD_TEXFMT.RGB_565, /type 0x900 isn't read/],
+        ['a stride texture', 0x0b00 | NJD_TEXFMT.RGB_565, /type 0xb00 isn't read/],
         ['a palette', 0x0500, /type 0x500 isn't read/],
         ['ARGB 8888', TWIDDLED | 0x06, /pixel format 0x6 isn't read/],
     ])('refuses %s', (_, format, error) => {
         const [t] = readPvm(fakePvm([{ name: 't', format, size: 2, texel: () => 0 }]));
         if (!t) throw new Error('no texture');
         expect(() => decodePvr(t)).toThrow(error);
+    });
+
+    it('reads a rectangle row by row, wider than it is tall, and refuses one cut short', () => {
+        const texels = Uint16Array.from({ length: 8 }, (_, i) => 0xf000 | i);
+        const rectangle = { name: 't', format: NJD_TEXFMT.RECTANGLE | NJD_TEXFMT.ARGB_4444, width: 4, height: 2, data: new Uint8Array(texels.buffer) };
+        const image = decodePvr(rectangle);
+        expect([image.width, image.height]).toEqual([4, 2]);
+        expect([...image.pixels].filter((_, i) => i % 4 === 2)).toEqual([0, 17, 34, 51, 68, 85, 102, 119]);
+        expect(() => decodePvr({ ...rectangle, data: rectangle.data.subarray(0, 14) })).toThrow();
     });
 
     it('reads a hand-laid 2×2 in Morton order: the left column first, top to bottom', () => {

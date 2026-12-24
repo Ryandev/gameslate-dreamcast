@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EVAL, FakeRam, MESH } from './fixtures/fake-ninja.js';
 import { memoryOf } from './memory.js';
-import { collisionTriangles, drawnFaces, NJD_FLAG, type Triangle, type Vec3 } from './ninja.js';
+import { collisionTriangles, drawnFaces, startPoint, NJD_FLAG, type Triangle, type Vec3 } from './ninja.js';
 
 const ORIGIN = 0x8c900000;
 const QUARTER = 0x4000;
@@ -109,7 +109,7 @@ describe('collisionTriangles', () => {
 });
 
 describe('drawnFaces', () => {
-    const facesOf = (ram: FakeRam, root: number, at?: Vec3) => drawnFaces(memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]), root, at);
+    const facesOf = (ram: FakeRam, root: number, at?: Vec3) => drawnFaces(memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]), root, { at });
     const LOOK = { flags: NJD_FLAG.texture, argb: 0x80102030, texture: 7 };
     const round = (v: Vec3) => [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000 + 0);
     const firstPoints = (faces: ReturnType<typeof facesOf>) => faces.filter((_, i) => i % 2 === 0).map(f => round(f.corners[0].pos));
@@ -153,6 +153,74 @@ describe('drawnFaces', () => {
         /* X first: (-1, 0, -1), then Z. Z first: (1, -1, 0), then X */
         expect(point(EVAL.unitPos | EVAL.unitScl)).toEqual([0, -1, -1]);
         expect(point(EVAL.unitPos | EVAL.unitScl | EVAL.zxy)).toEqual([1, 0, -1]);
+    });
+
+    it('turns a thing about Y after it stands off its middle, as a part repeated round a body', () => {
+        const ram = new FakeRam(ORIGIN);
+        const root = ram.object({ model: ram.square(LOOK) });
+        const faces = drawnFaces(memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]), root, { at: { x: 0, y: 5, z: 10 }, turn: QUARTER });
+        expect(firstPoints(faces)).toEqual([[10, 4, 1]]);
+    });
+
+    describe('playing a motion', () => {
+        /* four nodes: the root, a child, the child's child under one that breaks off, the child's sibling */
+        const FAR = { x: 500, y: 0, z: 0 };
+        function posed(first: number, motionOf: (ram: FakeRam) => number, secondFlags = 0) {
+            const ram = new FakeRam(ORIGIN);
+            const model = ram.square(LOOK);
+            const last = ram.object({ model, flags: 0, pos: { x: 7, y: 0, z: 0 } });
+            const second = ram.object({ model, flags: secondFlags, pos: FAR, sibling: last });
+            const root = ram.object({ model, flags: first, pos: FAR, child: second });
+            const motion = motionOf(ram);
+            const mem = memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]);
+            return firstPoints(drawnFaces(mem, root, { motion: { mem, at: motion } }));
+        }
+
+        it("takes each node's first key, whatever its flags say to skip, and its own place where it has none", () => {
+            const points = posed(EVAL.unitPos | EVAL.break, ram => ram.motion([{ pos: { x: 10, y: 0, z: 0 } }, { pos: { x: 0, y: 20, z: 0 } }, {}]));
+            expect(points).toEqual([[9, -1, 0], [9, 19, 0], [16, -1, 0]]);
+        });
+
+        it('has no record for a node the motion skips, which keeps its own place', () => {
+            const points = posed(0, ram => ram.motion([{ pos: { x: 10, y: 0, z: 0 } }, { pos: { x: 0, y: 30, z: 0 } }]), EVAL.skip);
+            expect(points).toEqual([[9, -1, 0], [509, -1, 0], [9, 29, 0]]);
+        });
+
+        it("turns every node in the root's order", () => {
+            const both = { ang: { x: QUARTER, y: 0, z: QUARTER } };
+            const turned = (flags: number) => posed(flags, ram => ram.motion([{ pos: { x: 0, y: 0, z: 0 } }, { pos: { x: 0, y: 0, z: 0 }, ...both }, {}]))[1];
+            expect(turned(0)).toEqual([0, -1, -1]);
+            expect(turned(EVAL.zxy)).toEqual([1, 0, -1]);
+        });
+
+        it('puts a point of the root where the motion starts it, turned with it', () => {
+            const ram = new FakeRam(ORIGIN);
+            const root = ram.object({ model: ram.square(LOOK), flags: 0, pos: FAR });
+            const at = ram.motion([{ pos: { x: 10, y: 50, z: 0 }, ang: { x: 0, y: 0, z: QUARTER } }]);
+            const mem = memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]);
+            const p = startPoint(mem, root, { mem, at }, { x: 0, y: -4, z: 3 });
+            expect([p.x, p.y, p.z].map(v => Math.round(v))).toEqual([14, 50, 3]);
+        });
+
+        it("refuses what isn't a node motion, and one that starts late", () => {
+            const broken = (change: (ram: FakeRam, motion: number) => void) => () =>
+                posed(0, ram => {
+                    const motion = ram.motion([{ pos: { x: 1, y: 0, z: 0 } }, {}, {}]);
+                    change(ram, motion);
+                    return motion;
+                });
+            expect(broken((ram, motion) => ram.u16(motion + 8, 0x10))).toThrow(/no node motion/);
+            /* the first key written is the first thing after the model and its three nodes */
+            const LATE = 5;
+            const lateKey = () =>
+                posed(0, ram => {
+                    const at = ram.alloc(0);
+                    const motion = ram.motion([{ pos: { x: 1, y: 0, z: 0 } }, {}, {}]);
+                    ram.u32(at, LATE);
+                    return motion;
+                });
+            expect(lateKey).toThrow(/no key at its start/);
+        });
     });
 
     it('refuses a tree that loops', () => {

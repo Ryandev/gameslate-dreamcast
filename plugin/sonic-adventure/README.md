@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: [backstory, story_so_far, people, how_to_play, enemies]
+  reference: [backstory, story_so_far, people, how_to_play, bosses, enemies]
   timelines: false
   ai:
     stateFacts: true
@@ -126,7 +126,10 @@ gives it to the game's collision (`world_add`). The map draws it where it stands
 (`stg01/pier.c`, `bridge.c`), Sky Deck's walkways, towers and the sections of its second act's deck (`stg06/`),
 Final Egg's conveyor belts, lifts, swaying islands and the tubes you spin through (`stg10/`), Hot
 Shelter's turntable, lifts, bridge, islands, breaking floors and the gears that carry you over a
-gap (`stg12/`), Perfect Chaos's roads and buildings (`b_chaos7/road.c`, `building.c`), Emerald
+gap (`stg12/`), Perfect Chaos's roads and buildings (`b_chaos7/road.c`, `building.c`), Lost World's turning wheels,
+stones over the water and steps in the snake's chamber (`stg07/`), Casinopolis's gears and heap of gold,
+which is drawn full, as Knuckles finds it: Sonic's rises with the rings he pays in (`stg09/`), the lifts of Station Square (`adv00/`), the bridge inside the Egg Carrier (`adv0130/`), Mystic
+Ruins' way over to Ice Cap and its pyramid (`adv02/`), Emerald
 Coast's floats, rocks, beach huts and ramps, Windy Valley's rope bridges, platforms and
 walkways
 (`stg02/`), the Twinkle Park castle's floating platforms and turning roofs (`stg03/`), Speed
@@ -137,7 +140,9 @@ player or the boss breaks stays on the map, and what moves is drawn where it sta
 block in Sky Deck's trench that only Tails' stage has (it would cover the others' path), Hot
 Shelter's cargo train, pushed stairs and computers, the trapdoors under Amy's corridor in Twinkle
 Park (those level with its floor are drawn), Speed Highway's turning lifts, cranes, escalators and road rafts,
-Lost World's stones in the water, Sand Hill's pillars, Emerald Coast's bobbing rocks, Red Mountain's poles and rockers, and Ice Cap's loose rocks, jump ramps and the lids that break off its water. Sonic's set files for Hot Shelter, which he
+Lost World's gravity panels (walls) and the snake, Casinopolis's lion, turning tubes and vents, Sand Hill's
+pillars and rocks (things to steer round), the trains, the Egg Carrier's deck lifts, mast and the pier that's
+there only once it has sunk, Emerald Coast's bobbing rocks, Red Mountain's poles and rockers, and Ice Cap's loose rocks, jump ramps and the lids that break off its water. Sonic's set files for Hot Shelter, which he
 never plays, are leftovers: no ground is drawn from them.
 
 The player (player 1, `player_work[0]`'s position and `ang.y`) is drawn on the act's layer,
@@ -217,6 +222,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
 | Enemies | Ref, Enemies: each enemy the stages place, its picture, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Bosses | Ref, Bosses: each boss's picture, Where (the place, and whose story fights it) and a tip; named once the save records it beaten in any story that has it (its stage's clear flag; Gamma's three brothers by their action stage's), else only at the Everything spoiler level | flags read live, untested; pictures built locally |
 | Manual | Ref: Backstory, People and How to Play (each character's moves with the buttons, rings and lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao, saving), shown from the start | in the pack |
 | The Story So Far | Ref: each character's story in parts, in the order it plays; a part opens once the character is playable and its story has cleared the stages up to it (the same flags as Missions' Stories), "?" until then at the middle spoiler level | read live |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
@@ -229,8 +235,8 @@ None: every group the decoder reads ships (`evidence.ts`).
 
 What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail.
 
-- **Pictures need the cog's build:** the ring, the faces, the upgrades, the emblem and the enemies
-  come from your disc; until the build has run, their places show words. After an update that adds
+- **Pictures need the cog's build:** the ring, the faces, the upgrades, the emblem, the enemies and the
+  bosses come from your disc; until the build has run, their places show words. After an update that adds
   some, run it again: the Map says when your maps are older than the plugin, Inventory doesn't.
 - **The newer pins (untested):** ways out, goals, checkpoints, shard spots and enemies come from the
   disc and haven't been checked beside the game. "It opens during the story" on a way out means
@@ -243,6 +249,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Big shows his lives, though the HUD draws none there.
 - **Boss health (untested):** Boss health should follow the game's own bar in each boss fight and in
   Sky Chase Act 2, and go when the bar does. No screen has shown it beside the bar yet.
+- **Bosses in Ref (untested):** a boss should be named once the save records it beaten. The flags are the
+  decomp's, the same kind as the stages', but no save past a boss has been read yet.
 - **The clock** can read a second off for one poll.
 - **An act without floors shows its top ground only** on a device that can't shade the map by
   height: a path under another (a loop, a tunnel) is hidden by the one above it. Shaded, the one
@@ -250,8 +258,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
 - **Ground an object places** is drawn for the action stages the Map section lists and Perfect
-  Chaos; Lost World, Sand Hill, Casinopolis, the adventure fields and Speed Highway's lifts, cranes
-  and escalators can still show a gap where the way crosses an object. A lift, a gear, a raft or an island is
+  Chaos and the fields; Speed Highway's lifts, cranes and escalators, the trains and the Egg Carrier's deck
+  lifts can still show a gap where the way crosses an object. A lift, a gear, a raft or an island is
   drawn where it starts, not where it is now, and Red Mountain's pillars as they lie once toppled.
 - **Tails, Knuckles and Gamma flying or climbing** show where they are, over whatever floor is
   below.
@@ -276,20 +284,20 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Not shown:** the score off a board mini game, where the HUD draws none (the results
   screen's tally isn't read).
 - **Not shown:** pictures before the cog's build has run (Rings, Lives, Characters, Upgrades and
-  Ref's Enemies show words); one for Time, Score or Boss health, which the HUD labels with words; a face on Lives while the character played is a number the game has no character for
+  Ref's Enemies and Bosses show words); one for Time, Score or Boss health, which the HUD labels with words; a face on Lives while the character played is a number the game has no character for
   (plain Lives, as no face is known). The pictures are the HUD's own (`tools/icons.ts`): the ring
   `field_label_sprite` draws (the TIME and ring label's lower part) and the head `hud_sprite`
   draws for each character, cut from `SONICADV/CON_REGULAR_E.PRS` (the PVM every language but
   Japanese loads) as each sprite's texture animation says. Dr. Eggman's and Tikal's heads on the
-  disc are Sonic's picture (no screen has shown either played). The upgrades, the emblem and the enemies are drawn from the models the game
+  disc are Sonic's picture (no screen has shown either played). The upgrades, the emblem, the enemies and the bosses are drawn from the models the game
   draws (`tools/pictures.ts`, `dreamcast/still.ts`), each in its resting pose under one plain light, so a
   picture isn't the game's own lighting or animation; the Ancient Light, which has no model, is its glow;
   Boa-Boa is its head alone, and Leon has no tail (the game builds both a piece at a time). The
-  PVR reader takes square 16-bit textures, plain, with mipmaps or VQ; palettes and rectangles
-  throw (none is needed yet).
+  PVR reader takes 16-bit textures, square (plain, with mipmaps or VQ) or rectangular; palettes
+  throw (none is needed yet). Chaos and the machines are drawn as they stand at the start of a move, without
+  the water, the smoke or the parts the code adds as it fights; Perfect Chaos is without its whirlpool.
 - **Not shown:** in Ref, enemies the guides don't agree on a name for (the flier that sends a
-  grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
-  rivals among them), and enemies the code makes rather than the set files place; which enemies you've met (the game keeps no record).
+  grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the fights between two of the heroes, and enemies the code makes rather than the set files place; which enemies you've met (the game keeps no record).
 - **Not shown:** the Chao; the A target time before the cog's build has
   run (the A step says "the stage's target time"; a build by 0.2.11 or 0.2.12 put the time in
   the mission's title, where it stays until the cog's build runs again), and in the Emblems
@@ -297,8 +305,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
   back on its own). On
-  the map: walls, in an act without floors; the ground objects place in Lost World, Sand Hill,
-  Casinopolis and the adventure fields, Speed Highway's lifts, cranes and escalators, and where a moving one is now (lifts, gears, rafts);
+  the map: walls, in an act without floors; the ground objects place that the Map section leaves out (Speed Highway's lifts, cranes and escalators, the
+  trains, the Egg Carrier's deck lifts, Casinopolis's lion), and where a moving one is now (lifts, gears, rafts);
   pins for rings (too many to help, and the game keeps no record of one taken), springs, dash panels
   and switches (part of the way, not something to find), Tikal's hint orbs, a story's key items (placed for one
   moment of it), and people (they move as the story does); the end of an act that only leads to the next; a checkpoint's tick (no read for it yet); the ways out that aren't placed where
@@ -463,6 +471,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   emblems, upgrades and item boxes the map pins (read once in the scratchpad);
   `tools/disc.test.ts` holds that each pin the last story shows is one its own file places
   (SA-07). No dump of the last story has been read (Caveats).
+- **Bosses and placed ground (2026-12-24, offline).** Every boss's picture was drawn from the US disc's
+  files and looked at beside its name; the clear flags were checked against the decomp, not a save. The
+  maps of Lost World, Casinopolis, Station Square, the Egg Carrier and Mystic Ruins were built before and
+  after, outline and heights, and looked at side by side; no run has walked the new ground yet.
 - **Boss health (2026-12-23, offline).** `life_gauge_health` and `life_gauge_units`
   (`src/hud/life_gauge.c`), the two values the game draws its bar from, read while the bar's task
   (`life_gauge_step`) is in the game's task list, since nothing clears them after a fight. The

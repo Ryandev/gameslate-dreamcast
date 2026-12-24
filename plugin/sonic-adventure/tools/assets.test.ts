@@ -32,7 +32,7 @@ const shapes = (d: FloorplanDrawingOutput | undefined) => JSON.stringify(d);
 describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {
         const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
-        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures']);
+        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures', 'boss-pictures']);
         expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast', locations: ['emerald-coast'] });
         expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
     });
@@ -43,7 +43,7 @@ describe('saExtractor', () => {
             expect(parts.filter(p => p.locations?.includes(place.id)).map(p => p.id)).toEqual([`map.${place.id}`]);
             expect(currentLocationFirst(parts, place.id)[0]?.id).toBe(`map.${place.id}`);
         }
-        expect(parts.filter(p => !p.locations).map(p => p.id)).toEqual(['enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures']);
+        expect(parts.filter(p => !p.locations).map(p => p.id)).toEqual(['enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures', 'boss-pictures']);
     });
 
     it('SA-05: every stage the game has land for is on some map; none without is', () => {

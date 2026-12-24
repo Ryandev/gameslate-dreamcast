@@ -9,7 +9,7 @@ const TRIMESH_END = 0x8000;
 /* NJS_MATERIAL's size, and where its flags are */
 const MATERIAL_BYTES = 20;
 const MATERIAL_FLAGS = 16;
-export const EVAL = { unitPos: 1, unitAng: 2, unitScl: 4, hide: 8, break: 0x10, zxy: 0x20 } as const;
+export const EVAL = { unitPos: 1, unitAng: 2, unitScl: 4, hide: 8, break: 0x10, zxy: 0x20, skip: 0x40 } as const;
 
 const PHYSICAL = 0x1fffffff;
 
@@ -124,6 +124,35 @@ export class FakeRam {
         this.u32(n + 44, o.child ?? 0);
         this.u32(n + 48, o.sibling ?? 0);
         return n;
+    }
+
+    /** an NJS_MOTION of positions and angles: each node's first key of each (none where it has no
+     * keys), then a second key a frame on that moves it away */
+    motion(nodes: ReadonlyArray<{ pos?: Vec3; ang?: Vec3 }>): number {
+        const keys = (v: Vec3 | undefined, write: (a: number, n: number) => void): number => {
+            if (!v) return 0;
+            const at = this.alloc(32);
+            [v.x, v.y, v.z].forEach((n, k) => {
+                write(at + 4 + k * 4, n);
+                write(at + 20 + k * 4, n + 1000);
+            });
+            this.u32(at + 16, 1);
+            return at;
+        };
+        const lists = nodes.map(n => [keys(n.pos, this.f32), keys(n.ang, this.s32)] as const);
+        const records = this.alloc(nodes.length * 16);
+        lists.forEach((l, i) =>
+            l.forEach((at, k) => {
+                this.u32(records + i * 16 + k * 4, at);
+                this.u32(records + i * 16 + 8 + k * 4, at === 0 ? 0 : 2);
+            }),
+        );
+        const motion = this.alloc(12);
+        this.u32(motion, records);
+        this.u32(motion + 4, 2);
+        this.u16(motion + 8, 3);
+        this.u16(motion + 10, 2);
+        return motion;
     }
 
     /** a flat square floor of side `size` at height y, centred on (x, z), as one quad facing up */

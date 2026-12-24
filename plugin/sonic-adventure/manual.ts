@@ -1,4 +1,5 @@
 import { guard, type Condition, type ReferenceSection } from '@gameslate/sdk';
+import { SA_BOSSES_SECTION } from './bosses.js';
 import { SA_BACKSTORY, SA_HOW_TO_PLAY, SA_PEOPLE, SA_STORY, type SaStoryPart } from './manual-text.js';
 import { eventFlag } from './pins.js';
 import { playableFlag, storyClearFlagOf, storyStages } from './progress.js';
@@ -6,7 +7,7 @@ import { playableFlag, storyClearFlagOf, storyStages } from './progress.js';
 /*
  * The Ref page read like a game's manual (the maintainer, 2026-12-21: "think of [the Ref page] a
  * little like the manuals that used to come with some games"): the backstory, the story so far,
- * the people, how to play. The text is manual-text.ts; this file says when each part of the story
+ * the people, how to play, the bosses beaten (bosses.ts). The rest of the text is manual-text.ts; this file says when each part of the story
  * is safe to show, from the event flags the pack already reads (progress.ts): who is playable,
  * and the stages each story records cleared.
  *
@@ -65,6 +66,7 @@ export function manualSections(): ReferenceSection[] {
                 ...notesOf(h.notes ?? []),
             })),
         },
+        SA_BOSSES_SECTION,
     ];
 }
 

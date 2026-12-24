@@ -11,9 +11,12 @@ import {
     SA_BANJI,
     SA_BREAK_FLOOR,
     SA_BRIDGE,
+    SA_CARRIER_BRIDGE,
+    SA_CITY_ELEVATORS,
     SA_CONVEYOR,
     SA_EGG_ELEVATOR,
     SA_EGG_LIFT,
+    SA_FIELD_GROUND,
     SA_GEAR_5,
     SA_GROUND_KINDS,
     SA_ICE_CAP_JOINED,
@@ -22,7 +25,7 @@ import {
     SA_SHELTER_ELEVATOR,
     SA_SPIN_TUBES,
 } from './placed.js';
-import { SA_OBJECT_LISTS } from './sets.js';
+import { SA_OBJECT_LISTS, setFileName } from './sets.js';
 
 const QUARTER = 0x4000;
 const SIZE = 10;
@@ -63,7 +66,7 @@ const box = (ts: readonly Triangle[]) => {
 describe('placedGround', () => {
     /* an act of the kind's stage with no bridge */
     const act = (stage: number) => (stage === SA_BRIDGE.stage ? 1 : 0);
-    const nameOf = (stage: number, suffix: string) => `SONICADV/SET${String(stage).padStart(2, '0')}${String(act(stage)).padStart(2, '0')}${suffix}.BIN`;
+    const nameOf = (stage: number, suffix: string) => setFileName(stage, act(stage), suffix) ?? '';
     function memWith(kind: (typeof SA_GROUND_KINDS)[number]): Memory {
         const ram = new FakeRam(kind.object);
         objectAt(ram, kind.object, SIZE);
@@ -92,15 +95,16 @@ describe('placedGround', () => {
         /* by step, from the tasks' sources (pier.c, connect_0.c and its kin, building.c; road.c,
          * sky_deck.c's sky_deck_model_world; rane.c; stg10's and stg12's floating_island.c,
          * turntable.c, handle_lift.c, box_hole.c and gear_1.c, gear_4.c and gear_6.c; object_tasks.c's
-         * model_start_world, jump.c, stg03's and stg04's platforms, propeller.c, raft.c), apart from the table */
-        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910640, 0x0c9131a0, 0x0c908480, 0x0c909940, 0x0c909d76, 0x0c90d8c0];
-        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901ffc, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e, 0x0c900840, 0x0c90084a, 0x0c900854, 0x0c9012e0, 0x0c908a08, 0x0c9096b6, 0x0c9050e0, 0x0c906de2, 0x0c909c36];
+         * model_start_world, jump.c, stg03's and stg04's platforms, propeller.c, raft.c; stg07's rraf.c, damage_box.c and
+         * footholds.c; stg09's gear.c and gold.c; adv00/twinkle_elevator.c), apart from the table */
+        const yOnly = [0x0c903240, 0x0c912e80, 0x0c914dc0, 0x0c9159e0, 0x0c916bc0, 0x0c917a40, 0x0c918a60, 0x0c919a80, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910640, 0x0c9131a0, 0x0c908480, 0x0c909940, 0x0c909d76, 0x0c90d8c0, 0x0c90b000, 0x0c9130a0];
+        const allThree = [0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901ffc, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038, 0x0c901fe4, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e, 0x0c900840, 0x0c90084a, 0x0c900854, 0x0c9012e0, 0x0c908a08, 0x0c9096b6, 0x0c9050e0, 0x0c906de2, 0x0c909c36, 0x0c908410, 0x0c9001c4, 0x0c9001c8, 0x0c9001cc, 0x0c9001d0, 0x0c901c60];
         const none = [0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a, 0x0c90cbec, 0x0c910a20, 0x0c907640, 0x0c9035e0, 0x0c9040e0, 0x0c904840, 0x0c904ab2, 0x0c904e4a];
         const steps = (turn: string) => SA_GROUND_KINDS.filter(k => k.turn === turn).map(k => k.step).sort();
         expect(steps('y')).toEqual(yOnly.sort());
         expect(steps('xyz')).toEqual(allThree.sort());
         expect(steps('none')).toEqual(none.sort());
-        expect(steps('xz')).toEqual([0x0c9058ec]);
+        expect(steps('xz')).toEqual([0x0c9035c0, 0x0c9058ec]);
     });
 
     it("SA-05: draws every character's, and one several characters' files place once", () => {
@@ -114,7 +118,7 @@ describe('placedGround', () => {
     });
 
     it('SA-05: adds nothing to an act whose objects it knows no ground of, and reads nothing there', () => {
-        expect(placedGround(memoryOf([]), 9, 0, filesOf({ 'SONICADV/SET0900S.BIN': [{ kind: 0, pos: [0, 0, 0] }] }))).toEqual([]);
+        expect(placedGround(memoryOf([]), 38, 0, filesOf({ [nameOf(38, 'S')]: [{ kind: 0, pos: [0, 0, 0] }] }))).toEqual([]);
     });
 });
 
@@ -125,7 +129,7 @@ describe('objects posed by more than their entry', () => {
         const ram = new FakeRam(0x0c900000, 0x300000);
         o.write(ram);
         const mem = memoryOf([{ name: 'module', origin: ram.origin, data: ram.data }, ...listOf(o.stage, act, [OTHER_STEP, o.step])]);
-        const name = `SONICADV/SET${String(o.stage).padStart(2, '0')}0${act}${o.who ?? playerOf(o.stage)}.BIN`;
+        const name = setFileName(o.stage, act, o.who ?? playerOf(o.stage)) ?? '';
         const entry: FakeEntry = { kind: 1, pos: [100, 20, 300], ang: [0, 0, 0], ...o.entry };
         return placedGround(mem, o.stage, act, filesOf({ [name]: o.more ? [entry, { ...entry, ...o.more }] : [entry] })).flatMap(p => p.triangles);
     };
@@ -399,6 +403,46 @@ describe('objects posed by more than their entry', () => {
         const at = (ang: [number, number, number]) => box(land({ stage: 8, step, write: ram => objectAt(ram, object, SIZE), entry: { scl: [2, 1, 3], ang } }));
         expect(at([0, 0, 0])).toEqual({ x: [90, 110], y: [20, 20], z: [285, 315] });
         expect(at([QUARTER, 0, 0]).y).toEqual([5, 35]);
+    });
+
+    /* an object with a child 500 off, which its task leaves out */
+    const withDoors = (ram: FakeRam, address: number, pos = { x: 0, y: 0, z: 0 }) => {
+        ram.skipTo(address);
+        const object = ram.object({ pos });
+        ram.u32(object + 4, ram.floor(0, 0, SIZE, 0));
+        ram.u32(object + 44, ram.object({ model: ram.floor(500, 500, SIZE, 0) }));
+    };
+
+    it.each(SA_CITY_ELEVATORS)("SA-05: lays the floor of Station Square's lift of step %i, without its doors, turned about y alone", (step, floor) => {
+        const at = (ang: [number, number, number]) => box(land({ stage: 26, step, write: ram => withDoors(ram, floor), entry: { ang } }));
+        expect(at([QUARTER, 0, QUARTER])).toEqual(square(5));
+        expect(at([0, QUARTER / 2, 0])).toEqual(square(7.07));
+    });
+
+    it("SA-05: lays the Egg Carrier's bridge where its own object stands, not at its entry", () => {
+        const write = (ram: FakeRam) => withDoors(ram, SA_CARRIER_BRIDGE.object, { x: 1000, y: 7, z: -40 });
+        expect(box(land({ stage: 32, step: SA_CARRIER_BRIDGE.step, write, entry: { ang: [QUARTER, QUARTER / 2, 0] } }))).toEqual({ x: [995, 1005], y: [7, 7], z: [-45, -35] });
+    });
+
+    it("SA-32: puts the ground a field's code makes at the code's point, off by its own place only where its task adds it, in its act alone", () => {
+        for (const made of SA_FIELD_GROUND) {
+            const objects = new FakeRam(Math.min(...made.objects), 0x1000);
+            made.objects.forEach((o, i) => {
+                objects.skipTo(o);
+                const object = objects.object({ pos: { x: 100 * i, y: 3, z: 0 } });
+                objects.u32(object + 4, objects.floor(0, 0, SIZE, 0));
+            });
+            const point = new FakeRam(made.at);
+            floats(point, made.at, [1000, 50, -700]);
+            const mem = memoryOf([
+                { name: 'objects', origin: objects.origin, data: objects.data },
+                { name: 'point', origin: point.origin, data: point.data },
+            ]);
+            const at = (act: number) => placedGround(mem, made.stage, act, filesOf({})).flatMap(p => p.triangles);
+            const [shift, up] = made.ownPos ? [100 * (made.objects.length - 1), 3] : [0, 0];
+            expect(box(at(made.act))).toEqual({ x: [995, 1005 + shift], y: [50 + up, 50 + up], z: [-705, -695] });
+            expect(at(0)).toEqual([]);
+        }
     });
 
     it("SA-05: leaves out Sonic's file in a stage only others play (Hot Shelter)", () => {

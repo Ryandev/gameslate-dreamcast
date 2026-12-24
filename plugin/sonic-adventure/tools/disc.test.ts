@@ -15,6 +15,7 @@ import { groundOf } from './maps.js';
 import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PIT, SA_PLACED_PIECES } from './placed.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
+import { bossPictureId, SA_BOSSES } from '../bosses.js';
 import { enemyPictureId, SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
@@ -23,7 +24,7 @@ import { checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from
 import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from '../icons.js';
 import { EXIT_STEP_LIST } from './exits.js';
-import { buildEnemyPictures, buildUpgradePictures } from './pictures.js';
+import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
 import { saPack } from '../pack.js';
 import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targets.js';
@@ -272,11 +273,13 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     it("SA-05: pairs each ground object with the task that places it: the first ground object the task's code loads", { timeout: BUILD_ALL_MS }, () => {
         const CODE = 0x1000;
         /* whose code reaches the object another way (a table, a routine they share), so this can't tell
-         * their pairing: pier.c, raft.c, and some of Sky Deck's, Hot Shelter's and Perfect Chaos's */
+         * their pairing: pier.c, raft.c, Lost World's wheels and footholds, and some of Sky Deck's, Hot
+         * Shelter's and Perfect Chaos's */
         const ELSEWHERE = [
             0x0c903240, 0x0c9058ec, 0x0c901f50, 0x0c901f56, 0x0c901f5c, 0x0c901fc6, 0x0c901fcc, 0x0c901fd2, 0x0c902038,
             0x0c901fe4, 0x0c901ffc, 0x0c90c952, 0x0c90c9a4, 0x0c90ca20, 0x0c90ca72, 0x0c90cac4, 0x0c90cb48, 0x0c90cb9a,
             0x0c90cbec, 0x0c91c970, 0x0c91c97a, 0x0c91c984, 0x0c91c98e, 0x0c91bd9c, 0x0c91bda6, 0x0c91be00, 0x0c910a20,
+            0x0c9035c0, 0x0c9001c4, 0x0c9001c8, 0x0c9001cc, 0x0c9001d0,
         ];
         /* SH-4's mov.l @(disp,PC),Rn: 0xDndd loads the word dd words past the next aligned one */
         const loaded = (mem: Memory, at: number): number | undefined => {
@@ -333,7 +336,6 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             const kinds = new Map(SA_GROUND_KINDS.filter(k => k.stage === stage).map(k => [k.step, k]));
             const mem = stageMemory(folder, stage);
             for (let act = 0; act < (SA_LAND_ACTS.get(stage) ?? 0); act++) {
-                expect(lastStoryFileOf(stage, act, p => files.has(p)), `stage ${stage} act ${act}`).toBeUndefined();
                 /* the bridge, which no file places */
                 const alone = (read: () => Uint8Array) => placedGround(mem, stage, act, { has: () => true, read }).flatMap(p => p.triangles);
                 const bridge = alone(() => new Uint8Array(32)).length;
@@ -366,6 +368,47 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             }
         }
         expect([...met].sort()).toEqual(SA_GROUND_KINDS.map(k => k.step).sort());
+    });
+
+    it("SA-05: the last story's set files place no ground the characters' files don't", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const steps = new Set([...SA_GROUND_KINDS, ...SA_PLACED_PIECES].map(k => `${k.stage}:${k.step & 0x1fffffff}`));
+        let read = 0;
+        for (const [stage, acts] of SA_LAND_ACTS) {
+            for (let act = 0; act < acts; act++) {
+                const last = lastStoryFileOf(stage, act, p => files.has(p));
+                if (last === undefined) continue;
+                const list = objectSteps(stageMemory(folder, stage), stage, act);
+                const ground = (name: string) =>
+                    readSet(files.read(name))
+                        .filter(e => steps.has(`${stage}:${(list[e.kind] ?? 0) & 0x1fffffff}`))
+                        .map(e => JSON.stringify([e.kind, e.pos, e.ang]));
+                const others = new Set(setFilesOf(stage, act, p => files.has(p)).flatMap(f => (f === undefined ? [] : ground(f))));
+                const own = ground(last);
+                read += own.length;
+                expect(own.filter(e => !others.has(e)), `stage ${stage} act ${act}`).toEqual([]);
+            }
+        }
+        /* Station Square's has its lifts */
+        expect(read).toBeGreaterThan(0);
+    });
+
+    it("SA-32: fills the gaps in the way: ground where the land has none, in each act that had one", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const CELL = 4;
+        const SAME = 4;
+        /* a spot counts as a gap when the act's land has nothing at the placed ground's height */
+        const acts = [[7, 0], [7, 1], [9, 0], [26, 2], [26, 3], [26, 4], [32, 1], [33, 1], [33, 2]] as const;
+        for (const [stage, act] of acts) {
+            const what = `stage ${stage} act ${act}`;
+            const mem = stageMemory(folder, stage);
+            const table = landTableOf(mem, stage, act);
+            if (table === undefined) throw new Error(`${what}: no land`);
+            const land = cellColumns(groundOf(readLand(mem, table)), CELL);
+            const placed = cellColumns(groundOf(placedGround(mem, stage, act, files)), CELL);
+            const gaps = [...placed].filter(([cell, [top = 0]]) => !(land.get(cell) ?? []).some(y => Math.abs(y - top) <= SAME));
+            expect(gaps.length / placed.size, what).toBeGreaterThan(0.5);
+        }
     });
 
     it('SA-05: takes the side the game stands things on as up: item boxes on the ground have ground at their feet, not a ceiling', { timeout: BUILD_ALL_MS }, () => {
@@ -533,17 +576,19 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     });
 
     /* not a budget: room for a loaded machine to unpack the modules the models are in */
-    it("SA-28, SA-29: draws every upgrade, the emblem and every enemy, each a picture with something in it and no two upgrades alike", { timeout: BUILD_ALL_MS }, () => {
+    it("SA-28, SA-29, SA-31: draws every upgrade, the emblem, every enemy and every boss, each a picture with something in it and no two upgrades or bosses alike", { timeout: BUILD_ALL_MS }, () => {
         const files = folderFiles(folder);
         const source = { memOf: (stage: number) => stageMemory(folder, stage), bootMem: () => stageMemory(folder, -1), read: (p: string) => files.read(p) };
         const upgrades = buildUpgradePictures(source);
         const enemies = buildEnemyPictures(source);
+        const bosses = buildBossPictures(source);
         expect(upgrades.map(o => o.id)).toEqual([...SA_PICTURE_ICON_IDS]);
         expect(enemies.map(o => o.id)).toEqual(SA_ENEMIES.map(e => enemyPictureId(e.name)));
-        expect([...upgrades, ...enemies].every(isValidAssetOutput)).toBe(true);
-        const shown = [...upgrades, ...enemies].map(o => (o.kind === 'image' ? o.pixels.filter((v, i) => i % 4 === 3 && v > 0).length : 0));
+        expect(bosses.map(o => o.id)).toEqual(SA_BOSSES.map(bossPictureId));
+        expect([...upgrades, ...enemies, ...bosses].every(isValidAssetOutput)).toBe(true);
+        const shown = [...upgrades, ...enemies, ...bosses].map(o => (o.kind === 'image' ? o.pixels.filter((v, i) => i % 4 === 3 && v > 0).length : 0));
         expect(Math.min(...shown)).toBeGreaterThan(1000);
-        expect(new Set(upgrades.map(o => (o.kind === 'image' ? Buffer.from(o.pixels).toString('base64') : ''))).size).toBe(upgrades.length);
+        for (const pictures of [upgrades, bosses]) expect(new Set(pictures.map(o => (o.kind === 'image' ? Buffer.from(o.pixels).toString('base64') : ''))).size).toBe(pictures.length);
     });
 
     /* not a budget: room for a loaded machine to read every act's land */
