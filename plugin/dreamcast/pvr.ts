@@ -10,7 +10,10 @@ import { Bytes } from '@gameslate/sdk';
  * texture in entry order: an optional GBIX chunk (its global index), then a PVRT chunk (the
  * format word, width and height, the pixels). A chunk's size counts the bytes after its size word.
  * Each texel is 16 bits, little-endian. A twiddled texture is a square stored in Morton order:
- * a texel's index takes its row's bits at the even places and its column's at the odd ones.
+ * a texel's index takes its row's bits at the even places and its column's at the odd ones. One
+ * with mipmaps holds its smaller sizes first, from 1 × 1 up, after a texel of padding. A VQ
+ * texture is a codebook of 2 × 2 blocks (four texels each, twiddled) and a twiddled square of
+ * bytes, each naming a block; a small one's codebook has fewer blocks.
  */
 
 export interface RgbaImage {
@@ -48,6 +51,11 @@ export const NJD_TEXFMT = {
     RGB_565: 0x01,
     ARGB_4444: 0x02,
     TWIDDLED: 0x0100,
+    TWIDDLED_MM: 0x0200,
+    VQ: 0x0300,
+    VQ_MM: 0x0400,
+    SMALLVQ: 0x1000,
+    SMALLVQ_MM: 0x1100,
     COLOR_MASK: 0xff,
     TYPE_MASK: 0xff00,
 } as const;
@@ -118,23 +126,80 @@ function texelToRgba(texel: number, color: number): [number, number, number, num
     }
 }
 
-/** A twiddled 16-bit texture as RGBA. Throws on any other type (VQ, palettes, mipmaps,
- * rectangles: no picture read yet needs one) or on data too short for its size. */
-export function decodePvr(t: PvmTexture): RgbaImage {
+/* a VQ block's texels, and its bytes in the codebook */
+const BLOCK_TEXELS = 4;
+const BLOCK_BYTES = BLOCK_TEXELS * 2;
+const VQ_BLOCKS = 256;
+const MM_PADDING_TEXELS = 1;
+
+/** How many texels or blocks of a square with mipmaps come before its full size: every smaller
+ * power of two's. */
+function mipmapsBefore(side: number): number {
+    let n = 0;
+    for (let s = side >> 1; s > 0; s >>= 1) n += s * s;
+    return n;
+}
+
+/* a texel's place in the data, by its row and column */
+type TexelAt = (x: number, y: number) => number;
+
+/** Where a square VQ texture's texels are: in the block its byte names. The bytes left after the
+ * indices say how many blocks a small one's codebook has; a chunk pads its end. */
+function vqTexels(t: PvmTexture, blocks: number, mipmaps: boolean): TexelAt {
+    /* one block spans two texels, so its mipmaps stop at 2 × 2, whose one block the 1 × 1 shares */
+    const side = t.width / 2;
+    const indices = blocks * BLOCK_BYTES + (mipmaps ? mipmapsBefore(side) + 1 : 0);
+    if (t.data.length < indices + side * side) throw new Error(`${t.name}: ${t.data.length} bytes for a ${t.width}×${t.height} VQ texture of ${blocks} blocks`);
+    return (x, y) => {
+        const block = t.data[indices + twiddledIndex(x >> 1, y >> 1)] ?? 0;
+        if (block >= blocks) throw new Error(`${t.name}: block ${block} of a codebook of ${blocks}`);
+        return block * BLOCK_BYTES + twiddledIndex(x & 1, y & 1) * 2;
+    };
+}
+
+/** A small VQ codebook's blocks, by the texture's side (the page shapes sizes go to in
+ * sdk/ninja/fballoc_kamui_lib.c); a side past 64 has no small page, so a whole codebook. */
+function smallVqBlocks(side: number, mipmaps: boolean): number {
+    if (side <= 16) return 16;
+    if (side === 32) return mipmaps ? 64 : 32;
+    if (side === 64) return mipmaps ? VQ_BLOCKS : 128;
+    return VQ_BLOCKS;
+}
+
+function texelsOf(t: PvmTexture): TexelAt {
     const type = t.format & NJD_TEXFMT.TYPE_MASK;
+    switch (type) {
+        case NJD_TEXFMT.TWIDDLED:
+        case NJD_TEXFMT.TWIDDLED_MM: {
+            const first = type === NJD_TEXFMT.TWIDDLED ? 0 : (MM_PADDING_TEXELS + mipmapsBefore(t.width)) * 2;
+            if (t.data.length < first + t.width * t.height * 2) throw new Error(`${t.name}: ${t.data.length} bytes for ${t.width}×${t.height} texels`);
+            return (x, y) => first + twiddledIndex(x, y) * 2;
+        }
+        case NJD_TEXFMT.VQ:
+        case NJD_TEXFMT.VQ_MM:
+            return vqTexels(t, VQ_BLOCKS, type === NJD_TEXFMT.VQ_MM);
+        case NJD_TEXFMT.SMALLVQ:
+        case NJD_TEXFMT.SMALLVQ_MM:
+            return vqTexels(t, smallVqBlocks(t.width, type === NJD_TEXFMT.SMALLVQ_MM), type === NJD_TEXFMT.SMALLVQ_MM);
+        default:
+            throw new Error(`${t.name}: PVR type 0x${type.toString(16)} isn't read`);
+    }
+}
+
+/** A square 16-bit texture as RGBA, its full size where it has mipmaps. Throws on any other type
+ * (palettes, rectangles: no picture read yet needs one) or on data too short for its size. */
+export function decodePvr(t: PvmTexture): RgbaImage {
     const color = t.format & NJD_TEXFMT.COLOR_MASK;
-    if (type !== NJD_TEXFMT.TWIDDLED) throw new Error(`${t.name}: PVR type 0x${type.toString(16)} isn't read`);
     if (t.width !== t.height) throw new Error(`${t.name}: a twiddled texture ${t.width}×${t.height}, not square`);
     /* a side that isn't a power of two would twiddle past the data, never a picture */
-    if ((t.width & (t.width - 1)) !== 0 || t.width === 0) throw new Error(`${t.name}: a twiddled side of ${t.width}, not a power of two`);
-    if (t.data.length < t.width * t.height * 2) throw new Error(`${t.name}: ${t.data.length} bytes for ${t.width}×${t.height} texels`);
+    if ((t.width & (t.width - 1)) !== 0 || t.width < 2) throw new Error(`${t.name}: a twiddled side of ${t.width}, not a power of two`);
+    const at = texelsOf(t);
     const pixels = new Uint8Array(t.width * t.height * 4);
     /* a DataView read throws past the data rather than reading a hole as black */
     const texels = new DataView(t.data.buffer, t.data.byteOffset, t.data.byteLength);
     for (let y = 0; y < t.height; y++) {
         for (let x = 0; x < t.width; x++) {
-            const texel = texels.getUint16(twiddledIndex(x, y) * 2, true);
-            pixels.set(texelToRgba(texel, color), (y * t.width + x) * 4);
+            pixels.set(texelToRgba(texels.getUint16(at(x, y), true), color), (y * t.width + x) * 4);
         }
     }
     return { width: t.width, height: t.height, pixels };

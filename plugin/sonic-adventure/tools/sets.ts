@@ -19,6 +19,12 @@ export const SA_STEPS = {
     itemBox: 0x8c05d10c /* item_box_step: O ITEMBOX */,
     itemBoxAir: 0x8c05d9f6 /* item_box_air_step: a floating box */,
     levelItem: 0x8c0698f6 /* level_item_step: O LevelItem, an upgrade or a lure */,
+    savePoint: 0x8c064f40 /* savepoint_step: O Save Point, where a lost life starts again */,
+    capsule: 0x8c062640 /* capsule_start: O RELEASE BOX, the animals' capsule that ends an act */,
+    balloon: 0x8c059e20 /* balloon_step: O BALOON, Amy's goal */,
+    frog: 0x8c0ed398 /* frog_step: S KAERU, Big's Froggy */,
+    clearTrigger: 0x8c0a29a0 /* clear_trigger_step: O CLROBJ, a spot that ends the stage */,
+    emeraldPiece: 0x8c05b6c0 /* piece_start: O EME P, where a Master Emerald piece can lie */,
 } as const;
 
 /** loader.c's `loader_suffixes`: each character's letters in a set file's name, by character

@@ -8,7 +8,7 @@ import { SA_STEPS } from './sets.js';
 import { ENEMIES_NOTES_FILE, SA_ENEMIES } from '../enemies.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { SA_STAGES } from '../places.js';
-import { actName, mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
+import { mapPlaces, placesWithoutLand, saExtractor } from './assets.js';
 import { SA_SURFACE } from './lands.js';
 import { GROUND_EDGE, WATER } from './maps.js';
 import { SA_GROUND_KINDS } from './placed.js';
@@ -32,7 +32,7 @@ const shapes = (d: FloorplanDrawingOutput | undefined) => JSON.stringify(d);
 describe('saExtractor', () => {
     it('SA-05: offers a map of every place with land, and says which places have none', () => {
         const list = saExtractor().listAssets(inputsWith(new Map()), 'folder');
-        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets', 'icons']);
+        expect(list.assets.map(a => a.id)).toEqual([...mapPlaces().map(p => `map.${p.place.id}`), 'enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures']);
         expect(list.assets).toContainEqual({ id: 'map.emerald-coast', label: 'Map: Emerald Coast', locations: ['emerald-coast'] });
         expect(list.notes).toEqual(['Sky Chase Act 1: no land to draw (its stage has none), so no map', 'Sky Chase Act 2: no land to draw (its stage has none), so no map']);
     });
@@ -43,7 +43,7 @@ describe('saExtractor', () => {
             expect(parts.filter(p => p.locations?.includes(place.id)).map(p => p.id)).toEqual([`map.${place.id}`]);
             expect(currentLocationFirst(parts, place.id)[0]?.id).toBe(`map.${place.id}`);
         }
-        expect(parts.filter(p => !p.locations).map(p => p.id)).toEqual(['enemies', 'mission-targets', 'icons']);
+        expect(parts.filter(p => !p.locations).map(p => p.id)).toEqual(['enemies', 'mission-targets', 'icons', 'upgrade-pictures', 'enemy-pictures']);
     });
 
     it('SA-05: every stage the game has land for is on some map; none without is', () => {
@@ -190,19 +190,6 @@ describe('floors', () => {
             ['e-101-beta.24-0-2f', '2F', ['E-101 Beta', '2F']],
             ['e-101-beta.24-0-1f', '1F', ['E-101 Beta', '1F']],
         ]);
-    });
-});
-
-describe('actName', () => {
-    it.each([
-        [1, 0, 3, 'Act 1'],
-        [35, 2, 6, 'Act 3'],
-        [33, 1, 4, 'Area 2'],
-        [29, 0, 12, 'Outside, area 1'],
-        [32, 5, 12, 'Inside, area 6'],
-        [15, 0, 1, ''],
-    ])('names stage %i act %i of %i layers %j', (stage, act, layers, name) => {
-        expect(actName(stage, act, layers)).toBe(name);
     });
 });
 

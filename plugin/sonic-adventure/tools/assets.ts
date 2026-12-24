@@ -4,7 +4,7 @@ import { findDisc, type Disc } from '../../dreamcast/disc.js';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
 import { decompressPrs } from '../../dreamcast/prs.js';
 import { SA_STAGES, type SaPlace } from '../places.js';
-import { SA_LAND_ACTS, saRoomId } from '../rooms.js';
+import { actName, SA_LAND_ACTS, saRoomId } from '../rooms.js';
 import { actFloors, hasFloors } from './floors.js';
 import { landTableOf, readLand, SA_BOOT_ORIGIN, SA_LAND_MODULES } from './lands.js';
 import { actLayer, actMap, placeLocation } from './maps.js';
@@ -14,12 +14,14 @@ import { placedGround } from './placed.js';
 import { actPins, type SetFiles } from './pins.js';
 import { missionTargetLabels, readMissionTimes } from './targets.js';
 import { buildIcons, SA_HUD_PVM } from './icons.js';
+import { buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 
 /*
  * Sonic Adventure's maps, built in the core's sandbox from the player's own disc (the US disc's
  * `.gdi` and its tracks): one asset a place, a layer an act, each drawn from the act's land and
  * pinned from its set files; Ref's Enemies, the enemies each place's set files place; and the
- * stage missions' A target times, as their A steps' text; and the HUD's ring and heads, as icons.
+ * stage missions' A target times, as their A steps' text; the HUD's ring and heads, as icons; and
+ * pictures of the upgrades, the emblem and the enemies, drawn from their models.
  * Nothing here is committed: the drawings and their frames are the disc's (data-licensing.md).
  */
 
@@ -32,17 +34,9 @@ const MAP = 'map.';
 export const TARGETS_ASSET = 'mission-targets';
 /* the HUD's pictures (icons.ts), an asset of their own too */
 export const ICONS_ASSET = 'icons';
-
-/* stage_group (src/stage/stage.c): action stages and bosses to 25, mini-games 35 to 38, whose
- * acts the HUD counts; the rest are fields and gardens, whose acts are areas */
-const ACTION_LAST = 25;
-const MINI_GAME_FIRST = 35;
-const MINI_GAME_LAST = 38;
-/* the Egg Carrier's outside and inside, two stages of one place */
-const EGG_CARRIER_SIDES: ReadonlyMap<number, string> = new Map([
-    [29, 'Outside'],
-    [32, 'Inside'],
-]);
+/* the pictures of what the game draws as models (pictures.ts): Inventory's, then Ref's */
+export const UPGRADES_ASSET = 'upgrade-pictures';
+export const ENEMY_PICTURES_ASSET = 'enemy-pictures';
 
 const noDisc = (inputs: readonly InputFile[]): string =>
     `no Sonic Adventure US disc (${SA_PRODUCT} ${SA_VERSION}) as a .gdi with its tracks among ${inputs.length} files`;
@@ -63,15 +57,6 @@ export function mapPlaces(): Array<{ place: SaPlace; stages: number[] }> {
 export function placesWithoutLand(): SaPlace[] {
     const drawn = new Set(mapPlaces().map(p => p.place.id));
     return [...new Map([...SA_STAGES.values()].filter(p => !drawn.has(p.id)).map(p => [p.id, p])).values()];
-}
-
-/** An act's layer name: Act n in an action stage or a mini-game, Area n in a field (the
- * Egg Carrier's saying which side), the place's own name where it has one layer. */
-export function actName(stage: number, act: number, layers: number): string {
-    if (layers === 1) return '';
-    if (stage <= ACTION_LAST || (stage >= MINI_GAME_FIRST && stage <= MINI_GAME_LAST)) return `Act ${act + 1}`;
-    const side = EGG_CARRIER_SIDES.get(stage);
-    return side ? `${side}, area ${act + 1}` : `Area ${act + 1}`;
 }
 
 /** One layer to draw: a land table, and every stage and act whose land it is. */
@@ -113,7 +98,7 @@ export function buildPlaceMap(memOf: (stage: number) => Memory, files: SetFiles,
     let priority = 0;
     for (const { mem, table, stage, act, rooms } of all) {
         const id = `${place.id}.${stage}-${act}`;
-        const actLabel = actName(stage, act, all.length);
+        const actLabel = all.length === 1 ? '' : actName(stage, act);
         const land = [...readLand(mem, table), ...placedGround(mem, stage, act, files)];
         const pins = actPins(mem, stage, act, files);
         const stacked = hasFloors(stage, act) ? actFloors(land) : undefined;
@@ -187,6 +172,8 @@ export function saExtractor(): AssetExtractor {
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
                     { id: TARGETS_ASSET, label: 'Missions: A target times' },
                     { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
+                    { id: UPGRADES_ASSET, label: 'Icons: upgrades and the emblem' },
+                    { id: ENEMY_PICTURES_ASSET, label: 'Ref: enemy pictures' },
                 ],
                 notes: placesWithoutLand().map(p => `${p.name}: no land to draw (its stage has none), so no map`),
             };
@@ -200,6 +187,9 @@ export function saExtractor(): AssetExtractor {
             }
             if (id === TARGETS_ASSET) return [{ kind: 'labels', id, missions: missionTargetLabels(readMissionTimes(disc.bootMem())) }];
             if (id === ICONS_ASSET) return buildIcons(disc.bootMem(), decompressPrs(disc.files.read(SA_HUD_PVM)));
+            const pictures = { memOf: disc.memOf, bootMem: disc.bootMem, read: (p: string) => disc.files.read(p) };
+            if (id === UPGRADES_ASSET) return buildUpgradePictures(pictures);
+            if (id === ENEMY_PICTURES_ASSET) return buildEnemyPictures(pictures);
             const place = mapPlaces().find(p => `${MAP}${p.place.id}` === id);
             if (!place) throw new Error(`no asset ${id}`);
             return buildPlaceMap(disc.memOf, disc.files, place.place, place.stages);

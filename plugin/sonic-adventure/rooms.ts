@@ -57,3 +57,22 @@ export function hasLand(stage: number, act: number): boolean {
     const acts = SA_LAND_ACTS.get(stage);
     return acts !== undefined && Number.isInteger(act) && act >= 0 && act < acts;
 }
+
+/* stage_group (src/stage/stage.c): action stages and bosses to 25, mini-games 35 to 38, whose
+ * acts the HUD counts; the rest are fields and gardens, whose acts are areas */
+const ACTION_LAST = 25;
+const MINI_GAME_FIRST = 35;
+const MINI_GAME_LAST = 38;
+/* the Egg Carrier's outside and inside, two stages of one place */
+const EGG_CARRIER_SIDES: ReadonlyMap<number, string> = new Map([
+    [29, 'Outside'],
+    [32, 'Inside'],
+]);
+
+/** An act's layer name: Act n in an action stage or a mini-game, Area n in a field (the Egg
+ * Carrier's saying which side). */
+export function actName(stage: number, act: number): string {
+    if (stage <= ACTION_LAST || (stage >= MINI_GAME_FIRST && stage <= MINI_GAME_LAST)) return `Act ${act + 1}`;
+    const side = EGG_CARRIER_SIDES.get(stage);
+    return side ? `${side}, area ${act + 1}` : `Area ${act + 1}`;
+}

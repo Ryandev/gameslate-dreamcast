@@ -15,13 +15,15 @@ import { groundOf } from './maps.js';
 import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PIT, SA_PLACED_PIECES } from './placed.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
-import { SA_ENEMIES } from '../enemies.js';
+import { enemyPictureId, SA_ENEMIES } from '../enemies.js';
 import { enemyStages } from './bestiary.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, type LandPiece, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT, SA_SURFACE } from './lands.js';
 import { checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
 import { readPvm } from '../../dreamcast/pvr.js';
-import { SA_ICON_IDS } from '../icons.js';
+import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from '../icons.js';
+import { EXIT_STEP_LIST } from './exits.js';
+import { buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
 import { saPack } from '../pack.js';
 import { missionTargetLabels, MISSION_TIME_ROWS, readMissionTimes } from './targets.js';
@@ -528,5 +530,58 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         const icons = buildIcons(boot, decompressPrs(fs.readFileSync(path.join(folder, SA_HUD_PVM.replace('/', '_')))));
         expect(icons.map(o => o.id)).toEqual([...SA_ICON_IDS]);
         expect(icons.every(isValidAssetOutput)).toBe(true);
+    });
+
+    /* not a budget: room for a loaded machine to unpack the modules the models are in */
+    it("SA-28, SA-29: draws every upgrade, the emblem and every enemy, each a picture with something in it and no two upgrades alike", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const source = { memOf: (stage: number) => stageMemory(folder, stage), bootMem: () => stageMemory(folder, -1), read: (p: string) => files.read(p) };
+        const upgrades = buildUpgradePictures(source);
+        const enemies = buildEnemyPictures(source);
+        expect(upgrades.map(o => o.id)).toEqual([...SA_PICTURE_ICON_IDS]);
+        expect(enemies.map(o => o.id)).toEqual(SA_ENEMIES.map(e => enemyPictureId(e.name)));
+        expect([...upgrades, ...enemies].every(isValidAssetOutput)).toBe(true);
+        const shown = [...upgrades, ...enemies].map(o => (o.kind === 'image' ? o.pixels.filter((v, i) => i % 4 === 3 && v > 0).length : 0));
+        expect(Math.min(...shown)).toBeGreaterThan(1000);
+        expect(new Set(upgrades.map(o => (o.kind === 'image' ? Buffer.from(o.pixels).toString('base64') : ''))).size).toBe(upgrades.length);
+    });
+
+    /* not a budget: room for a loaded machine to read every act's land */
+    it('SA-26: pins a goal in every stage a story clears by reaching one, each with ground under it', { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        /* a goal hangs in the air by less than this, or stands in its floor */
+        const HANGS = 150;
+        const stages = new Set<number>();
+        for (const [stage, acts] of SA_LAND_ACTS) {
+            const mem = stageMemory(folder, stage);
+            for (let act = 0; act < acts; act++) {
+                const goals = actPins(mem, stage, act, files).filter(p => p.category === 'goals');
+                const table = landTableOf(mem, stage, act);
+                if (!goals.length || table === undefined) continue;
+                stages.add(stage);
+                const ground = [...readLand(mem, table), ...placedGround(mem, stage, act, files)].flatMap(p => p.triangles);
+                for (const { id, label, world } of goals) {
+                    const heights = ground.map(t => heightAt(t, world[0], world[2])).filter(y => y !== undefined);
+                    expect(heights.some(y => Math.abs(world[1] - y) < HANGS), `${id} ${label}`).toBe(true);
+                }
+            }
+        }
+        /* every action stage: 1 to 10 and 12 */
+        expect([...stages].filter(s => s <= 12).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
+    });
+
+    /* not a budget: room for a loaded machine to read every act's set files */
+    it("SA-25, SA-26, SA-27: pins ways out in every field, and goals, checkpoints, shard spots and every enemy Ref names", { timeout: BUILD_ALL_MS }, () => {
+        const pins = allPins(folder);
+        for (const { stage, step } of EXIT_STEP_LIST) {
+            const files = folderFiles(folder);
+            const acts = [...Array(SA_LAND_ACTS.get(stage) ?? 0).keys()].filter(act => setFilesOf(stage, act, p => files.has(p)).some(f => f !== undefined));
+            expect(acts.some(act => objectSteps(stageMemory(folder, stage), stage, act).includes(step)), `${stage} 0x${step.toString(16)}`).toBe(true);
+        }
+        const exits = pins.filter(p => p.kind === 'exit');
+        /* each field's: its first stage number, whose layer the pins are on */
+        for (const stage of [26, 29, 32, 33, 34]) expect(exits.some(p => p.id.startsWith(`exit_${stage}-`)), `${stage}`).toBe(true);
+        for (const category of ['goals', 'checkpoints', 'shards']) expect(pins.some(p => p.category === category), category).toBe(true);
+        expect(new Set(pins.filter(p => p.kind === 'enemy').map(p => p.label))).toEqual(new Set(SA_ENEMIES.map(e => e.name)));
     });
 });

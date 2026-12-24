@@ -7,7 +7,7 @@ import { getPlaceName } from './places.js';
 import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.js';
 import { SA_UPGRADES } from './pins.js';
 import { CHARACTER_NAMES, livesCounterId, SA_CHARACTERS, SA_GAME_ID } from './source.js';
-import { headIconId, SA_RING_ICON } from './icons.js';
+import { headIconId, SA_EMBLEM_ICON, SA_RING_ICON, upgradeIconId } from './icons.js';
 import { SA_MANUAL } from './manual.js';
 
 /* the chat's chips: in play (a character is read), the next emblem here; and what the played
@@ -44,7 +44,7 @@ const catalogue: Catalogue = {
         /* only a character number the game has no character for (source.ts, findSaCharacter) */
         { id: 'character', label: 'Character' },
         /* the save's emblems, every bit as the game counts them */
-        { id: 'emblems', label: 'Emblems', max: EMBLEM_TOTAL },
+        { id: 'emblems', label: 'Emblems', max: EMBLEM_TOTAL, icon: SA_EMBLEM_ICON },
     ],
     variants: SA_CHARACTERS.map(id => ({ id, label: CHARACTER_NAMES[id] })),
     flagSets: [EMBLEM_SET, EVENT_SET],
@@ -77,7 +77,11 @@ const catalogue: Catalogue = {
             intro: "Where each enemy turns up. To see their names, set Settings → Spoilers to Everything.",
         },
     },
-    pinRules: [],
+    /* an emblem's and an upgrade's pin drawn as its picture */
+    pinRules: [
+        { id: 'emblem', match: { label: 'Emblem' }, icon: SA_EMBLEM_ICON },
+        ...SA_UPGRADES.map(u => ({ id: upgradeItemId(u.name), match: { label: u.name }, icon: upgradeIconId(u.name) })),
+    ],
     /* the map's pins from each act's set files (tools/pins.ts) */
     pinCategories: SA_PIN_CATEGORIES.map(c => ({ ...c })),
 };

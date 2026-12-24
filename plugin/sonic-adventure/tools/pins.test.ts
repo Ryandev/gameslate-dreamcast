@@ -13,7 +13,33 @@ const BOX = 1;
 const AIR_BOX = 2;
 const LEVEL_ITEM = 3;
 const RING = 4;
-const STEPS = [SA_STEPS.emblem, SA_STEPS.itemBox, SA_STEPS.itemBoxAir, SA_STEPS.levelItem, 0x8c000123];
+const SAVE_POINT = 5;
+const CAPSULE = 6;
+const BALLOON = 7;
+const FROG = 8;
+const PIECE = 9;
+const KIKI = 10;
+const TRAIN = 11;
+const CLEAR = 13;
+const WINDY_EMERALD = 14;
+const RUINS_CHANGE = 12;
+const STEPS = [
+    SA_STEPS.emblem,
+    SA_STEPS.itemBox,
+    SA_STEPS.itemBoxAir,
+    SA_STEPS.levelItem,
+    0x8c000123,
+    SA_STEPS.savePoint,
+    SA_STEPS.capsule,
+    SA_STEPS.balloon,
+    SA_STEPS.frog,
+    SA_STEPS.emeraldPiece,
+    0x8c0fbe04 /* saru_start */,
+    0x0c90e1a4 /* Mystic Ruins' train_start */,
+    0x0c910cc0 /* mystic_ruins_scene_change_step */,
+    SA_STEPS.clearTrigger,
+    0x0c90c8c0 /* windy_emerald_step */,
+];
 
 function filesOf(byName: Record<string, readonly FakeEntry[]>): SetFiles & { reads: string[] } {
     const reads: string[] = [];
@@ -247,6 +273,92 @@ describe("actPins in the last story (loader.c's loader_read_set)", () => {
     });
 });
 
+describe('what an act has to reach, and its enemies', () => {
+    it("SA-26: pins an act's checkpoints and goals, each in its category", () => {
+        const pins = pinsOf(3, 1, {
+            'SONICADV/SET0301S.BIN': [
+                { kind: SAVE_POINT, pos: [1, 0, 0] },
+                { kind: CAPSULE, pos: [2, 0, 0] },
+            ],
+            'SONICADV/SET0301A.BIN': [{ kind: BALLOON, pos: [3, 0, 0] }],
+            'SONICADV/SET0301B.BIN': [{ kind: FROG, pos: [4, 0, 0] }],
+        });
+        expect(pins.map(p => [p.id, p.label, p.category])).toEqual([
+            ['checkpoints_3-1_0', 'Checkpoint', 'checkpoints'],
+            ['goals_3-1_0', 'Animal capsule', 'goals'],
+            ['goals_3-1_1', 'Balloon', 'goals'],
+            ['goals_3-1_2', 'Froggy', 'goals'],
+        ]);
+        expect(pins.slice(2).map(p => p.hiddenWhen)).toEqual([{ not: { variant: 'amy' } }, { not: { variant: 'big' } }]);
+    });
+
+    it("SA-26: pins the spot or the Chaos Emerald that ends a stage, the emerald's step in its own stage alone", () => {
+        const entries: FakeEntry[] = [
+            { kind: CLEAR, pos: [1, 0, 0] },
+            { kind: WINDY_EMERALD, pos: [2, 0, 0] },
+        ];
+        expect(pinsOf(2, 2, { 'SONICADV/SET0202S.BIN': entries }).map(p => p.label)).toEqual(['Goal', 'Chaos Emerald']);
+        expect(pinsOf(7, 2, { 'SONICADV/SET0702S.BIN': entries }).map(p => p.label)).toEqual(['Goal']);
+    });
+
+    it("SA-26: leaves out the capsule an act places away from its ground, not the same stage's last", () => {
+        const capsule: FakeEntry[] = [{ kind: CAPSULE, pos: [1, 0, 0] }];
+        expect(pinsOf(4, 0, { 'SONICADV/SET0400S.BIN': capsule })).toEqual([]);
+        expect(pinsOf(10, 0, { 'SONICADV/SET1000S.BIN': capsule })).toEqual([]);
+        expect(pinsOf(4, 2, { 'SONICADV/SET0402S.BIN': capsule })).toHaveLength(1);
+    });
+
+    it('SA-26: pins each spot a shard can be, not a mark for where Knuckles restarts', () => {
+        const pins = pinsOf(4, 2, {
+            'SONICADV/SET0402K.BIN': [
+                { kind: PIECE, pos: [1, 0, 0], ang: [0x10, 0, 3] },
+                { kind: PIECE, pos: [2, 0, 0], ang: [0x11, 0, 3] },
+            ],
+        });
+        expect(pins.map(p => [p.world?.[0], p.category])).toEqual([[1, 'shards']]);
+    });
+
+    it("SA-27: pins an enemy as the Map's Enemies, by the name its Ref entry goes by", () => {
+        const [pin] = pinsOf(1, 0, { 'SONICADV/SET0100S.BIN': [{ kind: KIKI, pos: [1, 2, 3] }] });
+        expect(pin).toEqual({ id: 'enemy_1-0_0', world: [1, 2, 3], label: 'Kiki', kind: 'enemy' });
+    });
+
+    it('SA-25: pins a way out as an exit, shown to those it takes', () => {
+        const pins = pinsOf(33, 1, {
+            'SONICADV/SETMR01S.BIN': [
+                { kind: TRAIN, pos: [1, 0, 0] },
+                { kind: RUINS_CHANGE, pos: [2, 0, 0], ang: [1, 0, 0] },
+                { kind: RUINS_CHANGE, pos: [3, 0, 0], ang: [99, 0, 0] },
+            ],
+        });
+        expect(pins).toEqual([
+            { id: 'exit_33-1_0', world: [1, 0, 0], label: 'To Station Square', kind: 'exit', context: 'It opens during the story.' },
+            { id: 'exit_33-1_1', world: [2, 0, 0], label: 'To Ice Cap', kind: 'exit', hiddenWhen: { not: { any: [{ variant: 'sonic' }, { variant: 'tails' }, { variant: 'big' }] } } },
+        ]);
+    });
+
+    it("SA-25: shows, of two ways at one door, the one the ship's shape leaves open", () => {
+        const change = 0x0c923b80; /* egg_carrier_scene_change_step */
+        const files = filesOf({
+            'SONICADV/SETEC03S.BIN': [
+                { kind: 0, pos: [1, 0, 0], ang: [2, 0, 0x14] },
+                { kind: 0, pos: [1, 0, 0], ang: [0, 0, 0x22] },
+            ],
+        });
+        const pins = actPins(fakeObjectLists(new Map([['29-3', [change]]])), 29, 3, files);
+        const seen = (variant: string, flags: readonly number[]) => {
+            const events = Array.from({ length: 512 }, (_, i) => (flags.includes(i) ? 1 : 0));
+            const state: GameState = { phase: 'in_stage', provenance: { source: 'ram', asOf: 0 }, locationId: 'egg-carrier', position: null, objectives: {}, flags: {}, flagSets: { events }, variant };
+            return pins.filter(p => !p.hiddenWhen || evaluate(p.hiddenWhen, state) !== 'met').map(p => p.label);
+        };
+        expect(seen('sonic', [])).toEqual(['To outside, area 1']);
+        expect(seen('sonic', [145])).toEqual(['To outside, area 3']);
+        /* another character's flag says nothing of hers */
+        expect(seen('amy', [145])).toEqual(['To outside, area 1']);
+        expect(seen('amy', [330])).toEqual(['To outside, area 3']);
+    });
+});
+
 describe('the categories and sets the pins name', () => {
     it("are the pack's own", () => {
         const pins = pinsOf(33, 2, {
@@ -254,14 +366,20 @@ describe('the categories and sets the pins name', () => {
                 { kind: EMBLEM, pos: [0, 0, 0] },
                 { kind: LEVEL_ITEM, pos: [1, 0, 0], scl: [0, 0, 0] },
                 { kind: BOX, pos: [2, 0, 0] },
+                { kind: SAVE_POINT, pos: [3, 0, 0] },
+                { kind: CAPSULE, pos: [4, 0, 0] },
+                { kind: PIECE, pos: [5, 0, 0], ang: [0, 0, 0] },
             ],
         });
         const categories = new Set((saPack.catalogue.pinCategories ?? []).map(c => c.id));
-        /* SA-07: item boxes off at first, the rest on */
+        /* SA-07, SA-26: the dense ones off at first, the rest on */
         expect(Object.fromEntries((saPack.catalogue.pinCategories ?? []).map(c => [c.id, c.shownByDefault]))).toEqual({
             emblems: true,
             upgrades: true,
+            goals: true,
+            checkpoints: true,
             'item-boxes': false,
+            shards: false,
         });
         expect(new Set(pins.map(p => p.category))).toEqual(categories);
         const sets = new Set(saPack.catalogue.flagSets);

@@ -13,23 +13,54 @@ import {
     SA_UPGRADES,
     type SaUpgrade,
 } from '../pins.js';
-import { SA_CHARACTERS } from '../source.js';
+import { findEnemy } from '../enemies.js';
+import { SA_CHARACTERS, type SaCharacter } from '../source.js';
+import { exitOf } from './exits.js';
 import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFilesOf, type SetEntry } from './sets.js';
 
 /*
- * An act's pins from what it places (tools/sets.ts): its field emblems, upgrades and lures, and
- * item boxes. Each character plays an act with its own set file (or Sonic's), so a pin carries
+ * An act's pins from what it places (tools/sets.ts): its field emblems, upgrades and lures, ways
+ * out, goals, checkpoints, enemies, item boxes and the spots a Master Emerald shard can be. Each character plays an act with its own set file (or Sonic's), so a pin carries
  * the characters whose file places it, and hides while another is played. A spot placed in
  * several characters' files is one pin.
  */
 
 type Placed = Omit<MapLandmark, 'id' | 'world' | 'hiddenWhen'> & {
-    /** the one character it's there for (a level item: level_item.c shows it to no other) */
-    readonly only?: string;
+    /** the characters it's there for, every one when absent (a level item: level_item.c shows it to
+     * no other; a way out: exits.ts) */
+    readonly shownTo?: readonly SaCharacter[];
+    /** when it's there, for one that comes and goes with the story */
+    readonly when?: Condition;
 };
 
+/* piece.c's PIECE_KIND: a place a piece can lie, not a mark for where Knuckles restarts */
+const PIECE_KIND_MASK = 0xf;
+const PIECE_PLACE = 0;
+
+/** What a goal or a shard's spot says on its card. */
+const CAPSULE: Placed = { label: 'Animal capsule', category: 'goals', context: 'Break it open to finish the act.' };
+const BALLOON: Placed = { label: 'Balloon', category: 'goals', context: "Amy's goal: reach it to finish the stage." };
+const FROGGY: Placed = { label: 'Froggy', category: 'goals', context: "Big's goal: catch him to finish the stage. He swims about from here." };
+const EMERALD: Placed = { label: 'Chaos Emerald', category: 'goals', context: "Reach it to finish the stage. Once you've cleared the stage, an animal capsule stands here instead." };
+const FINISH: Placed = { label: 'Goal', category: 'goals', context: 'Reach it to finish the stage.' };
+const E102_FROGGY: Placed = { label: 'Froggy', category: 'goals', context: "E-102's goal: reach him to finish the stage." };
+const SHARD: Placed = { label: 'Emerald shard spot', category: 'shards', context: 'A Master Emerald shard can be here. The stage has more spots than shards.' };
+
+/** The goals only one stage's module has, by stage (emerald.c, final_clear_trigger_step's file and
+ * stg01's frog.c). */
+const STAGE_GOALS: ReadonlyMap<number, readonly [step: number, goal: Placed]> = new Map([
+    [1, [0x0c90d200 /* beach_frog_step */, E102_FROGGY]],
+    [2, [0x0c90c8c0 /* windy_emerald_step */, EMERALD]],
+    [8, [0x0c90f1a0 /* icecap_emerald_step */, EMERALD]],
+    [9, [0x0c923220 /* casino_emerald_step */, EMERALD]],
+    [10, [0x0c912a00 /* final_clear_trigger_step */, FINISH]],
+]);
+/** Speed Highway's and Final Egg's first acts, which lead on to the next: each places a capsule away
+ * from all its ground, that nobody reaches. */
+const STRAY_CAPSULES: ReadonlySet<string> = new Set(['4-0', '10-0']);
+
 /** What an entry is as a pin, by its kind's step, or undefined for a kind the map doesn't pin. */
-function pinOf(step: number, e: SetEntry, stage: number): Placed | undefined {
+function pinOf(step: number, e: SetEntry, stage: number, act: number): Placed | undefined {
     switch (step) {
         case SA_STEPS.emblem: {
             const n = fieldEmblemNumber(stage, e.scl[0]);
@@ -41,10 +72,38 @@ function pinOf(step: number, e: SetEntry, stage: number): Placed | undefined {
             return { label: itemBoxKind(e.scl[0]), category: 'item-boxes', context: 'In an item box.' };
         case SA_STEPS.itemBoxAir:
             return { label: itemBoxKind(e.scl[0]), category: 'item-boxes', context: 'In a floating item box.' };
+        case SA_STEPS.savePoint:
+            return { label: 'Checkpoint', category: 'checkpoints' };
+        case SA_STEPS.capsule:
+            return STRAY_CAPSULES.has(`${stage}-${act}`) ? undefined : CAPSULE;
+        case SA_STEPS.clearTrigger:
+            return FINISH;
+        case SA_STEPS.balloon:
+            return BALLOON;
+        case SA_STEPS.frog:
+            return FROGGY;
+        case SA_STEPS.emeraldPiece:
+            return (e.ang[0] & PIECE_KIND_MASK) === PIECE_PLACE ? SHARD : undefined;
         default:
-            /* every other kind (rings, springs, enemies) isn't pinned */
-            return undefined;
+            return stageGoal(stage, step) ?? enemyPin(stage, step) ?? exitPin(step, e, stage);
     }
+}
+
+function stageGoal(stage: number, step: number): Placed | undefined {
+    const [goalStep, goal] = STAGE_GOALS.get(stage) ?? [];
+    return goalStep === step ? goal : undefined;
+}
+
+/** An enemy, by the name its Ref entry and picture go by (enemies.ts). */
+function enemyPin(stage: number, step: number): Placed | undefined {
+    const enemy = findEnemy(stage, step);
+    return enemy && { label: enemy.name, kind: 'enemy' };
+}
+
+/** A way out (exits.ts); every other kind (rings, springs, scenery) isn't pinned. */
+function exitPin(step: number, e: SetEntry, stage: number): Placed | undefined {
+    const exit = exitOf(stage, step, e);
+    return exit && { ...exit, kind: 'exit' };
 }
 
 /** The upgrade a stand shows its character (level_item_pick): the placed one where it's found in
@@ -66,7 +125,7 @@ function levelItemPin(kind: number, stage: number): Placed | undefined {
             label: upgrade.name,
             category: 'upgrades',
             collectedBy: eventFlag(placed.flag),
-            only: placed.character,
+            shownTo: [placed.character],
         };
     }
     const flag = lureFlag(stage);
@@ -74,12 +133,12 @@ function levelItemPin(kind: number, stage: number): Placed | undefined {
      * tracked one that isn't: no pin (the disc places none there) */
     if (flag === undefined) return undefined;
     /* level_item_places: every lure is Big's */
-    return { label: 'Lure', category: 'upgrades', collectedBy: eventFlag(flag), context: "For Big's fishing rod.", only: 'big' };
+    return { label: 'Lure', category: 'upgrades', collectedBy: eventFlag(flag), context: "For Big's fishing rod.", shownTo: ['big'] };
 }
 
 /** Rounded to the tenth: the same spot in two characters' files is one pin. */
 const spotKey = (p: Placed, pos: readonly number[]): string =>
-    `${p.label}|${p.context ?? ''}|${JSON.stringify(p.collectedBy ?? null)}|${pos.map(v => v.toFixed(1)).join(',')}`;
+    `${JSON.stringify([p.label, p.context, p.collectedBy, p.shownTo, p.when])}|${pos.map(v => v.toFixed(1)).join(',')}`;
 
 /** The state's flag while the last story plays (source.ts reads `last_story`). */
 const LAST_STORY: Condition = { flag: SA_LAST_STORY_FLAG };
@@ -142,7 +201,7 @@ export function actPins(mem: Memory, stage: number, act: number, files: SetFiles
             const step = steps[e.kind];
             /* the practice stage's file places kinds past its three-kind list, which placement.c
              * reads unchecked: no kind the map knows, so no pin */
-            const placed = step === undefined ? undefined : pinOf(step, e, stage);
+            const placed = step === undefined ? undefined : pinOf(step, e, stage, act);
             if (!placed) continue;
             const key = spotKey(placed, e.pos);
             const spot = spots.get(key) ?? { placed, world: [e.pos[0], e.pos[1], e.pos[2]], characters: new Set<string>(), inLast: false };
@@ -158,10 +217,10 @@ export function actPins(mem: Memory, stage: number, act: number, files: SetFiles
     });
     if (lastFile !== undefined) place(lastFile, spot => (spot.inLast = true));
     for (const spot of spots.values()) {
-        const only = spot.placed.only;
-        if (only === undefined) continue;
-        for (const c of spot.characters) if (c !== only) spot.characters.delete(c);
-        if (only !== LAST_STORY_CHARACTER) spot.inLast = false;
+        const { shownTo } = spot.placed;
+        if (shownTo === undefined) continue;
+        for (const c of spot.characters) if (!shownTo.some(s => s === c)) spot.characters.delete(c);
+        if (!shownTo.includes(LAST_STORY_CHARACTER)) spot.inLast = false;
     }
     /* an upgrade placed only in other characters' files: the game never shows it. The spots only
      * the last story shows come last, so the characters' pins keep the ids they had before it was
@@ -170,11 +229,12 @@ export function actPins(mem: Memory, stage: number, act: number, files: SetFiles
     const ordered = [...kept.filter(s => s.characters.size > 0), ...kept.filter(s => s.characters.size === 0)];
     const counts = new Map<string, number>();
     return ordered.map(spot => {
-        const { only: _only, ...placed } = spot.placed;
-        const category = placed.category ?? 'pin';
-        const n = counts.get(category) ?? 0;
-        counts.set(category, n + 1);
-        const hiddenWhen = hiddenFor(spot, playable, lastFile !== undefined);
-        return { id: `${category}_${stage}-${act}_${n}`, world: spot.world, ...placed, ...(hiddenWhen ? { hiddenWhen } : {}) };
+        const { shownTo: _shownTo, when, ...placed } = spot.placed;
+        const prefix = placed.category ?? placed.kind ?? 'pin';
+        const n = counts.get(prefix) ?? 0;
+        counts.set(prefix, n + 1);
+        const byCharacter = hiddenFor(spot, playable, lastFile !== undefined);
+        const hiddenWhen = when === undefined ? byCharacter : byCharacter === undefined ? { not: when } : { any: [{ not: when }, byCharacter] };
+        return { id: `${prefix}_${stage}-${act}_${n}`, world: spot.world, ...placed, ...(hiddenWhen ? { hiddenWhen } : {}) };
     });
 }

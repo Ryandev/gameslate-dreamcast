@@ -1,3 +1,5 @@
+import { actorLabelToSlug } from '@gameslate/sdk';
+
 /*
  * Ref's Enemies: each kind of enemy an act's set files place, by the step its object list gives
  * it. The steps are the US disc's, from reshaped/sonic-adventure's config/us symbols (saru_start,
@@ -8,6 +10,10 @@
 
 export const ENEMIES_ASSET = 'enemies';
 export const ENEMIES_NOTES_FILE = `notes/${ENEMIES_ASSET}.json`;
+
+/** An enemy's picture (tools/pictures.ts), which its note names: its name's slug, so its pins on the
+ * Map are drawn with it too. */
+export const enemyPictureId = (name: string): string => actorLabelToSlug(name);
 
 /** A step in the boot file is the same in every stage; one in a stage's module is that stage's. */
 export interface EnemyStep {

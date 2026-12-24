@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
 import { SA_STORY_CHARACTERS, stageEmblem, stageStepId, type SaStoryCharacter } from './progress.js';
 import { stagePlaceId } from './places.js';
-import { SA_ICON_IDS } from './icons.js';
+import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from './icons.js';
 import { SA_CHARACTERS } from './source.js';
 
 const state = (over: Partial<GameState>): GameState => ({
@@ -204,7 +204,7 @@ describe('the pictures', () => {
     it("SA-14: names only icons the icons asset builds: the ring on Rings, each character's face on their lives and in Characters", () => {
         const cat = saPack.catalogue;
         const named = [...cat.counters.map(c => c.icon), ...cat.items.map(i => i.icon)].filter((i): i is string => i !== undefined);
-        expect(new Set(named)).toEqual(new Set(SA_ICON_IDS));
+        expect(new Set(named)).toEqual(new Set([...SA_ICON_IDS, ...SA_PICTURE_ICON_IDS]));
         expect(cat.counters.find(c => c.id === 'rings')?.icon).toBe('ring');
         expect(cat.counters.find(c => c.id === 'lives')).toEqual({ id: 'lives', label: 'Lives' });
         for (const c of SA_CHARACTERS) expect(cat.counters.find(k => k.id === `lives-${c}`)).toEqual({ id: `lives-${c}`, label: 'Lives', icon: `head-${c}` });
@@ -245,7 +245,8 @@ describe('the README', () => {
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
         expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Boss health/)).toMatch(/\(untested\)/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(4);
-        expect(items).toHaveLength(16);
+        expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(5);
+        expect(items).toHaveLength(17);
     });
 });

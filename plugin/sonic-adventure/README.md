@@ -19,14 +19,14 @@ map:
     heading: true
     roomOrFloor: true
   actors:
-    enemies: none
+    enemies: tokens
     npcs: none
     rivalsOrPlayers: none
   pins:
-    exits: false
+    exits: true
     collectiblesOrItems: true
     objectives: false
-    pointsOfInterest: false
+    pointsOfInterest: true
     autoHideCollected: true
     customNotes: false
     wayfinding: false
@@ -147,15 +147,27 @@ the menus or a load.
 The pins come from what each act places: its set files on the disc (`SETssaaC.BIN`, one per
 character, read where the decomp's `loader.c` names them) and the act's object list in the
 module, each kind known by its step's address in the decomp's US symbols (`tools/sets.ts`,
-`tools/pins.ts`). Three categories, in the map's filter:
+`tools/pins.ts`). In the map's options, each with its own switch:
 
 - **Field emblems**: the adventure fields' emblems, each hidden once taken: its bit in the played
   save's emblems (`emblem_step`'s number, the field's first plus the pickup's `scl.x`).
 - **Upgrades**: each character's upgrades and Big's lures where the game places them, shown only
   to the character they're for (the game shows them to no other), each hidden once taken: the
   event flag `level_item.c` sets.
+- **Goals**: where a stage ends for the character played, where the disc places it: the animal
+  capsule, the Chaos Emerald or the spot that ends it, Amy's balloon, where Big's Froggy starts, and
+  E-102's Froggy in Emerald Coast. Two capsules no one can reach (the first acts of Speed Highway
+  and Final Egg) are left out.
+- **Checkpoints**.
 - **Item boxes** (off until picked in the filter): each named by what it holds, on the ground
   or floating. They come back, so they stay.
+- **Emerald shard spots** (off until picked: they're most of the hunt), in Knuckles' stages: every
+  place a Master Emerald shard can be, more than there are shards.
+- **Entrances & warps** (the app's own switch): the ways out of each field, named by where they
+  lead ("To Ice Cap", "To area 5"), each shown to the characters it takes
+  (`tools/exits.ts`, from each field's `scene_change.c` and its trains, winds, carts and lifts).
+- **Enemies** (the app's own switch): each enemy Ref names, where the act places it, drawn with its
+  picture; its card says what Ref's does. The game keeps no record of one beaten, so they stay.
 
 A spot one character's file places and another's doesn't is hidden while the other is played;
 the character comes from the state's variant. In the last story the game reads the act's own set
@@ -194,13 +206,17 @@ step (the A step with its target time once the cog's build has run), or how many
 | Emblem pins | the Map tab, Field emblems in the filter: the fields' emblems, gone once taken | built locally, taken read live |
 | Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
 | Item box pins | the Map tab, Item boxes (off at first): each box, named by what it holds | built locally |
+| Ways out | the Map tab, Entrances & warps: a field's ways to the stages, the other fields and its own areas, for the character played | built locally, untested in play |
+| Goals and checkpoints | the Map tab, Goals and Checkpoints: the capsule, the balloon, where Froggy starts, and each checkpoint | built locally, untested in play |
+| Emerald shard spots | the Map tab, Emerald shard spots (off at first), as Knuckles: every place a shard can be | built locally, untested in play |
+| Enemy pins | the Map tab, Enemies: each enemy where the act places it, with its picture | built locally, untested in play |
 | Emblems | Inventory's Progress: the Emblems counter, out of 130; a tap opens every emblem, by group (each character's stages, Mini-games, Chao Race, Stories, Fields) | read live |
 | Characters | Inventory's Characters: each character with the HUD's face for them, held once playable | read live; pictures built locally |
-| Upgrades | Inventory's Upgrades: each upgrade, held once taken | read live |
+| Upgrades | Inventory's Upgrades: each upgrade's picture, held once taken; the Emblems counter's picture is the emblem | read live; pictures built locally |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
-| Enemies | Ref, Enemies: each enemy the stages place, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Enemies | Ref, Enemies: each enemy the stages place, its picture, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Manual | Ref: Backstory, People and How to Play (each character's moves with the buttons, rings and lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao, saving), shown from the start | in the pack |
 | The Story So Far | Ref: each character's story in parts, in the order it plays; a part opens once the character is playable and its story has cleared the stages up to it (the same flags as Missions' Stories), "?" until then at the middle spoiler level | read live |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
@@ -213,8 +229,12 @@ None: every group the decoder reads ships (`evidence.ts`).
 
 What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail.
 
-- **Pictures need the cog's build:** the ring and the faces come from your disc; until the build
-  has run, Rings, Lives and Characters show words.
+- **Pictures need the cog's build:** the ring, the faces, the upgrades, the emblem and the enemies
+  come from your disc; until the build has run, their places show words. After an update that adds
+  some, run it again: the Map says when your maps are older than the plugin, Inventory doesn't.
+- **The newer pins (untested):** ways out, goals, checkpoints, shard spots and enemies come from the
+  disc and haven't been checked beside the game. "It opens during the story" on a way out means
+  just that: the map can't say whether it's open yet.
 - **The title screen** reads as the menus for a moment (about a fifth of a second) each time it
   comes up, from the opening movie or a demo, while the game loads the menus that draw it.
 - **Sand Hill in the story (untested):** it shows the score, not the clock, when the Trial menu's
@@ -255,29 +275,35 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 
 - **Not shown:** the score off a board mini game, where the HUD draws none (the results
   screen's tally isn't read).
-- **Not shown:** pictures before the cog's build has run (Rings, Lives and Characters show
-  words); a face on Lives while the character played is a number the game has no character for
+- **Not shown:** pictures before the cog's build has run (Rings, Lives, Characters, Upgrades and
+  Ref's Enemies show words); one for Time, Score or Boss health, which the HUD labels with words; a face on Lives while the character played is a number the game has no character for
   (plain Lives, as no face is known). The pictures are the HUD's own (`tools/icons.ts`): the ring
   `field_label_sprite` draws (the TIME and ring label's lower part) and the head `hud_sprite`
   draws for each character, cut from `SONICADV/CON_REGULAR_E.PRS` (the PVM every language but
   Japanese loads) as each sprite's texture animation says. Dr. Eggman's and Tikal's heads on the
-  disc are Sonic's picture (no screen has shown either played). The PVR reader takes twiddled
-  16-bit textures only; VQ, palettes, mipmaps and rectangles throw (none is needed yet).
+  disc are Sonic's picture (no screen has shown either played). The upgrades, the emblem and the enemies are drawn from the models the game
+  draws (`tools/pictures.ts`, `dreamcast/still.ts`), each in its resting pose under one plain light, so a
+  picture isn't the game's own lighting or animation; the Ancient Light, which has no model, is its glow;
+  Boa-Boa is its head alone, and Leon has no tail (the game builds both a piece at a time). The
+  PVR reader takes square 16-bit textures, plain, with mipmaps or VQ; palettes and rectangles
+  throw (none is needed yet).
 - **Not shown:** in Ref, enemies the guides don't agree on a name for (the flier that sends a
   grabber in Final Egg and Hot Shelter, Final Egg's walking robots that burst), the bosses (Gamma's
-  rivals among them), and enemies the code makes rather than the set files place; no pictures
-  (the enemies are models); which enemies you've met (the game keeps no record).
+  rivals among them), and enemies the code makes rather than the set files place; which enemies you've met (the game keeps no record).
 - **Not shown:** the Chao; the A target time before the cog's build has
   run (the A step says "the stage's target time"; a build by 0.2.11 or 0.2.12 put the time in
   the mission's title, where it stays until the cog's build runs again), and in the Emblems
   checklist's Where lines (a build can label a mission or a step, not a Where line yet);
   the Chao Race's and the mini-games' goals (their emblems are listed, by name only); the
   bosses among a story's steps (their names would tell what's ahead, and a step can't be held
-  back on its own); pictures for
-  the Upgrades grid, which shows names (the game draws the upgrades as models, not pictures). On
+  back on its own). On
   the map: walls, in an act without floors; the ground objects place in Lost World, Sand Hill,
   Casinopolis and the adventure fields, Speed Highway's lifts, cranes and escalators, and where a moving one is now (lifts, gears, rafts);
-  pins for anything but emblems, upgrades, lures and item boxes (rings, enemies, springs);
+  pins for rings (too many to help, and the game keeps no record of one taken), springs, dash panels
+  and switches (part of the way, not something to find), Tikal's hint orbs, a story's key items (placed for one
+  moment of it), and people (they move as the story does); the end of an act that only leads to the next; a checkpoint's tick (no read for it yet); the ways out that aren't placed where
+  they stand or come and go with the story (the Egg Carrier's monorail and inside lift, the boat, the rafts,
+  the hotel's lookout elevator);
   the upgrades given rather than placed (Amy's) and a lure no act places;
   the lower of two paths at one spot in an act without floors (the drawing is the highest ground,
   so a path under another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
@@ -489,13 +515,17 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     face beside the lives matching that character's built head, and every HUD's ring the built
     ring; Sonic's face and ring against dc-lives-2's screens. The character select puts Big before
     E-102.
+- **The models' pictures and the newer pins (2026-12-24, offline).** The whole build ran in the
+  core's sandbox from the US disc: 38 assets, none failed. Every upgrade's, enemy's and the
+  emblem's picture was looked at, and Inventory, Ref and the Map in the app at phone and tablet
+  size. No game was run: that a pin stands where the game has the thing is read from the disc.
 - Unit tests: `source.test.ts` (every game mode's phase, hacked values shown as held, the score or the
   clock by board and Trial pick), `pack.test.ts` (the AI's facts, the Stage layout),
   `places.test.ts` (the registry), `rooms.test.ts`, `tools/assets.test.ts` and
   `tools/maps.test.ts` (the maps from a hand-made disc: layers, shared land, water, ceilings, names),
   `tools/floors.test.ts` and `tools/walls.test.ts` (where floors part, each floor's drawing, a pin's
   floor, a floor's walls), `tools/placed.test.ts` (the ground objects place, and the bridge, from hand-made ones),
-  `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers), `tools/disc.test.ts`
+  `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers, and a model drawn as a picture), `tools/disc.test.ts`
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, floors in every act listed as having them, every
   field emblem pinned by its bit, each character's stages in the Emblem Results page's and the trial lists' order),
   `tools/sets.test.ts` and `tools/pins.test.ts` (the set
@@ -507,7 +537,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   exactly each timed character's stages with emblems), `enemies.test.ts` and
   `tools/bestiary.test.ts` (each enemy by its step, a module's in its own stage only; the Ref
   list from a hand-made act), and
-  `dreamcast/pvr.test.ts` (PVM entries, twiddled texels in each 16-bit format),
+  `dreamcast/pvr.test.ts` (PVM entries, twiddled texels in each 16-bit format, mipmaps and VQ),
+  `tools/exits.test.ts` (where each way out leads, and for whom), `tools/pictures.test.ts` (each
+  upgrade and enemy from its own model; on your own disc, `tools/disc.test.ts`, every one drawn),
   `tools/icons.test.ts` (the ring cut and each character's head from a hand-made boot file and
   archive; on your own disc, `tools/disc.test.ts`, the archive's name from the boot file and each
   head a lives texture), and

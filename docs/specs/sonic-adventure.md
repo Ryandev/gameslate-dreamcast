@@ -121,3 +121,18 @@ are available too" (2026-12-20):
   (2026-12-23)
 - **SA-24** A build of the maps starts with the place the player is in, then the other places, and last
   Ref's enemies, the target times and the pictures. _(the maintainer, 2026-12-24; the core's MAP-51)_
+- **SA-25** On the Map, each adventure field's ways out are pinned where the disc places them, named by
+  where they lead (a stage, another field, an area by its layer's name), under the app's Entrances & warps, each
+  shown only to the characters it takes; where one door leads two ways by the Egg Carrier's shape, only the
+  way open is shown. _(the maintainer, 2026-12-24: "no options under maps?")_
+- **SA-26** In a stage, the Map pins its checkpoints and its goal (the animal capsule, the Chaos Emerald or spot that
+  ends it, Amy's balloon, Froggy), never one away from the act's ground, for the character played; and, off at first, every spot a Master Emerald
+  shard can be in Knuckles' stages. (2026-12-24)
+- **SA-27** The Map pins each enemy Ref names where the act places it, under the app's Enemies.
+  (2026-12-24)
+- **SA-28** Inventory shows a picture of every upgrade and of the emblem beside the Emblems counter, drawn
+  by the cog's build from the models on the player's disc (the Ancient Light from its glow) and
+  never committed; an upgrade's and an emblem's pin on the Map are the same pictures.
+  _(the maintainer, 2026-12-24: "no graphics/icons under inventory")_
+- **SA-29** Ref's Enemies, and their pins on the Map, show each enemy's picture, drawn the same way.
+  (2026-12-24)

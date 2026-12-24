@@ -80,6 +80,36 @@ export class FakeRam {
         return model;
     }
 
+    /** a flat square of side 2 facing -z (a picture's yaw 180), as two triangles sharing no
+     * corner: its material's flags, colour and texture, and each corner's uvs (256 a texture) */
+    square(look: { flags: number; argb: number; texture: number; normals?: readonly Vec3[]; uvs?: ReadonlyArray<readonly [number, number]> }): number {
+        const points = [
+            { x: -1, y: -1, z: 0 },
+            { x: 1, y: -1, z: 0 },
+            { x: -1, y: 1, z: 0 },
+            { x: 1, y: 1, z: 0 },
+        ];
+        const model = this.model(points, [{ kind: MESH.tri, material: 0, polys: [[0, 2, 1], [1, 2, 3]] }], [look.flags]);
+        const read = new DataView(this.buf.buffer);
+        const mats = read.getUint32(this.at(model + 16), true);
+        this.u32(mats, look.argb);
+        this.u32(mats + 12, look.texture);
+        if (look.normals) {
+            const at = this.alloc(look.normals.length * 12);
+            look.normals.forEach((n, i) => [n.x, n.y, n.z].forEach((v, k) => this.f32(at + i * 12 + k * 4, v)));
+            this.u32(model + 4, at);
+        }
+        if (look.uvs) {
+            const at = this.alloc(look.uvs.length * 4);
+            look.uvs.forEach(([u, v], i) => {
+                this.s16(at + i * 4, u);
+                this.s16(at + i * 4 + 2, v);
+            });
+            this.u32(read.getUint32(this.at(model + 12), true) + 20, at);
+        }
+        return model;
+    }
+
     /** an NJS_OBJECT */
     object(o: { model?: number; flags?: number; pos?: Vec3; ang?: Vec3; scl?: Vec3; child?: number; sibling?: number }): number {
         const n = this.alloc(52);

@@ -21,7 +21,11 @@ export const SA_LAST_STORY_FLAG = 'last-story';
 export const SA_PIN_CATEGORIES = [
     { id: 'emblems', label: 'Field emblems', shownByDefault: true, icon: 'bonus' },
     { id: 'upgrades', label: 'Upgrades', shownByDefault: true, icon: 'powerup' },
+    { id: 'goals', label: 'Goals', shownByDefault: true, icon: 'start' },
+    { id: 'checkpoints', label: 'Checkpoints', shownByDefault: true, icon: 'switch' },
+    /* dense, or most of an act's puzzle: off until the player asks */
     { id: 'item-boxes', label: 'Item boxes', shownByDefault: false, icon: 'item' },
+    { id: 'shards', label: 'Emerald shard spots', shownByDefault: false, icon: 'secret' },
 ] as const;
 
 /** emblem.c's emblem_step: the first of each field's four pickups' emblem numbers, by the stage

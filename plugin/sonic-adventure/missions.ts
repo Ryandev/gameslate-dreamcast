@@ -1,4 +1,4 @@
-import { headIconId } from './icons.js';
+import { headIconId, upgradeIconId } from './icons.js';
 import type { Catalogue, CatalogueItem as Item, CatalogueMission as Mission, CollectibleEntry, Condition } from '@gameslate/sdk';
 import { emblemBit, eventFlag, FIELD_EMBLEM_PICKUPS, FIELD_FIRST_EMBLEMS, SA_UPGRADES, type SaArea } from './pins.js';
 import { getPlaceName, stagePlaceId } from './places.js';
@@ -175,6 +175,7 @@ export const SA_ITEMS: Item[] = [
     ...SA_UPGRADES.map(u => ({
         id: upgradeItemId(u.name),
         label: u.name,
+        icon: upgradeIconId(u.name),
         category: 'upgrades',
         source: `For ${CHARACTER_NAMES[u.character]}, found in ${AREA_NAMES[u.area]}.`,
     })),

@@ -12,6 +12,7 @@ import {
     SA_STORY_EMBLEMS,
     stageEmblem,
     storyClearFlag,
+    stageCharacters,
     storyClearFlagOf,
     storyStages,
 } from './progress.js';
@@ -135,5 +136,16 @@ describe('gradeGoal', () => {
         ['knuckles', 'A', "Clear it inside the stage's target time."],
     ] as const)('%s %s', (c, grade, text) => {
         expect(gradeGoal(c, grade)).toBe(text);
+    });
+});
+
+describe('stageCharacters', () => {
+    it.each([
+        ["not Tails, whose flag for it nothing sets", 1, ['sonic', 'e-102', 'big']],
+        ['nor in Red Mountain', 5, ['sonic', 'knuckles', 'e-102']],
+        ['a stage only a story has', 38, ['tails']],
+        ['a field, anyone', 26, undefined],
+    ])('SA-25: %s', (_, stage, who) => {
+        expect(stageCharacters(stage)).toEqual(who);
     });
 });

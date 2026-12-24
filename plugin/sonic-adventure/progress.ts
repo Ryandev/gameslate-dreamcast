@@ -265,6 +265,14 @@ export function gradeGoal(character: SaStoryCharacter, grade: SaGrade): string {
     }
 }
 
+/** The characters whose story plays a stage, or undefined for one no story does (a field, a garden, a
+ * mini-game of its own). By the stories' stages, not their clear flags: Tails has flags for stages
+ * his story never plays. */
+export function stageCharacters(stage: number): readonly SaStoryCharacter[] | undefined {
+    const who = SA_STORY_CHARACTERS.filter(c => storyStages(c).includes(stage));
+    return who.length > 0 ? who : undefined;
+}
+
 /** Inventory's item ids: a character, held while playable; an upgrade, held once taken. */
 export const characterItemId = (c: SaStoryCharacter): string => `character-${c}`;
 export const upgradeItemId = (name: string): string => `upgrade-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;

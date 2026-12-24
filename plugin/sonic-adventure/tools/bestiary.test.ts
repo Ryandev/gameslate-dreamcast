@@ -98,6 +98,8 @@ describe('enemyNotes', () => {
             name: 'Kiki',
             where: ['Emerald Coast, Twinkle Park, Red Mountain'],
             tip: enemy('Kiki').tip,
+            /* SA-29 */
+            picture: 'kiki',
         });
     });
 

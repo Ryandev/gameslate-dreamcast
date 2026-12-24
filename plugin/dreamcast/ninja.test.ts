@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EVAL, FakeRam, MESH } from './fixtures/fake-ninja.js';
 import { memoryOf } from './memory.js';
-import { collisionTriangles, type Triangle, type Vec3 } from './ninja.js';
+import { collisionTriangles, drawnFaces, NJD_FLAG, type Triangle, type Vec3 } from './ninja.js';
 
 const ORIGIN = 0x8c900000;
 const QUARTER = 0x4000;
@@ -105,5 +105,60 @@ describe('collisionTriangles', () => {
         const root = ram.object({});
         ram.u32(root + 44, root);
         expect(() => trianglesOf(ram, root)).toThrow(/loops/);
+    });
+});
+
+describe('drawnFaces', () => {
+    const facesOf = (ram: FakeRam, root: number, at?: Vec3) => drawnFaces(memoryOf([{ name: 'module', origin: ORIGIN, data: ram.data }]), root, at);
+    const LOOK = { flags: NJD_FLAG.texture, argb: 0x80102030, texture: 7 };
+    const round = (v: Vec3) => [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000 + 0);
+    const firstPoints = (faces: ReturnType<typeof facesOf>) => faces.filter((_, i) => i % 2 === 0).map(f => round(f.corners[0].pos));
+
+    it("gives each corner its own uv by its place in the list, its point's normal, and the material", () => {
+        const ram = new FakeRam(ORIGIN);
+        const normals = [0, 1, 2, 3].map(i => ({ x: i, y: 0, z: -1 }));
+        const uvs = [[0, 0], [0, 256], [256, 0], [128, -64], [64, 512], [32, 16]] as const;
+        const [a, b] = facesOf(ram, ram.object({ model: ram.square({ ...LOOK, normals, uvs }) }));
+        expect(a?.material).toEqual({ rgba: [0x10, 0x20, 0x30, 0x80], texture: 7, flags: NJD_FLAG.texture });
+        expect(a?.corners.map(c => [c.u, c.v, c.normal?.x])).toEqual([[0, 0, 0], [0, 1, 2], [1, 0, 1]]);
+        expect(b?.corners.map(c => [c.u, c.v, c.normal?.x])).toEqual([[0.5, -0.25, 1], [0.25, 2, 2], [0.125, 0.0625, 3]]);
+    });
+
+    it('turns a normal with its node and leaves it where it is', () => {
+        const ram = new FakeRam(ORIGIN);
+        const model = ram.square({ ...LOOK, normals: Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: -1 })) });
+        const [face] = facesOf(ram, ram.object({ model, flags: 0, pos: { x: 9, y: 9, z: 9 }, ang: { x: 0, y: QUARTER, z: 0 } }));
+        const normal = face?.corners[0].normal;
+        expect(normal && round(normal)).toEqual([-1, 0, 0]);
+    });
+
+    it("draws siblings and children where the task stands them, but not a hidden node's model nor what hangs off a node that breaks", () => {
+        const ram = new FakeRam(ORIGIN);
+        const model = ram.square(LOOK);
+        const at = (x: number, more: Parameters<FakeRam['object']>[0]) => ram.object({ model, flags: EVAL.unitAng | EVAL.unitScl, pos: { x, y: 0, z: 0 }, ...more });
+        const unseen = at(1000, {});
+        const broken = at(40, { flags: EVAL.unitAng | EVAL.unitScl | EVAL.break, child: unseen });
+        const underHidden = at(5, {});
+        const hidden = at(20, { flags: EVAL.unitAng | EVAL.unitScl | EVAL.hide, child: underHidden, sibling: broken });
+        const root = at(10, { sibling: hidden });
+        expect(firstPoints(facesOf(ram, root, { x: 100, y: 1, z: 2 }))).toEqual([[109, 0, 2], [124, 0, 2], [139, 0, 2]]);
+    });
+
+    it('takes no pose a node says to skip, and turns a Z, X, Y one in that order', () => {
+        const ram = new FakeRam(ORIGIN);
+        const model = ram.square(LOOK);
+        const posed = { model, pos: { x: 5, y: 0, z: 0 }, ang: { x: QUARTER, y: 0, z: QUARTER }, scl: { x: 3, y: 3, z: 3 } };
+        const point = (flags: number) => firstPoints(facesOf(ram, ram.object({ ...posed, flags })))[0];
+        expect(point(EVAL.unitPos | EVAL.unitAng | EVAL.unitScl)).toEqual([-1, -1, 0]);
+        /* X first: (-1, 0, -1), then Z. Z first: (1, -1, 0), then X */
+        expect(point(EVAL.unitPos | EVAL.unitScl)).toEqual([0, -1, -1]);
+        expect(point(EVAL.unitPos | EVAL.unitScl | EVAL.zxy)).toEqual([1, 0, -1]);
+    });
+
+    it('refuses a tree that loops', () => {
+        const ram = new FakeRam(ORIGIN);
+        const root = ram.object({ model: ram.square(LOOK) });
+        ram.u32(root + 48, root);
+        expect(() => facesOf(ram, root)).toThrow(/loops/);
     });
 });

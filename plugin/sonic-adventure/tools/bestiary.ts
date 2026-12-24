@@ -1,6 +1,6 @@
 import { actorLabelToSlug, type ActorNotesFile } from '@gameslate/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
-import { SA_ENEMIES, findEnemy, type SaEnemy } from '../enemies.js';
+import { enemyPictureId, SA_ENEMIES, findEnemy, type SaEnemy } from '../enemies.js';
 import { getPlaceName, stagePlaceId } from '../places.js';
 import type { SetFiles } from './pins.js';
 import { lastStoryFileOf, objectSteps, readSet, setFilesOf } from './sets.js';
@@ -61,7 +61,7 @@ export function enemyNotes(met: ReadonlyMap<SaEnemy, readonly number[]>): ActorN
         const stages = met.get(enemy);
         if (!stages || stages.length === 0) continue;
         const places = [...new Set(stages.map(s => getPlaceName(stagePlaceId(s))))];
-        actors[actorLabelToSlug(enemy.name)] = { name: enemy.name, where: placeLines(places), tip: enemy.tip };
+        actors[actorLabelToSlug(enemy.name)] = { name: enemy.name, where: placeLines(places), tip: enemy.tip, picture: enemyPictureId(enemy.name) };
     }
     return { actors };
 }
