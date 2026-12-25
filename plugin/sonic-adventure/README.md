@@ -326,6 +326,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
   isn't found: the core offers a plugin only a folder's top level, so move the `.gdi` and its
   tracks up a folder, or point the build at the disc's own folder.
+- **Not shown:** the mini-games’ buttons are listed but not drawn on the pad: each mini-game has its own, and the pad would show them among every character’s moves.
 - **Can be wrong:** the title screen reads as the menus for one poll as it comes up: the game
   loads the menus' module in `GAME_MODE_MENU` before their card screen (the title) is set, and
   the pack doesn't read `menu_entrance`, which says the menus will open at it; the last

@@ -390,7 +390,8 @@ describe('SA-18: How to Play', () => {
         expect(row('gamma', 'Roll')).toMatch(/A puts him back on his feet/);
         expect(row('gamma', 'Hover')).toMatch(/hold A in the air/);
         expect(row('big', 'Cast')).toMatch(/hold B or X/);
-        expect(row('big', 'Reel in')).toMatch(/^A reels fast, B or X slowly/);
+        expect(row('big', 'Reel in fast')).toMatch(/^A\./);
+        expect(row('big', 'Reel in slowly')).toBe('B or X.');
         expect(row('big', 'Swim')).toMatch(/Hold A to sink/);
     });
 
@@ -406,7 +407,10 @@ describe('SA-18: How to Play', () => {
     it('SA-18: names Y only where the game takes it, picking things up', () => {
         const rows = section('how_to_play').entries.flatMap(e => (e.rows ?? []).map(r => `${r.label}: ${r.detail}`));
         expect(rows.filter(r => /\bY\b/.test(r))).toEqual([
-            'B, X or Y Button: Pick something up in front of you, then throw it on the move or put it down standing still. Hold one and move the pad to shake it.',
+            'B, X or Y Button: Pick something up in front of you.',
+            'B, X or Y Button, carrying on the move: Throw it.',
+            'B, X or Y Button, carrying and standing still: Put it down.',
+            'B, X or Y Button, held while carrying: Move the pad to shake it.',
             'A, B, X, Y and Start together: Back to the title screen.',
         ]);
     });

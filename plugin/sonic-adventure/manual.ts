@@ -57,10 +57,12 @@ export function manualSections(): ReferenceSection[] {
         {
             id: 'how_to_play',
             title: 'How to Play',
+            pad: 'dreamcast',
             intro: 'The controller, each character’s moves and goal, rings, the fields and stages, emblems, the Chao and saving.',
             entries: SA_HOW_TO_PLAY.map(h => ({
                 id: `how_${h.id}`,
                 title: h.title,
+                ...(h.pad ? { pad: h.pad } : {}),
                 summary: h.summary,
                 ...(h.rows ? { rows: h.rows.map(r => ({ ...r })) } : {}),
                 ...notesOf(h.notes ?? []),

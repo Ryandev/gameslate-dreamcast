@@ -28,3 +28,4 @@ particular to these games is here.
 | File | Ids |
 |---|---|
 | `sonic-adventure.md` | SA |
+| `pads.md` | PAD |

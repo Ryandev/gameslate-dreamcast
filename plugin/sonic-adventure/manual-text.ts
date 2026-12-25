@@ -6,6 +6,7 @@
  * say where things stand, not the run of events, and leave out what comes after each story's last
  * action stage, the visions every character has, and the last story (manual.test.ts holds the list).
  */
+import type { PadId, ReferenceRow } from '@gameslate/sdk';
 import type { SaStoryCharacter } from './progress.js';
 
 export interface SaManualText {
@@ -34,8 +35,10 @@ export interface SaPerson {
 export interface SaHowTo {
     readonly id: string;
     readonly title: string;
+    /** a character with moves of their own: their own drawing of the pad */
+    readonly pad?: PadId;
     readonly summary: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -399,49 +402,58 @@ export const SA_HOW_TO_PLAY: readonly SaHowTo[] = [
         title: 'The controller',
         summary: 'The same buttons work for everyone; each character’s own moves are in their entry below.',
         rows: [
-            { label: 'Analog Thumb Pad', detail: 'Move. Tip it a little to walk, push it all the way to run.' },
-            { label: 'A Button', detail: 'Jump. Each character jumps to a different height.' },
-            { label: 'B, X or Y Button', detail: 'Pick something up in front of you, then throw it on the move or put it down standing still. Hold one and move the pad to shake it.' },
-            { label: 'L and R Triggers', detail: 'Turn the camera round you.' },
-            { label: 'D-Pad', detail: 'Up or down, standing still, to look ahead; in some places it zooms the camera.' },
-            { label: 'Start Button', detail: 'Pause.' },
-            { label: 'A, B, X, Y and Start together', detail: 'Back to the title screen.' },
+            { label: 'Analog Thumb Pad', detail: 'Move. Tip it a little to walk, push it all the way to run.', buttons: ['stick'], short: 'Walk or run' },
+            { label: 'A Button', detail: 'Jump. Each character jumps to a different height.', buttons: ['A'], short: 'Jump' },
+            { label: 'B, X or Y Button', detail: 'Pick something up in front of you.', buttons: ['B', 'X', 'Y'], when: ['at the right spot'], short: 'Pick something up' },
+            { label: 'B, X or Y Button, carrying on the move', detail: 'Throw it.', buttons: ['B', 'X', 'Y'], when: ['holding something', 'with a direction'], short: 'Throw it' },
+            { label: 'B, X or Y Button, carrying and standing still', detail: 'Put it down.', buttons: ['B', 'X', 'Y'], when: ['holding something', 'standing still'], short: 'Put it down' },
+            { label: 'B, X or Y Button, held while carrying', detail: 'Move the pad to shake it.', buttons: ['B', 'X', 'Y'], when: ['held', 'holding something', 'with a direction'], short: 'Shake it' },
+            { label: 'L and R Triggers', detail: 'Turn the camera round you.', buttons: ['L', 'R'], short: 'Turn the camera' },
+            { label: 'D-Pad', detail: 'Up or down, standing still, to look ahead.', buttons: ['dpad'], when: ['standing still'], short: 'Look ahead' },
+            { label: 'D-Pad, in some places', detail: 'Zoom the camera.', buttons: ['dpad'], when: ['at the right spot'], short: 'Zoom the camera' },
+            { label: 'Start Button', detail: 'Pause.', buttons: ['start'], short: 'Pause' },
+            { label: 'A, B, X, Y and Start together', detail: 'Back to the title screen.', buttons: ['start'], with: ['A', 'B', 'X', 'Y'], short: 'Back to the title screen' },
         ],
         notes: ['While carrying something you can walk and run, but not use your character’s own moves.'],
     },
     {
         id: 'sonic',
         title: 'Playing as Sonic',
+        pad: 'dreamcast',
         summary: 'Get to the end of the stage, usually a capsule full of animals, as fast as you can.',
         rows: [
             { label: 'Spin attack', detail: 'Jump (A) and land on an enemy.' },
-            { label: 'Homing attack', detail: 'A again in the air: Sonic darts at the nearest enemy, or straight ahead with none near.' },
-            { label: 'Spin dash', detail: 'Hold B or X to spin on the spot, let go to shoot off. Steer with the pad.' },
-            { label: 'Light speed dash', detail: 'With the Light Speed Shoes: hold B or X until Sonic glows, then let go to zip along a line of rings.' },
-            { label: 'Light speed attack', detail: 'With the Ancient Light as well: let go with enemies close, and Sonic hits all of them.' },
+            { label: 'Homing attack', detail: 'A again in the air: Sonic darts at the nearest enemy, or straight ahead with none near.', buttons: ['A'], when: ['in the air'] },
+            { label: 'Spin dash', detail: 'Hold B or X to spin on the spot, let go to shoot off. Steer with the pad.', buttons: ['B', 'X'], when: ['held'] },
+            { label: 'Light speed dash', detail: 'With the Light Speed Shoes: hold B or X until Sonic glows, then let go to zip along a line of rings.', buttons: ['B', 'X'], when: ['held'] },
+            { label: 'Light speed attack', detail: 'With the Ancient Light as well: let go of B or X with enemies close, and Sonic hits all of them.', buttons: ['B', 'X'], when: ['held'] },
         ],
     },
     {
         id: 'tails',
         title: 'Playing as Tails',
+        pad: 'dreamcast',
         summary: 'Each stage is a race: reach the goal before your rival does. Flying lets you cut corners.',
         rows: [
-            { label: 'Fly', detail: 'A in the air spins his tails; hold it to climb. He tires after a while and drops.' },
-            { label: 'Drop', detail: 'B or X while flying, or just let go.' },
-            { label: 'Tail spin', detail: 'B or X on the ground whips round and hits anything nearby.' },
-            { label: 'Rapid tail attack', detail: 'With the Rhythm Badge: hold B or X to keep spinning.' },
+            { label: 'Fly', detail: 'A in the air spins his tails. He tires after a while and drops.', buttons: ['A'], when: ['in the air'] },
+            { label: 'Fly higher', detail: 'Hold A to climb.', buttons: ['A'], when: ['held', 'flying'] },
+            { label: 'Drop', detail: 'B or X while flying, or just let go.', buttons: ['B', 'X'], when: ['flying'] },
+            { label: 'Tail spin', detail: 'B or X on the ground whips round and hits anything nearby.', buttons: ['B', 'X'] },
+            { label: 'Rapid tail attack', detail: 'With the Rhythm Badge: hold B or X to keep spinning.', buttons: ['B', 'X'], when: ['held'] },
         ],
         notes: ['A bar along the foot of the screen shows how far along each racer is.'],
     },
     {
         id: 'knuckles',
         title: 'Playing as Knuckles',
+        pad: 'dreamcast',
         summary: 'Find three pieces of the Master Emerald hidden around the stage.',
         rows: [
-            { label: 'Glide', detail: 'Hold A after a jump and steer with the pad. Let go to drop, hold it again to glide again. His fists hurt enemies; anything else bumping them hurts him.' },
-            { label: 'Climb', detail: 'Glide into a wall to grab on, then climb with the pad; A jumps off.' },
-            { label: 'Punch', detail: 'B or X. Two quick punches, and the third is a charging blow.' },
-            { label: 'Dig', detail: 'With the Shovel Claw: B or X together with A on grass or earth turns up whatever is buried.' },
+            { label: 'Glide', detail: 'Hold A after a jump and steer with the pad. Let go to drop, hold it again to glide again. His fists hurt enemies; anything else bumping them hurts him.', buttons: ['A'], when: ['held', 'in the air'] },
+            { label: 'Climb', detail: 'Glide into a wall to grab on, then climb with the pad.', buttons: ['stick'], when: ['at the right spot'] },
+            { label: 'Jump off a wall', detail: 'A, while climbing.', buttons: ['A'], when: ['at the right spot'] },
+            { label: 'Punch', detail: 'B or X. Two quick punches, and the third is a charging blow.', buttons: ['B', 'X'] },
+            { label: 'Dig', detail: 'With the Shovel Claw: B or X together with A on grass or earth turns up whatever is buried.', buttons: ['B', 'X'], with: ['A'], when: ['at the right spot'] },
         ],
         notes: [
             'The radar’s colour and beat say how near a piece is. Try the ground and the enemies too.',
@@ -450,12 +462,13 @@ export const SA_HOW_TO_PLAY: readonly SaHowTo[] = [
     {
         id: 'amy',
         title: 'Playing as Amy',
+        pad: 'dreamcast',
         summary: 'Your goal is the balloon at the end; ZERO wants the bird before you get there.',
         rows: [
-            { label: 'Hammer', detail: 'B or X, walking or standing. ZERO goes over when hit, but gets up again.' },
-            { label: 'Hammer jump', detail: 'B or X at a full run, once the hammer is out: she vaults far higher than a jump.' },
-            { label: 'Jump attack', detail: 'B or X in the air.' },
-            { label: 'Spinning hammer', detail: 'With the Warrior Feather: hold B or X and turn the pad in circles. Keep it up too long and she gets dizzy.' },
+            { label: 'Hammer', detail: 'B or X, walking or standing. ZERO goes over when hit, but gets up again.', buttons: ['B', 'X'] },
+            { label: 'Hammer jump', detail: 'B or X at a full run, once the hammer is out: she vaults far higher than a jump.', buttons: ['B', 'X'], when: ['running'] },
+            { label: 'Jump attack', detail: 'B or X in the air.', buttons: ['B', 'X'], when: ['in the air'] },
+            { label: 'Spinning hammer', detail: 'With the Warrior Feather: hold B or X and turn the pad in circles. Keep it up too long and she gets dizzy.', buttons: ['B', 'X'], when: ['held', 'with a direction'] },
         ],
         notes: [
             'ZERO stays down only for a moment, and once it has taken a few hits it stops going down at all.',
@@ -464,12 +477,13 @@ export const SA_HOW_TO_PLAY: readonly SaHowTo[] = [
     {
         id: 'gamma',
         title: 'Playing as E-102 Gamma',
+        pad: 'dreamcast',
         summary: 'Blast your way to the target at the end before the clock runs down.',
         rows: [
-            { label: 'Lock on', detail: 'Hold B or X and sweep the beam across enemies to mark them.' },
-            { label: 'Fire', detail: 'Let go of B or X: a homing missile for every enemy marked.' },
-            { label: 'Roll', detail: 'Wheels come out at top speed. A puts him back on his feet.' },
-            { label: 'Hover', detail: 'With the Jet Booster: hold A in the air to sink slowly; let go to drop, hold again to catch yourself.' },
+            { label: 'Lock on', detail: 'Hold B or X and sweep the beam across enemies to mark them.', buttons: ['B', 'X'], when: ['held'] },
+            { label: 'Fire', detail: 'Let go of B or X: a homing missile for every enemy marked.', buttons: ['B', 'X'], when: ['held'], short: 'Let go to fire' },
+            { label: 'Roll', detail: 'Wheels come out at top speed. A puts him back on his feet.', buttons: ['A'], when: ['running'], short: 'Stop rolling' },
+            { label: 'Hover', detail: 'With the Jet Booster: hold A in the air to sink slowly; let go to drop, hold again to catch yourself.', buttons: ['A'], when: ['held', 'in the air'] },
         ],
         notes: [
             'The clock runs down. Each kill puts seconds back, and a big volley puts back more than single shots.',
@@ -479,14 +493,18 @@ export const SA_HOW_TO_PLAY: readonly SaHowTo[] = [
     {
         id: 'big',
         title: 'Playing as Big',
+        pad: 'dreamcast',
         summary: 'Fish Froggy out of the water. Other fish are there for the catching too, weighed as you land them.',
         rows: [
-            { label: 'Cast', detail: 'Face the water and hold B or X to show a marker, move it with the pad, then let go to cast.' },
-            { label: 'Tease and hook', detail: 'The pad twitches the lure; down on the pad sets the hook on a bite.' },
-            { label: 'Reel in', detail: 'A reels fast, B or X slowly. Steer the rod with the pad to keep the line from snapping or the fish from slipping off.' },
-            { label: 'Fight', detail: 'Cast the lure at an enemy, or swing the rod with B or X when one is close.' },
-            { label: 'Lift', detail: 'B or X: Big can pick up, throw, push and pull things too heavy for anyone else.' },
-            { label: 'Swim', detail: 'The Life Belt keeps Big up. Hold A to sink and walk along the bottom.' },
+            { label: 'Cast', detail: 'Face the water and hold B or X to show a marker, move it with the pad, then let go to cast.', buttons: ['B', 'X'], when: ['held', 'at the right spot'] },
+            { label: 'Tease', detail: 'The pad twitches the lure.', buttons: ['stick'], when: ['at the right spot'], short: 'Twitch the lure' },
+            { label: 'Hook', detail: 'Down on the pad sets the hook on a bite.', buttons: ['stick'], when: ['at the right spot'], short: 'Set the hook' },
+            { label: 'Reel in fast', detail: 'A.', buttons: ['A'], when: ['at the right spot'] },
+            { label: 'Reel in slowly', detail: 'B or X.', buttons: ['B', 'X'], when: ['at the right spot'] },
+            { label: 'Steer the rod', detail: 'Use the pad as you reel, to keep the line from snapping or the fish from slipping off.', buttons: ['stick'], when: ['at the right spot'] },
+            { label: 'Fight', detail: 'Cast the lure at an enemy, or swing the rod with B or X when one is close.', buttons: ['B', 'X'], when: ['in battle'], short: 'Swing the rod' },
+            { label: 'Lift', detail: 'B or X: Big can pick up, throw, push and pull things too heavy for anyone else.', buttons: ['B', 'X'], short: 'Lift heavy things' },
+            { label: 'Swim', detail: 'The Life Belt keeps Big up. Hold A to sink and walk along the bottom.', buttons: ['A'], when: ['held', 'in water'], short: 'Sink' },
         ],
     },
     {
