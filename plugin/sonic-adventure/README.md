@@ -322,10 +322,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   the lower of two paths at one spot in an act without floors (the drawing is the highest ground,
   so a path under another, a tunnel or a loop's inside is hidden); the second player (Tails' AI).
 - **Not shown:** a map, when the build can't find the disc: it finds it only as a `.gdi` with its track files
-  at the top of one of the manifest's folders (ChimeraOS's `~/.local/share/chimera/content/dreamcast`,
-  `~/ROMs/dc` and the like). A disc in a folder of its own there (`dreamcast/Sonic Adventure/`)
-  isn't found: the core offers a plugin only a folder's top level, so move the `.gdi` and its
-  tracks up a folder, or point the build at the disc's own folder.
+  beside it, in one of the manifest's folders (ChimeraOS's `~/.local/share/chimera/content/dreamcast`,
+  `~/ROMs/dc` and the like) or one folder down: in `Sonic Adventure`, or in any folder whose name has only
+  letters, digits, `_`, `.` and `-`. A folder named another way (`Sonic Adventure (USA)`) isn't looked in:
+  rename it, or point the build at it.
 - **Not shown:** the mini-games’ buttons are listed but not drawn on the pad: each mini-game has its own, and the pad would show them among every character’s moves.
 - **Can be wrong:** the title screen reads as the menus for one poll as it comes up: the game
   loads the menus' module in `GAME_MODE_MENU` before their card screen (the title) is set, and
