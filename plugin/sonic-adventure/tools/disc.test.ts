@@ -13,14 +13,15 @@ import { cellColumns, stackedLevels } from '../../map/raster.js';
 import { actFloors, HEADROOM, SA_FLOOR_ACTS } from './floors.js';
 import { groundOf } from './maps.js';
 import { placedGround, SA_BRIDGE, SA_GROUND_KINDS, SA_PIT, SA_PLACED_PIECES } from './placed.js';
-import { lastStoryFileOf, objectSteps, readSet, SA_STEPS, setFileName, setFilesOf } from './sets.js';
+import { lastStoryFileOf, objectSteps, readSet, SA_OBJECT_LISTS, SA_STEPS, setFileName, setFilesOf } from './sets.js';
 import { eventFlag, SA_LAST_STORY_FLAG, SA_UPGRADES } from '../pins.js';
 import { bossPictureId, SA_BOSSES } from '../bosses.js';
-import { enemyPictureId, SA_ENEMIES } from '../enemies.js';
-import { enemyStages } from './bestiary.js';
+import { enemyPictureId, SA_ENEMIES, SA_ENEMY_FILTERS } from '../enemies.js';
+import { enemyNotes, enemyStages } from './bestiary.js';
+import { SA_BOSS_TASKS, SA_SYMBOLS } from '../addresses.js';
 import { emblemStages, storyStages, type SaStoryCharacter } from '../progress.js';
 import { landTableOf, readLand, type LandPiece, SA_BOOT_ORIGIN, SA_LAND_MODULES, SA_STAGE_COUNT, SA_SURFACE } from './lands.js';
-import { checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
+import { actorFilterEntryProblems, checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
 import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from '../icons.js';
 import { EXIT_STEP_LIST } from './exits.js';
@@ -520,6 +521,34 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
                 /* a module's step is met only in its own stage */
                 if (s.stage !== undefined) expect(met.get(enemy), enemy.name).toContain(s.stage);
             }
+        }
+        /* SA-34: every enemy is under a chip for each place it's met in, and every chip has one */
+        const notes = enemyNotes(met);
+        expect(actorFilterEntryProblems(SA_ENEMY_FILTERS, notes)).toEqual([]);
+        for (const [enemy, stages] of met) expect(notes.actors[enemyPictureId(enemy.name)]?.filters?.['stage'], enemy.name).toHaveLength(stages.length);
+        const used = new Set(Object.values(notes.actors).flatMap(a => a.filters?.['stage'] ?? []));
+        expect(SA_ENEMY_FILTERS[0]?.choices.map(c => c.id).filter(id => !used.has(id))).toEqual([]);
+    });
+
+    it("SA-33: each boss's step is its module's code that sets the life gauge, and the three a set file places are at their kind's level", () => {
+        /* how far past a step's start its function's constants can lie */
+        const FUNCTION_BYTES = 0x800;
+        /* struct object_kind: level at 1, step at 12, of 20 bytes; e103_start, e104_step and
+         * e105_start, the steps the kinds name, each of which hands over to the boss's own */
+        const KIND = { bytes: 20, level: 1, step: 12 };
+        const PLACED = new Map([[2, 0x0c901440], [5, 0x0c900ba0], [12, 0x0c9142e0]]);
+        for (const [stage, { level, step }] of SA_BOSS_TASKS) {
+            const mem = stageMemory(folder, stage);
+            const words = Array.from({ length: FUNCTION_BYTES / 4 }, (_, i) => mem.u32((step & ~3) + i * 4));
+            expect(words, `stage ${stage}`).toContain(SA_SYMBOLS.life_gauge);
+            const placed = PLACED.get(stage);
+            if (placed === undefined) continue;
+            const levels = [0, 1, 2].flatMap(act => {
+                const list = mem.u32(SA_OBJECT_LISTS + (stage * SA_STAGE_ACTS + act) * 4);
+                const kinds = mem.u32(list + 4);
+                return objectSteps(mem, stage, act).flatMap((s, k) => (s === placed ? [(mem.u32(kinds + k * KIND.bytes) >> (8 * KIND.level)) & 0xff] : []));
+            });
+            expect(new Set(levels), `stage ${stage}`).toEqual(new Set([level]));
         }
     });
 

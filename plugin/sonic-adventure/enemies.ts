@@ -1,4 +1,7 @@
-import { actorLabelToSlug } from '@gameslate/sdk';
+import { actorLabelToSlug, type ActorFacts, type ActorFilter } from '@gameslate/sdk';
+import { SA_STAGES } from './places.js';
+import { eventFlag } from './pins.js';
+import { SA_STORY_CLEARS } from './progress.js';
 
 /*
  * Ref's Enemies: each kind of enemy an act's set files place, by the step its object list gives
@@ -68,4 +71,36 @@ export const SA_ENEMIES: readonly SaEnemy[] = [
 /** The enemy a placed kind's step is in a stage, if it's one. */
 export function findEnemy(stage: number, step: number): SaEnemy | undefined {
     return SA_ENEMIES.find(e => e.steps.some(s => s.step === step && (s.stage === undefined || s.stage === stage)));
+}
+
+const STAGE_FILTER = 'stage';
+/* stage.h: STAGE_BEACH (1) to STAGE_SHELTER (12), the action stages: no set file places an enemy the
+ * list names anywhere else (tools/disc.test.ts) */
+const FIRST_ACTION_STAGE = 1;
+const LAST_ACTION_STAGE = 12;
+const ENEMY_STAGES = [...SA_STAGES].filter(([stage]) => stage >= FIRST_ACTION_STAGE && stage <= LAST_ACTION_STAGE);
+
+/** The chips over Ref's Enemies: the action stage an enemy is met in, none offered before the player
+ * has reached it: they're in it, or a story has cleared it (the save keeps no flag for one entered).
+ * No chip for the bosses, which have their own section (bosses.ts). */
+export const SA_ENEMY_FILTERS: ActorFilter[] = [
+    {
+        id: STAGE_FILTER,
+        label: 'Stage',
+        choices: ENEMY_STAGES.map(([stage, { id, name }]) => ({
+            id,
+            label: name,
+            locationId: id,
+            revealWhen: {
+                any: [{ at: id }, ...Object.values(SA_STORY_CLEARS).flatMap(clears => clears.filter(([s]) => s === stage).map(([, flag]) => eventFlag(flag)))],
+            },
+        })),
+        startsOnHere: true,
+    },
+];
+
+/** Which of those chips an enemy met in these stages is under. */
+export function enemyFilters(stages: readonly number[]): Pick<ActorFacts, 'filters'> {
+    const chips = ENEMY_STAGES.filter(([stage]) => stages.includes(stage)).map(([, { id }]) => id);
+    return chips.length ? { filters: { [STAGE_FILTER]: chips } } : {};
 }

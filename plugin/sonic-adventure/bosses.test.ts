@@ -1,7 +1,7 @@
 import { createEvaluationContext, evaluate, referenceFound, spoilerView, type GameState, type ReferenceEntry } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { SA_GAME_MODES as M } from './addresses.js';
-import { SA_BOSSES, SA_BOSSES_SECTION } from './bosses.js';
+import { bossInStage, bossName, SA_BOSSES, SA_BOSSES_SECTION } from './bosses.js';
 import { SA_ENEMIES } from './enemies.js';
 import { SA_TRACKED } from './evidence.js';
 import { fakeSaMemory, fakeSaRam } from './fixtures/fake-ram.js';
@@ -52,6 +52,12 @@ describe("SA-30: Ref's Bosses", () => {
         /* every stage of the game's named as a boss's is some entry's: 15 (Chaos 0) to 25 (E-101R) */
         const bossStages = [...SA_STAGES.keys()].filter(s => s >= 15 && s <= 25);
         expect(bossStages.filter(s => !SA_BOSSES.some(b => b.stage === s))).toEqual([]);
+    });
+
+    it('SA-33: gives a stage one boss at most, each by the name its title starts with', () => {
+        expect(new Set(SA_BOSSES.map(b => b.stage)).size).toBe(SA_BOSSES.length);
+        for (const b of SA_BOSSES) expect(bossInStage(b.stage)).toBe(b);
+        expect(SA_BOSSES.filter(b => bossName(b) !== b.title).map(b => [b.title, bossName(b)])).toEqual([['ZERO, the last fight', 'ZERO']]);
     });
 
     it('SA-30: names each boss once any story that fights it has beaten it, and no other', () => {

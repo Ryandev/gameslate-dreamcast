@@ -1,6 +1,9 @@
-import { actorLabelToSlug } from '@gameslate/sdk';
+import { ActorFiltersSchema, actorLabelToSlug, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { findEnemy, SA_ENEMIES } from './enemies.js';
+import { enemyFilters, findEnemy, SA_ENEMIES, SA_ENEMY_FILTERS } from './enemies.js';
+import { fakeSaMemory, fakeSaRam, type FakeSaRam } from './fixtures/fake-ram.js';
+import { saPack } from './pack.js';
+import { readSaRaw, saState } from './source.js';
 
 describe('SA_ENEMIES', () => {
     it('names each enemy once, by a key of its own, with a tip that fits an actor note (400 characters)', () => {
@@ -27,5 +30,43 @@ describe('findEnemy', () => {
 
     it('finds nothing for a step no enemy has', () => {
         expect(findEnemy(1, 0x8c000123)).toBeUndefined();
+    });
+});
+
+describe("the chips over Ref's Enemies (SA-34)", () => {
+    const stateOf = (values: FakeSaRam): GameState => {
+        const raw = readSaRaw(fakeSaMemory(fakeSaRam(values)));
+        if (!raw) throw new Error('no read');
+        return saState(raw, 1);
+    };
+    const [stages] = SA_ENEMY_FILTERS;
+    const offered = (values: FakeSaRam) => {
+        const state = stateOf(values);
+        return (stages?.choices ?? []).filter(c => c.revealWhen && evaluate(c.revealWhen, state) === 'met').map(c => c.id);
+    };
+    const STATION_SQUARE = 26;
+
+    it('SA-34: are the action stages, by their names, opening on the one the player is in, and the pack hands them to the list', () => {
+        expect(ActorFiltersSchema.parse(saPack.catalogue.actorNotes?.reference?.filters)).toEqual(SA_ENEMY_FILTERS);
+        expect(SA_ENEMY_FILTERS).toHaveLength(1);
+        expect(stages).toMatchObject({ id: 'stage', label: 'Stage', startsOnHere: true });
+        expect(stages?.choices.map(c => c.label)).toEqual([
+            'Emerald Coast', 'Windy Valley', 'Twinkle Park', 'Speed Highway', 'Red Mountain', 'Sky Deck', 'Lost World', 'Ice Cap', 'Casinopolis', 'Final Egg', 'Hot Shelter',
+        ]);
+        expect(stages?.choices.find(c => c.label === 'Hot Shelter')?.locationId).toBe(stateOf({ stage: 12 }).locationId);
+    });
+
+    it('SA-34: offer a stage once the player is in it or any story has cleared it, and no other', () => {
+        expect(offered({ stage: STATION_SQUARE })).toEqual([]);
+        expect(offered({ stage: 8 })).toEqual(['ice-cap']);
+        /* progress.h: FLAG_AMY_CLEAR's Twinkle Park 342, FLAG_BIG_CLEAR's Ice Cap 472, and a boss's, 176 */
+        expect(offered({ stage: STATION_SQUARE, events: { 342: 1, 472: 1, 176: 1 } })).toEqual(['twinkle-park', 'ice-cap']);
+        /* the menus: no save is read there */
+        expect(offered({ gameMode: 11, events: { 342: 1 } })).toEqual([]);
+    });
+
+    it('SA-34: put an enemy under every action stage that places it, and under none for a field', () => {
+        expect(enemyFilters([1, 12, 26])).toEqual({ filters: { stage: ['emerald-coast', 'hot-shelter'] } });
+        expect(enemyFilters([26])).toEqual({});
     });
 });

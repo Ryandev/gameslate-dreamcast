@@ -248,6 +248,6 @@ describe('the README', () => {
         expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Bosses in Ref/)).toMatch(/\(untested\)/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(6);
-        expect(items).toHaveLength(18);
+        expect(items).toHaveLength(19);
     });
 });

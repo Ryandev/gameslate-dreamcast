@@ -205,6 +205,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Character | the location's variant, for the AI (a number with no character: "character #8") | read live |
 | Rings, lives, time | the Stage counters; Rings with the HUD's ring, Lives with the face the HUD draws for the character played | read live; pictures built locally |
 | Boss health | the Stage counters, first, while the game shows a boss's health bar: the units left out of the full bar's | read live, untested |
+| Boss | the Map tab, while the game shows its bar: a dot where the boss is, and its name and health along the top | read live, untested |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 | Map | the Map tab, a layer per act or area, or per floor of an indoor act whose floors stack, built by the cog's build from the disc | built locally |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
@@ -221,7 +222,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
-| Enemies | Ref, Enemies: each enemy the stages place, its picture, its card's Where (the places it turns up) and Tip; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
+| Enemies | Ref, Enemies: each enemy the stages place, its picture, its card's Where (the places it turns up) and Tip, with a chip for each action stage the player has reached; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
 | Bosses | Ref, Bosses: each boss's picture, Where (the place, and whose story fights it) and a tip; named once the save records it beaten in any story that has it (its stage's clear flag; Gamma's three brothers by their action stage's), else only at the Everything spoiler level | flags read live, untested; pictures built locally |
 | Manual | Ref: Backstory, People and How to Play (each character's moves with the buttons, rings and lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao, saving), shown from the start | in the pack |
 | The Story So Far | Ref: each character's story in parts, in the order it plays; a part opens once the character is playable and its story has cleared the stages up to it (the same flags as Missions' Stories), "?" until then at the middle spoiler level | read live |
@@ -248,7 +249,12 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Cart rides and Big:** a cart ride (Twinkle Park, Twinkle Circuit) shows the time and lives, and
   Big shows his lives, though the HUD draws none there.
 - **Boss health (untested):** Boss health should follow the game's own bar in each boss fight and in
-  Sky Chase Act 2, and go when the bar does. No screen has shown it beside the bar yet.
+  Sky Chase Act 2, and go when the bar does. No screen has shown it beside the bar yet. On the Map (not in
+  Sky Chase, which has none) the boss's name and health should come with that bar, with a dot where the boss is;
+  the Map counts E-105 Zeta's half units as whole ones.
+- **Can be wrong:** the boss's dot is the point the game places its model at, and some motions carry the
+  model away from it: the Egg Walker's dot waits while it takes a stride (about 40 units), then hops
+  after it, and the Egg Hornet's stays put while it loops round (about 2 seconds).
 - **Bosses in Ref (untested):** a boss should be named once the save records it beaten. The flags are the
   decomp's, the same kind as the stages', but no save past a boss has been read yet.
 - **The clock** can read a second off for one poll.
@@ -482,6 +488,11 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   below: each step sampled from it in 1ST_READ.BIN is a task function the decomp names
   (`stream_step`, `npc_step`, `sonic_step`). No dump holds a boss fight, so the bar itself is untested
   (Caveats).
+- **The boss on the Map (2026-12-25, offline).** Each boss is the task whose step copies its health to
+  `life_gauge_health`, and its `work`'s `pos` is the point that code places its model at (the decomp's `modules/`;
+  `struct task`'s `work` at 0x20 by `offsetof`, gcc -m32). On the disc, each step's code names
+  `life_gauge_health`, and the three bosses a set file places sit at the level the pack looks in
+  (`tools/disc.test.ts`). No run has been in a boss fight (Caveats).
 - **The title apart from the menus (2026-12-21, offline, from earlier runs' dumps).** The menus'
   screen, `advertise_task` (0x8c9610cc in the decomp's `config/us/advertise/symbols.txt`), its
   `extra` (0x2c) and that work's `screen` and `last_screen` (0x4, 0x8), by `offsetof` over the

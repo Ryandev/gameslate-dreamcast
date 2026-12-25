@@ -100,6 +100,8 @@ describe('enemyNotes', () => {
             tip: enemy('Kiki').tip,
             /* SA-29 */
             picture: 'kiki',
+            /* SA-34 */
+            filters: { stage: ['emerald-coast', 'twinkle-park', 'red-mountain'] },
         });
     });
 
@@ -119,5 +121,7 @@ describe('enemyNotes', () => {
     it('names one place once, though several of its stages place the enemy', () => {
         const notes = enemyNotes(new Map([[enemy('Kiki'), [26, 27]]]));
         expect(notes.actors['kiki']?.where).toEqual(['Station Square']);
+        /* SA-34: a field has no chip */
+        expect(notes.actors['kiki']).not.toHaveProperty('filters');
     });
 });

@@ -2,6 +2,7 @@ import { guard, type Bytes, type GameState } from '@gameslate/sdk';
 import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
 import {
     SA_ADVERTISE as A,
+    SA_BOSS_TASKS,
     SA_EVENT_FLAG_COUNT,
     SA_GAME_MODES as M,
     SA_HUD as H,
@@ -14,6 +15,7 @@ import {
     SA_TASK,
     SA_TASK_WORK as W,
 } from './addresses.js';
+import { bossInStage, bossName } from './bosses.js';
 import { EMBLEM_SET, EVENT_SET, SA_LAST_STORY_FLAG } from './pins.js';
 import { SA_ITEM_FLAGS } from './progress.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
@@ -82,6 +84,9 @@ export interface SaRaw {
     /** the life gauge's block (SA_LIFE_GAUGE) while its task runs, or null: it keeps the last
      * fight's health after */
     readonly lifeGauge: Bytes | null;
+    /** the boss's task work, as far as its position (SA_TASK_WORK), while its life gauge runs; null
+     * with no gauge, no boss on a map or its task gone before the gauge */
+    readonly boss: Bytes | null;
 }
 
 /* main RAM, 16 MiB, as its physical address (the low 29 bits) and the cached (P1) mirror the
@@ -158,10 +163,9 @@ function readSaveEmblems(memory: GameMemory): Bytes | undefined {
 const MOST_TASKS = 512;
 const samePlace = (a: number, b: number): boolean => (a & PHYSICAL) === (b & PHYSICAL);
 
-/** The first task of a chain with this step: its first child, 0 for none, or null where the
- * chain has no such task. undefined, no sample, for a read that fails or a chain read as the game
+/** The first task of a chain with this step, or null where the chain has none. undefined, no sample, for a read that fails or a chain read as the game
  * relinked it (a pointer outside RAM, no end, or a freed task, the only kind with no step). */
-function findTaskChild(memory: GameMemory, first: number, step: number): number | null | undefined {
+function findTask(memory: GameMemory, first: number, step: number): Bytes | null | undefined {
     let at = first;
     for (let n = 0; n < MOST_TASKS; n++) {
         if (at === 0) return null;
@@ -170,10 +174,33 @@ function findTaskChild(memory: GameMemory, first: number, step: number): number 
         if (!task) return undefined;
         const own = task.readUInt32LE(SA_TASK.step);
         if (own === 0) return undefined;
-        if (samePlace(own, step)) return task.readUInt32LE(SA_TASK.child);
+        if (samePlace(own, step)) return task;
         at = task.readUInt32LE(SA_TASK.next);
     }
     return undefined;
+}
+
+/** The task with this step at a level, or, with a parent's step, among that task's children. */
+function findPlacedTask(memory: GameMemory, place: { level: number; parent?: number }, step: number): Bytes | null | undefined {
+    const first = memory.read(BigInt(S.task_levels + place.level * 4), 4)?.readUInt32LE(0);
+    if (first === undefined) return undefined;
+    if (place.parent === undefined) return findTask(memory, first, step);
+    const parent = findTask(memory, first, place.parent);
+    /* no fight's task: no child of it */
+    return parent ? findTask(memory, parent.readUInt32LE(SA_TASK.child), step) : parent;
+}
+
+/** The boss's work, in a stage whose life gauge runs: read only then, as the module's steps are
+ * another module's code elsewhere. */
+function readBoss(memory: GameMemory, stage: number): Bytes | null | undefined {
+    const place = SA_BOSS_TASKS.get(stage);
+    if (!place) return null;
+    const task = findPlacedTask(memory, place, place.step);
+    if (!task) return task;
+    const work = task.readUInt32LE(SA_TASK.work);
+    /* a task the game is making or ending: no sample, as a chain it relinks */
+    if (!inMainRam(work)) return undefined;
+    return memory.read(BigInt(ramAddress(work)), W.bytes) ?? undefined;
 }
 
 /** The life gauge's block while the gauge's task runs in a stage, else null: nothing clears the
@@ -182,13 +209,8 @@ function readLifeGauge(memory: GameMemory, gameMode: number, stage: number): Byt
     if (!STAGE_MODES.has(gameMode)) return null;
     const place = SA_LIFE_GAUGES.get(stage);
     if (!place) return null;
-    const first = memory.read(BigInt(S.task_levels + place.level * 4), 4)?.readUInt32LE(0);
-    if (first === undefined) return undefined;
-    const chain = place.parent === undefined ? first : findTaskChild(memory, first, place.parent);
-    /* no fight's task: no gauge */
-    if (chain === undefined || chain === null) return chain;
-    const gauge = findTaskChild(memory, chain, SA_LIFE_GAUGE_STEP);
-    if (gauge === undefined || gauge === null) return gauge;
+    const gauge = findPlacedTask(memory, place, SA_LIFE_GAUGE_STEP);
+    if (!gauge) return gauge;
     return memory.read(BigInt(S.life_gauge), SA_LIFE_GAUGE.bytes) ?? undefined;
 }
 
@@ -212,6 +234,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const menuScreen = readMenuScreen(memory, gameMode);
         const lifeGauge = stage ? readLifeGauge(memory, gameMode, stage.readInt16LE(0)) : undefined;
         if (lifeGauge === undefined) return null;
+        const boss = stage && lifeGauge ? readBoss(memory, stage.readInt16LE(0)) : null;
+        if (boss === undefined) return null;
         if (!demo || !last || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
             return null;
         const demoWord = demo.readUInt32LE(0);
@@ -235,6 +259,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             events,
             menuScreen,
             lifeGauge,
+            boss,
         };
     });
     return sampled?.value ?? null;
@@ -353,10 +378,13 @@ function hudCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>, characte
     return out;
 }
 
+/** Whether the game draws a boss's bar: not with the HUD hidden (life_gauge_draw). */
+const bossBarShown = (raw: SaRaw): boolean => raw.lifeGauge !== null && raw.hud.readInt8(H.hud_hidden) >= 0;
+
 /** The boss's health and the full bar's, in the bar's units (E-105 loses it by halves), while the
- * game shows its bar (life_gauge_draw: not with the HUD hidden). A last hit can take it below 0, where the bar is empty as at 0. */
+ * game shows its bar. A last hit can take it below 0, where the bar is empty as at 0. */
 function bossCounters(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
-    if (!tracked.has('boss-health') || !raw.lifeGauge || raw.hud.readInt8(H.hud_hidden) < 0) return {};
+    if (!tracked.has('boss-health') || !raw.lifeGauge || !bossBarShown(raw)) return {};
     return {
         'boss-health': Math.max(0, raw.lifeGauge.readFloatLE(SA_LIFE_GAUGE.health)),
         'boss-health-full': raw.lifeGauge.readInt8(SA_LIFE_GAUGE.units),
@@ -386,6 +414,32 @@ export function saPosition(raw: SaRaw): GameState['position'] {
         z: p.readFloatLE(W.pos + 8),
         headingDeg: (yaw * DEGREES_TURN) / ANGLE_TURN,
         roomId: saRoomId(raw.stage, raw.act),
+    };
+}
+
+/** The boss on the act's map while the game shows its bar, named as the game names it on the screen
+ * as the fight starts (boss_name_create). Its health is in whole units, a half left as one: E-105's
+ * halves are in Inventory. No facing is sent: each boss's module turns its model its own way. */
+function bossOnMap(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Pick<GameState, 'enemies'> {
+    const boss = bossInStage(raw.stage);
+    if (!tracked.has('boss-health') || !raw.lifeGauge || !raw.boss || !boss || !bossBarShown(raw) || !hasLand(raw.stage, raw.act)) return {};
+    const full = raw.lifeGauge.readInt8(SA_LIFE_GAUGE.units);
+    return {
+        enemies: [
+            {
+                id: `boss-${boss.id}`,
+                label: bossName(boss),
+                x: raw.boss.readFloatLE(W.pos),
+                y: raw.boss.readFloatLE(W.pos + 4),
+                z: raw.boss.readFloatLE(W.pos + 8),
+                roomId: saRoomId(raw.stage, raw.act),
+                health: {
+                    left: Math.ceil(Math.max(0, raw.lifeGauge.readFloatLE(SA_LIFE_GAUGE.health))),
+                    ...(full > 0 ? { full } : {}),
+                },
+                boss: true,
+            },
+        ],
     };
 }
 
@@ -449,6 +503,7 @@ export function saState(
         ...(variant !== undefined ? { variant } : {}),
         position: tracked.has('position') ? saPosition(raw) : null,
         counters: { ...counters, ...bossCounters(raw, tracked), ...emblemCount(raw, tracked) },
+        ...bossOnMap(raw, tracked),
         ...saFlagSets(raw, tracked),
         ...saInventory(raw, tracked),
         objectives: {},

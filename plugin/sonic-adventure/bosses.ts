@@ -14,6 +14,8 @@ import { FLAG_CLEAR_LAST, storyClearFlagOf, type SaStoryCharacter } from './prog
 export interface SaBoss {
     readonly id: string;
     readonly title: string;
+    /** its name alone, where the title says more */
+    readonly name?: string;
     readonly summary: string;
     readonly where: string;
     /** the stage it's fought in, and the stories that fight it there */
@@ -82,6 +84,7 @@ export const SA_BOSSES: readonly SaBoss[] = [
         id: 'zero',
         /* People names ZERO from the start: only this fight is held back */
         title: 'ZERO, the last fight',
+        name: 'ZERO',
         summary: 'The light strung between the posts is what stuns it; your hammer only counts while it’s down and open. Jump the wave it makes when it lands.',
         where: 'The Egg Carrier’s deck, in Amy’s story.',
         stage: 23,
@@ -136,6 +139,10 @@ export const SA_BOSSES: readonly SaBoss[] = [
         stories: 'last',
     },
 ];
+
+/** The boss fought in a stage: one a stage (bosses.test.ts). */
+export const bossInStage = (stage: number): SaBoss | undefined => SA_BOSSES.find(b => b.stage === stage);
+export const bossName = (b: SaBoss): string => b.name ?? b.title;
 
 /** A boss's picture (tools/pictures.ts). */
 export const bossPictureId = (b: SaBoss): string => `boss-${b.id}`;

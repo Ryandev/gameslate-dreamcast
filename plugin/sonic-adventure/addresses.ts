@@ -61,8 +61,9 @@ export const SA_LIFE_GAUGE = {
     bytes: 0xd,
 } as const;
 
-/** struct task (src/system/task.h): next, prev, parent, child and step, a pointer each. */
-export const SA_TASK = { next: 0x0, child: 0xc, step: 0x10, bytes: 0x14 } as const;
+/** struct task (src/system/task.h): next, prev, parent, child, step, draw, destructor, placement and
+ * work, a pointer each (offsetof over the decomp's headers, gcc -m32, REGION_US, 2026-12-25). */
+export const SA_TASK = { next: 0x0, child: 0xc, step: 0x10, work: 0x20, bytes: 0x24 } as const;
 
 /** life_gauge_step, the step of the task that draws the gauge (its code is in 1ST_READ.BIN). */
 export const SA_LIFE_GAUGE_STEP = 0x8c0f2228;
@@ -74,6 +75,34 @@ interface GaugePlace {
 }
 /* life_gauge_create's level, the gauge a task of its own */
 const OWN: GaugePlace = { level: 6 };
+/** Where a fight's boss is: its task's level, its step while the gauge runs, and, where it's a
+ * child of the fight's own task, that task's step. Its work's pos is where the game places its
+ * model; a motion can carry the model away from there (README, Can be wrong). */
+interface BossPlace {
+    readonly level: number;
+    readonly step: number;
+    readonly parent?: number;
+}
+/** The bosses with a life gauge, by stage: each the step whose code copies the boss's health to
+ * life_gauge_health, from its module's symbols.txt, at the level its task_create names; the three
+ * a set file places, at the level of their kind in the act's object list (tools/disc.test.ts).
+ * Sky Chase's carrier has no map to stand on. */
+export const SA_BOSS_TASKS: ReadonlyMap<number, BossPlace> = new Map([
+    [2, { level: 3, step: 0x0c902a72 /* e103_run */ }],
+    [5, { level: 3, step: 0x0c902200 /* e104_run */ }],
+    [12, { level: 2, step: 0x0c9153ea /* e105.c's step */ }],
+    [15, { level: 2, step: 0x0c9023ce /* chaos0_boss_step */ }],
+    [16, { level: 2, step: 0x0c902ed6 /* chaos2_boss_step */ }],
+    [17, { level: 1, step: 0x0c900e20 /* b_chaos4/boss.c's step */ }],
+    [18, { level: 2, step: 0x0c902598 /* chaos6_boss_step */ }],
+    [19, { level: 0, parent: 0x0c917300 /* chaos7_fight_step */, step: 0x0c916560 /* chaos7_boss_step */ }],
+    [20, { level: 1, step: 0x0c9006c0 /* egg_hornet_step */ }],
+    [21, { level: 1, step: 0x0c900c00 /* egg_walker_step */ }],
+    [22, { level: 1, step: 0x0c900980 /* egg_viper_step */ }],
+    [23, { level: 2, step: 0x0c902740 /* erobo_step */ }],
+    [24, { level: 2, step: 0x0c90140a /* b_e101/boss.c's step */ }],
+    [25, { level: 2, step: 0x0c902ec0 /* e101_mk2_step */ }],
+]);
 /** The stages whose code makes a life gauge. */
 export const SA_LIFE_GAUGES: ReadonlyMap<number, GaugePlace> = new Map([
     [2 /* Windy Valley: E-103, stg02/e103.c */, OWN],

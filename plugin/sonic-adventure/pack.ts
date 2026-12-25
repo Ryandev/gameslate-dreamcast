@@ -1,5 +1,5 @@
 import { noLabelsContext, themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@gameslate/sdk';
-import { ENEMIES_NOTES_FILE } from './enemies.js';
+import { ENEMIES_NOTES_FILE, SA_ENEMY_FILTERS } from './enemies.js';
 import { emblemFacts } from './facts.js';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';
 import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSION_SECTIONS, SA_MISSIONS } from './missions.js';
@@ -75,6 +75,7 @@ const catalogue: Catalogue = {
             id: 'enemies',
             title: 'Enemies',
             intro: "Where each enemy turns up. To see their names, set Settings → Spoilers to Everything.",
+            filters: SA_ENEMY_FILTERS,
         },
     },
     /* an emblem's and an upgrade's pin drawn as its picture */

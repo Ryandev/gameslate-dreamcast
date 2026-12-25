@@ -55,14 +55,17 @@ export interface FakeSaRam {
     bossUnits?: number;
 }
 
-/** A task: its step, and its children. */
+/** A task: its step, its children, and its work: where it stands, or the pointer the game holds for it. */
 export interface FakeTask {
     step: number;
     children?: readonly FakeTask[];
+    work?: readonly [number, number, number] | number;
 }
 
 /* where the fake tasks sit, one after another */
 export const TASKS = 0x8c400000;
+/* and their works, each task's by its number */
+export const TASK_WORKS = 0x8c440000;
 
 /* where the fake menus' task and its work sit (spots the pack reads nothing else from) */
 export const MENUS_TASK = 0x8c600000;
@@ -117,6 +120,9 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
             view.setUint32(at(place + SA_TASK.next), places[i + 1] ?? 0, true);
             view.setUint32(at(place + SA_TASK.step), t.step, true);
             view.setUint32(at(place + SA_TASK.child), chain(t.children ?? []), true);
+            const work = TASK_WORKS + W.bytes * ((place - TASKS) / SA_TASK.bytes);
+            view.setUint32(at(place + SA_TASK.work), typeof t.work === 'number' ? t.work : t.work ? work : 0, true);
+            if (typeof t.work === 'object') t.work.forEach((v, n) => view.setFloat32(at(work + W.pos + 4 * n), v, true));
         });
         return places[0] ?? 0;
     };

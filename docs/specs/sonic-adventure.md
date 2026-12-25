@@ -148,3 +148,12 @@ are available too" (2026-12-20):
   World's wheels, stones and steps, Casinopolis's gears and its gold (full, as Knuckles finds it), Station Square's lifts, the bridge inside the
   Egg Carrier, and Mystic Ruins' way to Ice Cap and its pyramid, which the field's code makes. What a player
   doesn't stand on isn't drawn. _(the maintainer, 2026-12-24: maps that are whole)_
+- **SA-33** While the game shows a boss's health bar in an act with a map, the boss is on the Map where
+  it stands, by the name the game writes on the screen as the fight starts, marked as a boss with what
+  its bar has left (a half counts as one) and the full bar's, so the Map draws its bar. There is none
+  before the bar comes, while an event hides it, once the boss is gone, in a demo, or in Sky Chase,
+  which has no map. A read that catches its task being made or ended gives no sample.
+  _(2026-12-25, for the core's MAP-121)_
+- **SA-34** Ref's Enemies has a chip for each action stage, each enemy under every one that places it on the
+  player's disc. A stage is offered once the player is in it or any story has cleared it, and the list
+  opens on the stage they're in. Bosses have their own section (SA-30), so no chip. _(2026-12-25)_
