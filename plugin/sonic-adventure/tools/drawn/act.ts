@@ -12,6 +12,7 @@ import { actLight } from './light.js';
 import { paintFloor, type Picture } from './painter.js';
 import { roofsOf } from './roofs.js';
 import type { TextureSource } from './textures.js';
+import { usedSpots } from './used.js';
 
 /** Pixels a drawing unit: an iPad's own, with the whole map across it. */
 const SIZE = 2;
@@ -44,7 +45,7 @@ export function sceneOf(mem: Memory, stage: number, act: number, files: SetFiles
     const surfaces = drawnSurfaces(mem, table, actLight(mem, files, stage, act));
     /* as the outline finds them, without drawing the outline again */
     const cuts = hasFloors(stage, act) ? floorCuts(stackedLevels(cellColumns(ground, frame.cell), HEADROOM)) : [];
-    const roofs = roofsOf(ground, frame.cell, actPins(mem, stage, act, files).map(p => p.world), cuts);
+    const roofs = roofsOf(ground, frame.cell, { pins: actPins(mem, stage, act, files).map(p => p.world), used: usedSpots(mem, stage, act, files) }, cuts);
     return { ground: ground.filter(t => !roofs.has(t)), roofs: [...roofs], water, affine: frame.affine, cuts, surfaces, textures };
 }
 

@@ -28,6 +28,7 @@ import { paintScene, sceneOf, worthDrawing } from './drawn/act.js';
 import { ACT_TEXTURES, drawnMaps } from './drawn/pictures.js';
 import { HEAD } from './drawn/painter.js';
 import { Textures } from './drawn/textures.js';
+import { usedSpots } from './drawn/used.js';
 import { EXIT_STEP_LIST } from './exits.js';
 import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
@@ -252,31 +253,44 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         expect(bare).toEqual(['sky-deck.6-0', 'chaos-0.15-0', 'chaos-2.16-0', 'chaos-4.17-0', 'perfect-chaos.19-0']);
     });
 
-    it('SA-37: paints no roof over ground a pin stands on: where it is covered, things stand on both, or it is far below', { timeout: BUILD_ALL_MS }, () => {
+    it('SA-37: paints no roof over ground a pin stands on: where it is covered, things stand on both, or it is far below; and nothing stands on ground taken for a roof', { timeout: BUILD_ALL_MS }, () => {
         const files = folderFiles(folder);
         const covered: string[] = [];
-        let pins = 0;
+        const lost: string[] = [];
+        let [pins, used] = [0, 0];
         for (const map of drawnMaps(files)) {
             const mem = stageMemory(folder, map.stage);
             const { ground, roofs, cuts } = sceneOf(mem, map.stage, map.act, files, new Textures(decompressPrs(files.read(map.archive))));
             if (map.floor > cuts.length) continue;
             const [from, to] = [cuts[map.floor - 1] ?? -Infinity, cuts[map.floor] ?? Infinity];
             const heightsIn = (tris: readonly Triangle[], x: number, z: number) => tris.flatMap(t => heightAt(t, x, z) ?? []).filter(h => h < to);
+            /* what's painted: a roof only where the floor has no ground */
+            const top = (x: number, z: number) => {
+                const [g, r] = [Math.max(...heightsIn(ground, x, z).filter(h => h >= from)), Math.max(...heightsIn(roofs, x, z).filter(h => h >= from))];
+                return g === -Infinity ? r : g;
+            };
+            for (const [x, y, z] of [...usedSpots(mem, map.stage, map.act, files), ...actPins(mem, map.stage, map.act, files).map(p => p.world)]) {
+                const own = Math.max(...heightsIn([...ground, ...roofs], x, z).filter(h => h <= y + PIN_SINK));
+                if (own < from || own === -Infinity) continue;
+                used++;
+                if (top(x, z) < own - PIN_SINK) lost.push(`${map.layer} ${[x, y, z].map(Math.round).join(' ')}`);
+            }
             const under = actPins(mem, map.stage, map.act, files).filter(({ world: [x, y, z] }) => {
-                const [painted, all] = [heightsIn(ground, x, z).filter(h => h >= from), heightsIn([...ground, ...roofs], x, z)];
-                const own = Math.max(...all.filter(h => h <= y + PIN_SINK));
+                const own = Math.max(...heightsIn([...ground, ...roofs], x, z).filter(h => h <= y + PIN_SINK));
                 /* another floor's pin, or one over no ground */
                 if (own < from || own === -Infinity) return false;
                 pins++;
-                const top = Math.max(...(painted.length ? painted : all));
-                return top > y + HEAD && top > own + HEADROOM;
+                return top(x, z) > y + HEAD && top(x, z) > own + HEADROOM;
             });
             if (under.length) covered.push(map.layer);
         }
         expect(pins).toBeGreaterThan(0);
+        expect(used).toBeGreaterThan(pins);
+        /* nothing a player uses or collects stands on ground that lower ground was painted for */
+        expect(lost).toEqual([]);
         /* the crossings the README's Caveats speak of (Sky Deck's first act keeps its Outline): a map that joins them has a room under a roof */
         expect(covered).toEqual([
-            'emerald-coast.1-0', 'emerald-coast.1-1', 'windy-valley.2-0', 'windy-valley.2-1', 'windy-valley.2-2', 'twinkle-park.3-0',
+            'emerald-coast.1-0', 'emerald-coast.1-1', 'windy-valley.2-0', 'windy-valley.2-1', 'windy-valley.2-2', 'twinkle-park.3-0', 'twinkle-park.3-1-3f',
             'speed-highway.4-0', 'speed-highway.4-2', 'red-mountain.5-0', 'red-mountain.5-1', 'red-mountain.5-2', 'sky-deck.6-0',
             'sky-deck.6-2', 'lost-world.7-0', 'lost-world.7-1', 'ice-cap.8-0', 'casinopolis.9-0-4f', 'casinopolis.9-1-1f',
             'final-egg.10-1-4f', 'final-egg.10-2-1f', 'hot-shelter.12-1-3f', 'hot-shelter.12-2-1f', 'hot-shelter.12-2-3f', 'station-square.26-3',

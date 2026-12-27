@@ -5,8 +5,8 @@ import { HEADROOM } from '../floors.js';
 /*
  * The roofs in an act's ground. The game makes a roof solid, so it is ground like any other, and as
  * the highest it would be painted over the room the player walks in. A piece of ground (what can be
- * walked from a spot, a step or a slope at a time) is a roof when nothing the game places stands on
- * it and it lies close over ground where something does, on the same floor. Where things stand on
+ * walked from a spot, a step or a slope at a time) is a roof when nothing the player uses or collects
+ * stands on it and it lies close over ground where something does, on the same floor. Where things stand on
  * both, it's a real crossing and the higher is painted.
  */
 
@@ -21,6 +21,12 @@ const SLOPE = 1.2;
 const SINK = 5;
 
 export type Spot = readonly [number, number, number];
+
+/** Where the act's things stand: its pins, whose rooms are to be seen, and what else the player goes to (used.ts). */
+export interface Placed {
+    readonly pins: readonly Spot[];
+    readonly used: readonly Spot[];
+}
 
 /** Each cell's levels, highest first, and the number of the piece each is part of. */
 function piecesOf(levels: ReadonlyMap<number, readonly number[]>, cell: number): Map<number, number[]> {
@@ -50,22 +56,34 @@ function piecesOf(levels: ReadonlyMap<number, readonly number[]>, cell: number):
     return pieces;
 }
 
-/** The ground's triangles that are roofs over where `spots` stand; `cuts` are the heights that part the act's floors. */
-export function roofsOf(ground: readonly Triangle[], cell: number, spots: readonly Spot[], cuts: readonly number[]): ReadonlySet<Triangle> {
+/** The ground's triangles that are roofs over where the pins stand; `cuts` are the heights that part the act's floors. */
+export function roofsOf(ground: readonly Triangle[], cell: number, { pins, used }: Placed, cuts: readonly number[]): ReadonlySet<Triangle> {
     const levels = stackedLevels(cellColumns(ground, cell), HEADROOM);
     const pieces = piecesOf(levels, cell);
     const sink = Math.max(SINK, cell);
     const floorOf = (y: number): number => cuts.filter(cut => y >= cut).length;
     const stoodOn = new Set<number>();
     const over = new Set<number>();
-    for (const [x, y, z] of spots) {
+    const standing = ([x, y, z]: Spot) => {
         const key = cellAt(x, z, cell);
         const column = levels.get(key) ?? [];
-        const own = column.findIndex(h => h <= y + sink);
+        return { column, own: column.findIndex(h => h <= y + sink), piece: (i: number) => pieces.get(key)?.[i] ?? -1 };
+    };
+    for (const spot of [...used, ...pins]) {
+        const { own, piece } = standing(spot);
+        stoodOn.add(piece(own));
+        /* at an edge, its cell may hold only the ground below: what's at its height beside it is its own too */
+        const [x, y, z] = spot;
+        for (const dx of [-cell / 2, cell / 2])
+            for (const dz of [-cell / 2, cell / 2]) {
+                const beside = standing([x + dx, y, z + dz]);
+                if ((beside.column[beside.own] ?? -Infinity) >= y - sink) stoodOn.add(beside.piece(beside.own));
+            }
+    }
+    for (const spot of pins) {
+        const { column, own, piece } = standing(spot);
         const under = column[own];
         if (under === undefined) continue;
-        const piece = (i: number) => pieces.get(key)?.[i] ?? -1;
-        stoodOn.add(piece(own));
         for (let i = 0; i < own; i++) {
             const roof = column[i] ?? Infinity;
             if (roof - under <= ROOM && floorOf(roof) === floorOf(under)) over.add(piece(i));

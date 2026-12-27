@@ -115,8 +115,8 @@ is one drawing.
 ground textures (`tools/drawn/`): the app's Render map, which the Map opens on, with the Outline above still there to pick. The picture is
 the same layer in the same frame, so the pins, the arrow and your notes stand where they do on the Outline, and no
 line is painted into it. It shows the Outline's ground and water and at most 10 world units past their edge; a roof
-more than 14 units over the ground is cut away, and one that is solid (ground nothing stands on, over a room where
-something does: `tools/drawn/roofs.ts`) is painted only past that room; the ground above a floor isn't in its picture, and the floors below are
+more than 14 units over the ground is cut away, and one that is solid (nothing the player uses or collects on it, over
+a room with a pin: `tools/drawn/roofs.ts`) is painted only past that room; the ground above a floor isn't in its picture, and the floors below are
 darker. The ground is lit as the game lights it: a point takes its colour from the act's light palette
 (`SONICADV/PL_<stage><act>B.BIN`) by how its normal lies to the act's light (`SL_…`), not from its material (facts
 from the decomp's `src/draw/model.src` and `save/card.c`). Station Square and Mystic Ruins are drawn by day. Then a
@@ -280,9 +280,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **The painted map is the land's own ground:** a platform an object places is plain grey-brown on it, a few rooms are one
   colour because the game lights them so (Hot Shelter's first act green, Chaos 6 purple, the Past's last area
   red), and near-black ground stays dark (the top floor of Hot Shelter's third act).
-- **Where paths cross on one floor, the painted map shows the higher:** a roof nothing stands on gives way to the room
-  under it, but where things stand on both, or the ground is far below, the higher hides the lower. Hot Shelter Act 3's
-  third floor is the worst, its rooms one above another; then Lost World Act 2, Sky Deck Act 3, and the climbs of Red
+- **Where paths cross on one floor, the painted map shows the higher:** a roof with nothing on it for the
+  player to use or collect gives way to the room under it, and to any lower ground there, but where such things stand on
+  both, or every room is far below, the higher hides the lower. Hot Shelter Act 3's
+  third floor is the worst, its rooms one above another; then Sky Deck Act 3, Lost World Act 2, and the climbs of Red
   Mountain and Speed Highway. The pins still show there, and so does the lower ground on the Outline of a device that shades by height.
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
