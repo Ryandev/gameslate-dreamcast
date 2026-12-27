@@ -122,8 +122,8 @@ from the decomp's `src/draw/model.src` and `save/card.c`). Station Square and My
 floor that is dark on the whole is raised and its bright spots held back, so the pins read on it. Where the land
 draws nothing (ground an object places, whose own textures aren't read) or only black, the ground is a plain colour. A
 map with nothing drawn on more than half its ground keeps only the Outline: Sky Deck's first act, Chaos 0, 2 and 4, and
-Perfect Chaos. The 127 pictures take 14 MB; on a busy dev machine with 2 builders the whole build took 14 minutes, about 8 of
-them the pictures, which come after every Outline.
+Perfect Chaos. The 127 pictures take 14 MB; the whole build took 8 minutes on
+the dev machine (2026-12-27; 14 on a busy one), the pictures after every Outline.
 
 **Shaded by height.** The ground at the player's height is always the same mid grey, higher ground
 is lighter and lower ground darker, and the map shifts as they climb or drop; where roads cross, the
