@@ -120,8 +120,8 @@ are available too" (2026-12-20):
   left out of the full bar's (halves as they are, below 0 as the empty bar the game draws), and the
   AI is told it. It goes when the bar does: a finished fight's health is never shown.
   (2026-12-23)
-- **SA-24** A build of the maps starts with the place the player is in, then the other places, and last
-  Ref's enemies, the target times and the pictures, the bosses' last. _(the maintainer, 2026-12-24; the core's MAP-51)_
+- **SA-24** A build of the maps starts with the place the player is in, its Outline and then its pictures
+  (SA-36), then the other places' Outlines, the other pictures, and last Ref's enemies, the target times and the pictures, the bosses' last. _(the maintainer, 2026-12-24; the core's MAP-51)_
 - **SA-25** On the Map, each adventure field's ways out are pinned where the disc places them, named by
   where they lead (a stage, another field, an area by its layer's name), under the app's Entrances & warps, each
   shown only to the characters it takes; where one door leads two ways by the Egg Carrier's shape, only the
@@ -161,3 +161,14 @@ are available too" (2026-12-20):
   of its own (`Sonic Adventure`, or any plain name the core's FILES-24 takes) inside the console's folder, or
   straight in that. It asks for `.gdi`, `.bin` and `.raw` files only, and what the player says yes to lists each
   folder. _(2026-12-25, a build on the maintainer's PC found one stray file and no disc)_
+- **SA-36** Every map has a picture, the app's Render, which the Map opens on: its ground from straight above in the game's own textures,
+  painted by the cog's build from the player's disc and never committed. It is the Outline's own layer in the Outline's
+  frame, so pins, the arrow and notes stand in the same place on both, and the Outline stays to pick, unchanged. A
+  map has only the Outline when the game draws nothing on more than half its ground (Sky Deck's first act, four of Chaos's
+  fights) or its textures aren't among the files. No line is painted in: the app draws its own. _(2026-12-25)_
+- **SA-37** A picture shows no place the Outline doesn't: its ground and its water, and a margin of 10 world units at
+  most round them. A roof over the ground is cut away; on a floor (SA-20) the ground above isn't
+  there and the floors below are darker. _(2026-12-25)_
+- **SA-38** A picture is lit as the game lights the act, a field by day; a floor dark on the whole is
+  raised and bright spots are held back, so pins read on it. Where the game's land draws nothing, or only black, the
+  ground is a plain colour, never a hole. _(2026-12-25)_

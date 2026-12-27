@@ -14,6 +14,7 @@ import { placedGround } from './placed.js';
 import { actPins, type SetFiles } from './pins.js';
 import { missionTargetLabels, readMissionTimes } from './targets.js';
 import { buildIcons, SA_HUD_PVM } from './icons.js';
+import { drawer, DRAWN, drawnMaps } from './drawn/pictures.js';
 import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 
 /*
@@ -136,7 +137,8 @@ function memoriesOf(disc: Disc): { bootMem: () => Memory; memOf: (stage: number)
         has: path => disc.files.has(path),
         read: path => {
             const data = setFiles.get(path) ?? disc.read(path);
-            setFiles.set(path, data);
+            /* the small files only (sets, lights): a land's textures are megabytes, and wanted once */
+            if (path.endsWith('.BIN')) setFiles.set(path, data);
             return data;
         },
     };
@@ -146,6 +148,8 @@ function memoriesOf(disc: Disc): { bootMem: () => Memory; memOf: (stage: number)
         const known = byModule.get(module.file);
         if (known) return known;
         const mem = memoryOf([boot, { name: module.file, origin: module.origin, data: decompressPrs(disc.read(module.file)) }]);
+        /* the latest two, or a run of every map ends up holding every stage of the game */
+        for (const old of [...byModule.keys()].slice(0, -1)) byModule.delete(old);
         byModule.set(module.file, mem);
         return mem;
     };
@@ -155,11 +159,12 @@ function memoriesOf(disc: Disc): { bootMem: () => Memory; memOf: (stage: number)
 /** One run's extractor: the disc found and each module unpacked once for all its maps (a
  * sandbox reads a file at most three times its size). */
 export function saExtractor(): AssetExtractor {
-    let found: { inputs: readonly InputFile[]; disc: ReturnType<typeof memoriesOf> | undefined } | undefined;
+    let found: { inputs: readonly InputFile[]; disc: (ReturnType<typeof memoriesOf> & { draw: ReturnType<typeof drawer> }) | undefined } | undefined;
     const memoriesFor = (inputs: readonly InputFile[]) => {
-        if (found?.inputs !== inputs) {
+        /* the sandbox lists the same files anew for each asset */
+        if (found?.inputs.length !== inputs.length || !inputs.every((f, i) => f === found?.inputs[i])) {
             const disc = findDisc(inputs, SA_PRODUCT, SA_VERSION);
-            found = { inputs, disc: disc ? memoriesOf(disc) : undefined };
+            found = { inputs, disc: disc ? { ...memoriesOf(disc), draw: drawer() } : undefined };
         }
         return found.disc;
     };
@@ -170,6 +175,8 @@ export function saExtractor(): AssetExtractor {
                 /* each map names its place, so the core builds the player's own first (its MAP-51) */
                 assets: [
                     ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}`, locations: [place.id] })),
+                    /* after every outline, but for the player's own place's */
+                    ...drawnMaps(memoriesFor(inputs)?.files).map(({ id, label, place }) => ({ id, label, locations: [place] })),
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
                     { id: TARGETS_ASSET, label: 'Missions: A target times' },
                     { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
@@ -187,6 +194,7 @@ export function saExtractor(): AssetExtractor {
                 const notes = enemyNotes(enemyStages(disc.memOf, disc.files, SA_LAND_ACTS));
                 return [{ kind: 'notes', id: ENEMIES_ASSET, json: JSON.stringify(notes) }];
             }
+            if (id.startsWith(DRAWN)) return disc.draw(id, disc.memOf, disc.files);
             if (id === TARGETS_ASSET) return [{ kind: 'labels', id, missions: missionTargetLabels(readMissionTimes(disc.bootMem())) }];
             if (id === ICONS_ASSET) return buildIcons(disc.bootMem(), decompressPrs(disc.files.read(SA_HUD_PVM)));
             const pictures = { memOf: disc.memOf, bootMem: disc.bootMem, read: (p: string) => disc.files.read(p) };

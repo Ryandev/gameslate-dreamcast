@@ -37,6 +37,8 @@ export const NJD_FLAG = {
     texture: 0x00200000,
     alpha: 0x00100000,
     ignoreLight: 0x02000000,
+    /** no shine, whatever specular colour it has */
+    ignoreSpecular: 0x00080000,
     clampU: 0x00010000,
     clampV: 0x00008000,
     flipU: 0x00040000,

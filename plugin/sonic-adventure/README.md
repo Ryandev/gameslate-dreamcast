@@ -111,6 +111,20 @@ is found in the act's own ground at the build: the height that parts the most st
 cutting through the least. An act that climbs in the open (Speed Highway, Windy Valley, Sky Deck)
 is one drawing.
 
+**Drawn from the game's own ground.** The build also paints each map from straight above with the game's own
+ground textures (`tools/drawn/`): the app's Render map, which the Map opens on, with the Outline above still there to pick. The picture is
+the same layer in the same frame, so the pins, the arrow and your notes stand where they do on the Outline, and no
+line is painted into it. It shows the Outline's ground and water and at most 10 world units past their edge; a roof
+more than 14 units over the ground is cut away; the ground above a floor isn't in its picture, and the floors below are
+darker. The ground is lit as the game lights it: a point takes its colour from the act's light palette
+(`SONICADV/PL_<stage><act>B.BIN`) by how its normal lies to the act's light (`SL_…`), not from its material (facts
+from the decomp's `src/draw/model.src` and `save/card.c`). Station Square and Mystic Ruins are drawn by day. Then a
+floor that is dark on the whole is raised and its bright spots held back, so the pins read on it. Where the land
+draws nothing (ground an object places, whose own textures aren't read) or only black, the ground is a plain colour. A
+map with nothing drawn on more than half its ground keeps only the Outline: Sky Deck's first act, Chaos 0, 2 and 4, and
+Perfect Chaos. The 127 pictures take 14 MB; on a busy dev machine with 2 builders the whole build took 14 minutes, about 8 of
+them the pictures, which come after every Outline.
+
 **Shaded by height.** The ground at the player's height is always the same mid grey, higher ground
 is lighter and lower ground darker, and the map shifts as they climb or drop; where roads cross, the
 one nearest their height is on top. The build hands the app the ground's own triangles and the walls
@@ -208,6 +222,7 @@ step (the A step with its target time once the cog's build has run), or how many
 | Boss | the Map tab, while the game shows its bar: a dot where the boss is, and its name and health along the top | read live, untested |
 | Score | the Stage counters, on a board run (Sand Hill; Ice Cap's third act in a trial) while the Trial menu's last pick is Mini Game | read live |
 | Map | the Map tab, a layer per act or area, or per floor of an indoor act whose floors stack, built by the cog's build from the disc | built locally |
+| Painted map | the Map tab, Render beside Outline and Hybrid: the ground in the game's own textures, for every map but five | built locally, untested in play |
 | Player on the map | the Map tab: the player's marker and its facing, on the act's layer | read live |
 | Emblem pins | the Map tab, Field emblems in the filter: the fields' emblems, gone once taken | built locally, taken read live |
 | Upgrade pins | the Map tab, Upgrades: the played character's upgrades and Big's lures, gone once taken | built locally, taken read live |
@@ -261,6 +276,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **An act without floors shows its top ground only** on a device that can't shade the map by
   height: a path under another (a loop, a tunnel) is hidden by the one above it. Shaded, the one
   nearest the player's height shows.
+- **The painted map is the land's own ground:** a platform an object places is plain grey-brown on it, a few rooms are one
+  colour because the game lights them so (Hot Shelter's first act green, Chaos 6 purple, the Past's last area
+  red), and near-black ground stays dark (the top floor of Hot Shelter's third act).
 - **A slope between two floors** changes the Map's floor part way along it, and a high jump or a
   flight can show the floor above until the player comes down.
 - **Ground an object places** is drawn for the action stages the Map section lists and Perfect
@@ -552,6 +570,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   `dreamcast/*.test.ts` (the `.gdi`, ISO 9660, PRS and Ninja readers, and a model drawn as a picture), `tools/disc.test.ts`
   (on your own disc's files, `SONIC_ADVENTURE_FILES`: the acts with land, every map built, floors in every act listed as having them, every
   field emblem pinned by its bit, each character's stages in the Emblem Results page's and the trial lists' order),
+  `tools/drawn/*.test.ts` (the pictures from hand-made ground, light and textures; on your own disc, `tools/disc.test.ts`,
+  every map's picture within its outline),
   `tools/sets.test.ts` and `tools/pins.test.ts` (the set
   files' names and entries, the pins from a hand-made act), `pins.test.ts` (emblem numbers, the
   flags' conditions), `progress.test.ts` (each emblem's number, the stages' order, each story's steps in its order, the flags, what each grade asks),

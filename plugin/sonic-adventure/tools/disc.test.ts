@@ -24,6 +24,9 @@ import { landTableOf, readLand, type LandPiece, SA_BOOT_ORIGIN, SA_LAND_MODULES,
 import { actorFilterEntryProblems, checkMissionLabels, evaluate, isValidAssetOutput, type GameState } from '@gameslate/sdk';
 import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from '../icons.js';
+import { paintScene, sceneOf, worthDrawing } from './drawn/act.js';
+import { ACT_TEXTURES, drawnMaps } from './drawn/pictures.js';
+import { Textures } from './drawn/textures.js';
 import { EXIT_STEP_LIST } from './exits.js';
 import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
 import { buildIcons, HUD_LIVES, readSpriteCut, SA_FIELD_LABEL_SPRITE, SA_HUD_PVM, SA_HUD_SPRITE } from './icons.js';
@@ -143,6 +146,28 @@ function allPins(folder: string): MapLandmark[] {
     );
 }
 
+/* the largest circle a triangle holds, its radius */
+function inradius(p: ReadonlyArray<readonly [number, number]>): number {
+    const [[ax, ay] = [0, 0], [bx, by] = [0, 0], [cx, cy] = [0, 0]] = p;
+    const sides = Math.hypot(bx - ax, by - ay) + Math.hypot(cx - bx, cy - by) + Math.hypot(ax - cx, ay - cy);
+    return Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / (sides || 1);
+}
+
+/* how far a point is from a triangle, 0 inside it */
+function distance(p: ReadonlyArray<readonly [number, number]>, x: number, y: number): number {
+    let [inside, outside, best] = [true, true, Infinity];
+    for (let i = 0; i < 3; i++) {
+        const [ax, ay] = p[i] ?? [0, 0];
+        const [bx, by] = p[(i + 1) % 3] ?? [0, 0];
+        const side = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        if (side < 0) inside = false;
+        if (side > 0) outside = false;
+        const along = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+        best = Math.min(best, Math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay)));
+    }
+    return inside || outside ? 0 : best;
+}
+
 describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
     const folder = FOLDER ?? '';
 
@@ -174,6 +199,54 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             const expected = stages.flatMap(s => [...Array(SA_LAND_ACTS.get(s) ?? 0).keys()].map(a => s * SA_STAGE_ACTS + a));
             expect(rooms.sort((a, b) => a - b), place.name).toEqual(expected.sort((a, b) => a - b));
         }
+    });
+
+    it("SA-36, SA-37: paints every map from textures its land names, all the outline's ground and nothing past it", { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        /* a picture pixel's place on the drawing, which is half as wide; and the margin round the ground, 3 units, with one for the rounding */
+        const [W, H, NEAR] = [1000, 950, 4];
+        const bare: string[] = [];
+        /* the land names its texture list, with how many it holds, and sometimes its archive's name */
+        for (const [stage, archives] of ACT_TEXTURES)
+            for (const [act, name] of archives.entries()) {
+                const mem = stageMemory(folder, stage);
+                const table = landTableOf(mem, stage, act) ?? 0;
+                const [said, list] = [mem.u32(table + 20), mem.u32(table + 24)];
+                expect(readPvm(decompressPrs(files.read(`SONICADV/${name}.PRS`))).length, name).toBe(mem.u32(list + 4));
+                if (said && mem.holds(said)) expect(mem.text(said).toUpperCase()).toBe(name);
+            }
+        for (const map of drawnMaps(files)) {
+            const scene = sceneOf(stageMemory(folder, map.stage), map.stage, map.act, files, new Textures(decompressPrs(files.read(map.archive))));
+            /* throws for a texture the archive hasn't, so the archive is the land's */
+            const picture = paintScene(scene, map.floor);
+            if (!picture) continue;
+            if (!worthDrawing(picture)) bare.push(map.layer);
+            const { a, tx, ty } = { a: scene.affine.scale, tx: scene.affine.tx, ty: scene.affine.ty };
+            const to = scene.cuts[map.floor] ?? Infinity;
+            const from = scene.cuts[map.floor - 1] ?? -Infinity;
+            const allowed = new Uint8Array(W * H);
+            const missed: number[] = [];
+            for (const [list, ground] of [[scene.ground, true], [scene.water, false]] as const)
+                for (const t of list) {
+                    /* a floor above this one: the outline's thin line, and nothing in the picture */
+                    if (Math.min(...t.map(v => v.y)) > to) continue;
+                    const p = t.map(v => [v.x * a + tx, v.z * a + ty] as const);
+                    const [x0, x1] = [Math.min(...p.map(q => q[0])) - NEAR, Math.max(...p.map(q => q[0])) + NEAR];
+                    const [y0, y1] = [Math.min(...p.map(q => q[1])) - NEAR, Math.max(...p.map(q => q[1])) + NEAR];
+                    for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(H - 1, y1); y++)
+                        for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(W - 1, x1); x++) if (!allowed[y * W + x] && distance(p, x + 0.5, y + 0.5) <= NEAR) allowed[y * W + x] = 1;
+                    if (!ground || Math.max(...t.map(v => v.y)) > to || Math.min(...t.map(v => v.y)) < from) continue;
+                    const [cx, cy] = [Math.floor(((p[0]?.[0] ?? 0) + (p[1]?.[0] ?? 0) + (p[2]?.[0] ?? 0)) * (2 / 3)), Math.floor(((p[0]?.[1] ?? 0) + (p[1]?.[1] ?? 0) + (p[2]?.[1] ?? 0)) * (2 / 3))];
+                    /* a sliver thinner than a pixel may have none of its own */
+                    if (inradius(p) > 1 && !picture.pixels[(cy * picture.width + cx) * 4 + 3]) missed.push(cx, cy);
+                }
+            let past = 0;
+            for (let y = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++) if (picture.pixels[(y * picture.width + x) * 4 + 3] && !allowed[(y >> 1) * W + (x >> 1)]) past++;
+            expect(past, `${map.label}: pixels past the outline's ground and water`).toBe(0);
+            expect(missed, `${map.label}: ground with nothing on it`).toEqual([]);
+        }
+        /* the maps the README says keep only their outline: were nothing read, it'd be every one */
+        expect(bare).toEqual(['sky-deck.6-0', 'chaos-0.15-0', 'chaos-2.16-0', 'chaos-4.17-0', 'perfect-chaos.19-0']);
     });
 
     it('SA-20: finds floors in every act listed as having them, parted where the ground stacks and not through it', { timeout: BUILD_ALL_MS }, () => {

@@ -236,6 +236,7 @@ describe('the README', () => {
         expect(item(/^\*\*An act without floors shows its top ground only/)).toMatch(/hidden/);
         expect(item(/^\*\*A slope between two floors/)).toMatch(/part way along it/);
         expect(item(/^\*\*Ground an object places/)).toMatch(/can still show a gap/);
+        expect(item(/^\*\*The painted map is the land's own ground/)).toMatch(/near-black ground stays dark/);
         expect(item(/^\*\*Tails, Knuckles and Gamma/)).toMatch(/over whatever floor/);
         expect(item(/^\*\*Upgrades taken/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Not every upgrade has a pin/)).toMatch(/Amy's two/);
@@ -248,6 +249,6 @@ describe('the README', () => {
         expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Bosses in Ref/)).toMatch(/\(untested\)/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(6);
-        expect(items).toHaveLength(19);
+        expect(items).toHaveLength(20);
     });
 });
