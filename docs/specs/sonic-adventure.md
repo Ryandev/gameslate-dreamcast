@@ -167,8 +167,9 @@ are available too" (2026-12-20):
   map has only the Outline when the game draws nothing on more than half its ground (Sky Deck's first act, four of Chaos's
   fights) or its textures aren't among the files. No line is painted in: the app draws its own. _(2026-12-25)_
 - **SA-37** A picture shows no place the Outline doesn't: its ground and its water, and a margin of 10 world units at
-  most round them. A roof over the ground is cut away; on a floor (SA-20) the ground above isn't
-  there and the floors below are darker. _(2026-12-25)_
+  most round them. A roof over the ground is cut away, a solid one too: ground the game places nothing on, close over
+  ground where it does, is painted only where its floor has no other. Where things stand on both, the higher is painted. On a floor (SA-20) the ground above isn't
+  there and the floors below are darker. _(2026-12-25, solid roofs 2026-12-27)_
 - **SA-38** A picture is lit as the game lights the act, a field by day; a floor dark on the whole is
   raised and bright spots are held back, so pins read on it. Where the game's land draws nothing, or only black, the
   ground is a plain colour, never a hole. _(2026-12-25)_

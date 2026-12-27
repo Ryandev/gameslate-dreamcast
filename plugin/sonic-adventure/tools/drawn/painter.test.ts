@@ -29,7 +29,7 @@ const surface = (tris: readonly Triangle[], rgb: Colour, more: Partial<Surface> 
 const GREEN: Colour = [0, 180, 0];
 const RED: Colour = [180, 0, 0];
 const paint = (floor: Partial<Floor>, surfaces: readonly Surface[], textures: TextureSource = BLANK) => {
-    const { pixels } = paintFloor(FRAME, 1, SIDE, SIDE, { ground: square(50, 150, 0), water: [], from: -Infinity, whole: true, ...floor }, surfaces, textures);
+    const { pixels } = paintFloor(FRAME, 1, SIDE, SIDE, { ground: square(50, 150, 0), roofs: [], water: [], from: -Infinity, whole: true, ...floor }, surfaces, textures);
     return (x: number, y: number) => [...pixels.subarray((y * SIDE + x) * 4, (y * SIDE + x) * 4 + 4)];
 };
 
@@ -41,6 +41,18 @@ describe('paintFloor', () => {
         expect(at(49, 100)[3]).toBe(255);
         expect(at(49, 100)[1]).toBeLessThan(at(50, 100)[1] ?? 0);
         expect(at(50 - REACH - 1, 100)).toEqual([0, 0, 0, 0]);
+    });
+
+    it('SA-37: paints the ground under a solid roof, and the roof only past that ground', () => {
+        const at = paint({ ground: square(50, 100, 0), roofs: square(50, 150, 200) }, [surface(square(0, SIDE, 200), RED), surface(square(0, SIDE, 0), GREEN)]);
+        expect(at(75, 75).slice(0, 2)).toEqual([0, expect.any(Number)]);
+        expect(at(75, 75)[1]).toBeGreaterThan(60);
+        expect(at(140, 140)[0]).toBeGreaterThan(80);
+        expect(at(140, 140)[1]).toBe(0);
+        /* the ground of a floor below doesn't take its place */
+        const upper = paint({ ground: square(50, 100, 0), roofs: square(50, 150, 200), from: 100 }, [surface(square(0, SIDE, 200), RED), surface(square(0, SIDE, 0), GREEN)]);
+        expect(upper(75, 75)[0]).toBeGreaterThan(80);
+        expect(upper(75, 75)[1]).toBe(0);
     });
 
     it('SA-37: cuts away a roof over the ground', () => {
@@ -62,7 +74,7 @@ describe('paintFloor', () => {
 
     it("SA-37: keeps the margin small on a small map, and water with no ground under it calm", () => {
         const wide = { scale: 10, tx: 0, ty: 0 };
-        const { pixels } = paintFloor(wide, 1, SIDE, SIDE, { ground: square(5, 15, 0), water: [], from: -Infinity, whole: true }, [surface(square(0, 20, 0), GREEN)], BLANK);
+        const { pixels } = paintFloor(wide, 1, SIDE, SIDE, { ground: square(5, 15, 0), roofs: [], water: [], from: -Infinity, whole: true }, [surface(square(0, 20, 0), GREEN)], BLANK);
         expect(pixels[(100 * SIDE + 49) * 4 + 3]).toBe(255);
         expect(pixels[(100 * SIDE + 40) * 4 + 3]).toBe(0);
         const at = paint({ water: square(0, SIDE, 1) }, [surface(square(0, SIDE, 1), RED)]);

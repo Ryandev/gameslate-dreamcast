@@ -5,11 +5,12 @@ import { floorCuts, hasFloors, HEADROOM } from '../floors.js';
 import { cellColumns, stackedLevels } from '../../../map/raster.js';
 import { landTableOf, readLand } from '../lands.js';
 import { clipBelow, clipToExtent, frameOf, groundOf, waterOf } from '../maps.js';
-import type { SetFiles } from '../pins.js';
+import { actPins, type SetFiles } from '../pins.js';
 import { placedGround } from '../placed.js';
 import { drawnSurfaces, type Surface } from './faces.js';
 import { actLight } from './light.js';
 import { paintFloor, type Picture } from './painter.js';
+import { roofsOf } from './roofs.js';
 import type { TextureSource } from './textures.js';
 
 /** Pixels a drawing unit: an iPad's own, with the whole map across it. */
@@ -20,7 +21,9 @@ export const worthDrawing = ({ stats }: Pick<Picture, 'stats'>): boolean => stat
 
 /** All an act's pictures are made from: read once, painted a floor at a time. */
 export interface Scene {
+    /** what's walked on; its roofs (roofs.ts) are painted only where a floor has none */
     readonly ground: readonly Triangle[];
+    readonly roofs: readonly Triangle[];
     readonly water: readonly Triangle[];
     readonly affine: Affine;
     /** the heights that part its floors, lowest first; none for an act of one map */
@@ -41,14 +44,16 @@ export function sceneOf(mem: Memory, stage: number, act: number, files: SetFiles
     const surfaces = drawnSurfaces(mem, table, actLight(mem, files, stage, act));
     /* as the outline finds them, without drawing the outline again */
     const cuts = hasFloors(stage, act) ? floorCuts(stackedLevels(cellColumns(ground, frame.cell), HEADROOM)) : [];
-    return { ground, water, affine: frame.affine, cuts, surfaces, textures };
+    const roofs = roofsOf(ground, frame.cell, actPins(mem, stage, act, files).map(p => p.world), cuts);
+    return { ground: ground.filter(t => !roofs.has(t)), roofs: [...roofs], water, affine: frame.affine, cuts, surfaces, textures };
 }
 
 /** One of an act's floors, the lowest 0; undefined past its last. */
-export function paintScene({ ground, water, affine, cuts, surfaces, textures }: Scene, floor: number): Picture | undefined {
+export function paintScene({ ground, roofs, water, affine, cuts, surfaces, textures }: Scene, floor: number): Picture | undefined {
     if (floor > cuts.length) return undefined;
     const from = cuts[floor - 1] ?? -Infinity;
     const to = cuts[floor] ?? Infinity;
     const lying = water.filter(t => Math.min(t[0].y, t[1].y, t[2].y) <= to);
-    return paintFloor(affine, SIZE, VIEW_W * SIZE, VIEW_H * SIZE, { ground: to === Infinity ? ground : clipBelow(ground, to), water: lying, from, whole: !cuts.length }, surfaces, textures);
+    const below = (tris: readonly Triangle[]) => (to === Infinity ? tris : clipBelow(tris, to));
+    return paintFloor(affine, SIZE, VIEW_W * SIZE, VIEW_H * SIZE, { ground: below(ground), roofs: below(roofs), water: lying, from, whole: !cuts.length }, surfaces, textures);
 }

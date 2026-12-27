@@ -150,3 +150,18 @@ export function either(a: Heights, b: Heights): Int32Array {
     });
     return more.length ? joined(a.on, [more], more.length) : a.on;
 }
+
+/** The first's heights, and the second's where it has none, or only one below `from` that the second's isn't. */
+export function filledFrom(a: Heights, b: Heights, from: number): Heights {
+    if (!b.on.length) return a;
+    if (!a.on.length) return b;
+    const on = either(a, b);
+    const at = a.at.slice();
+    for (let k = 0; k < b.on.length; k++) {
+        const i = b.on[k] ?? 0;
+        const y = at[i] ?? 0;
+        const fill = b.at[i] ?? 0;
+        if (y !== y || (y < from && fill >= from)) at[i] = fill;
+    }
+    return { at, on };
+}

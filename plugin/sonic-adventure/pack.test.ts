@@ -234,6 +234,7 @@ describe('the README', () => {
         expect(item(/^\*\*Cart rides and Big/)).toMatch(/HUD draws none/);
         expect(item(/^\*\*The clock/)).toMatch(/a second off/);
         expect(item(/^\*\*An act without floors shows its top ground only/)).toMatch(/hidden/);
+        expect(item(/^\*\*Where paths cross on one floor/)).toMatch(/the higher hides the lower/);
         expect(item(/^\*\*A slope between two floors/)).toMatch(/part way along it/);
         expect(item(/^\*\*Ground an object places/)).toMatch(/can still show a gap/);
         expect(item(/^\*\*The painted map is the land's own ground/)).toMatch(/near-black ground stays dark/);
@@ -249,6 +250,6 @@ describe('the README', () => {
         expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Bosses in Ref/)).toMatch(/\(untested\)/);
         expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(6);
-        expect(items).toHaveLength(20);
+        expect(items).toHaveLength(21);
     });
 });

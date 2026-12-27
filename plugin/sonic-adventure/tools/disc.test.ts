@@ -26,6 +26,7 @@ import { readPvm } from '../../dreamcast/pvr.js';
 import { SA_ICON_IDS, SA_PICTURE_ICON_IDS } from '../icons.js';
 import { paintScene, sceneOf, worthDrawing } from './drawn/act.js';
 import { ACT_TEXTURES, drawnMaps } from './drawn/pictures.js';
+import { HEAD } from './drawn/painter.js';
 import { Textures } from './drawn/textures.js';
 import { EXIT_STEP_LIST } from './exits.js';
 import { buildBossPictures, buildEnemyPictures, buildUpgradePictures } from './pictures.js';
@@ -99,6 +100,8 @@ const TRIAL_STAGE_LISTS = 0x8c90ebb4;
 const TRIAL_LIST_BYTES = 8;
 const TRIAL_STAGE_BYTES = 2;
 const FIRST_BOSS_STAGE = 15;
+/* how far into the ground a thing on it may be placed */
+const PIN_SINK = 5;
 
 /** Each story's action stages, in its trial list's order. */
 function trialStageLists(mem: Memory): Map<SaStoryCharacter, number[]> {
@@ -226,7 +229,7 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
             const from = scene.cuts[map.floor - 1] ?? -Infinity;
             const allowed = new Uint8Array(W * H);
             const missed: number[] = [];
-            for (const [list, ground] of [[scene.ground, true], [scene.water, false]] as const)
+            for (const [list, ground] of [[scene.ground, true], [scene.roofs, true], [scene.water, false]] as const)
                 for (const t of list) {
                     /* a floor above this one: the outline's thin line, and nothing in the picture */
                     if (Math.min(...t.map(v => v.y)) > to) continue;
@@ -247,6 +250,38 @@ describe.runIf(FOLDER)("Sonic Adventure's own disc", () => {
         }
         /* the maps the README says keep only their outline: were nothing read, it'd be every one */
         expect(bare).toEqual(['sky-deck.6-0', 'chaos-0.15-0', 'chaos-2.16-0', 'chaos-4.17-0', 'perfect-chaos.19-0']);
+    });
+
+    it('SA-37: paints no roof over ground a pin stands on: where it is covered, things stand on both, or it is far below', { timeout: BUILD_ALL_MS }, () => {
+        const files = folderFiles(folder);
+        const covered: string[] = [];
+        let pins = 0;
+        for (const map of drawnMaps(files)) {
+            const mem = stageMemory(folder, map.stage);
+            const { ground, roofs, cuts } = sceneOf(mem, map.stage, map.act, files, new Textures(decompressPrs(files.read(map.archive))));
+            if (map.floor > cuts.length) continue;
+            const [from, to] = [cuts[map.floor - 1] ?? -Infinity, cuts[map.floor] ?? Infinity];
+            const heightsIn = (tris: readonly Triangle[], x: number, z: number) => tris.flatMap(t => heightAt(t, x, z) ?? []).filter(h => h < to);
+            const under = actPins(mem, map.stage, map.act, files).filter(({ world: [x, y, z] }) => {
+                const [painted, all] = [heightsIn(ground, x, z).filter(h => h >= from), heightsIn([...ground, ...roofs], x, z)];
+                const own = Math.max(...all.filter(h => h <= y + PIN_SINK));
+                /* another floor's pin, or one over no ground */
+                if (own < from || own === -Infinity) return false;
+                pins++;
+                const top = Math.max(...(painted.length ? painted : all));
+                return top > y + HEAD && top > own + HEADROOM;
+            });
+            if (under.length) covered.push(map.layer);
+        }
+        expect(pins).toBeGreaterThan(0);
+        /* the crossings the README's Caveats speak of (Sky Deck's first act keeps its Outline): a map that joins them has a room under a roof */
+        expect(covered).toEqual([
+            'emerald-coast.1-0', 'emerald-coast.1-1', 'windy-valley.2-0', 'windy-valley.2-1', 'windy-valley.2-2', 'twinkle-park.3-0',
+            'speed-highway.4-0', 'speed-highway.4-2', 'red-mountain.5-0', 'red-mountain.5-1', 'red-mountain.5-2', 'sky-deck.6-0',
+            'sky-deck.6-2', 'lost-world.7-0', 'lost-world.7-1', 'ice-cap.8-0', 'casinopolis.9-0-4f', 'casinopolis.9-1-1f',
+            'final-egg.10-1-4f', 'final-egg.10-2-1f', 'hot-shelter.12-1-3f', 'hot-shelter.12-2-1f', 'hot-shelter.12-2-3f', 'station-square.26-3',
+            'egg-carrier.29-1-2f', 'mystic-ruins.33-2', 'the-past.34-0',
+        ]);
     });
 
     it('SA-20: finds floors in every act listed as having them, parted where the ground stacks and not through it', { timeout: BUILD_ALL_MS }, () => {

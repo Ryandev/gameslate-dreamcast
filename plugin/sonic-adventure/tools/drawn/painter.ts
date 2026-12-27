@@ -1,7 +1,7 @@
 import { NJD_FLAG, type Triangle } from '../../../dreamcast/ninja.js';
 import type { Affine } from '../../../map/drawing.js';
 import { PER_CORNER, type Surface } from './faces.js';
-import { either, heightsOf, rows, spread, type Box, type Heights } from './raster.js';
+import { either, filledFrom, heightsOf, rows, spread, type Box, type Heights } from './raster.js';
 import { LIGHT_STEPS } from './light.js';
 import type { TextureSource } from './textures.js';
 
@@ -35,6 +35,8 @@ const LAST = LIGHT_STEPS - 1;
 export interface Floor {
     /** its ground and what's below it */
     readonly ground: readonly Triangle[];
+    /** roofs over it, painted only where this floor has no ground */
+    readonly roofs: readonly Triangle[];
     readonly water: readonly Triangle[];
     /** ground lower than this is another floor's */
     readonly from: number;
@@ -266,8 +268,8 @@ export function paintFloor(a: Affine, k: number, w: number, h: number, floor: Fl
     const X = (x: number): number => (a.scale * x + a.tx) * k;
     const Y = (z: number): number => (a.scale * z + a.ty) * k;
     const reach = reachOf(a, k, w);
-    const box = boxOf([floor.ground, floor.water], X, Y, w, h, reach + 2);
-    const ground = heightsOf(floor.ground, X, Y, box);
+    const box = boxOf([floor.ground, floor.roofs, floor.water], X, Y, w, h, reach + 2);
+    const ground = filledFrom(heightsOf(floor.ground, X, Y, box), heightsOf(floor.roofs, X, Y, box), floor.from);
     const sea = heightsOf(floor.water, X, Y, box);
     const near = spread(ground, box.w, reach);
     const live = either(near, sea);
