@@ -130,24 +130,18 @@ function listFiles(read: (lba: number, count: number) => Uint8Array): Map<string
     return files;
 }
 
-/** The `.gdi`s among the inputs, each with the track files it names; a `.gdi` whose tracks
- * aren't all there is left out. */
-export function gdiInputs(inputs: readonly InputFile[]): Array<{ gdi: InputFile; tracks: OpenTrack[] }> {
-    const found: Array<{ gdi: InputFile; tracks: OpenTrack[] }> = [];
-    for (const gdi of inputs) {
-        if (isCoreInput(gdi.name) || !/\.gdi$/i.test(gdi.name)) continue;
-        const head = Math.min(gdi.size, GDI_MAX_BYTES);
-        const parsed = parseGdi(latin1(gdi.read(0, head), 0, head));
-        if (!parsed) continue;
-        const folder = folderOf(gdi.name).toLowerCase();
-        const tracks = parsed.map(track => ({
-            track,
-            input: inputs.find(f => folderOf(f.name).toLowerCase() === folder && baseName(f.name).toLowerCase() === track.file.toLowerCase()),
-        }));
-        const open = tracks.filter((t): t is OpenTrack => t.input !== undefined);
-        if (open.length === tracks.length) found.push({ gdi, tracks: open });
-    }
-    return found;
+/** The track files a `.gdi` names, or undefined when it isn't one or they aren't all there. Throws
+ * on one that can't be read. */
+function tracksOf(gdi: InputFile, inputs: readonly InputFile[]): OpenTrack[] | undefined {
+    const head = Math.min(gdi.size, GDI_MAX_BYTES);
+    const parsed = parseGdi(latin1(gdi.read(0, head), 0, head));
+    if (!parsed) return undefined;
+    const folder = folderOf(gdi.name).toLowerCase();
+    const open = parsed.flatMap((track): OpenTrack[] => {
+        const input = inputs.find(f => folderOf(f.name).toLowerCase() === folder && baseName(f.name).toLowerCase() === track.file.toLowerCase());
+        return input ? [{ track, input }] : [];
+    });
+    return open.length === parsed.length ? open : undefined;
 }
 
 /** IP.BIN's product number and version (`MK-51000`, `V1.005`), or null when the first sector of
@@ -177,12 +171,25 @@ export function openDisc(tracks: readonly OpenTrack[]): Disc {
     };
 }
 
-/** The disc among the inputs whose IP.BIN names this product and version, or undefined. */
-export function findDisc(inputs: readonly InputFile[], product: string, version: string): Disc | undefined {
-    for (const { tracks } of gdiInputs(inputs)) {
-        const read = sectorReader(tracks);
-        const ip = readIpBin(read(HIGH_DENSITY_LBA, 1));
-        if (ip?.product === product && ip.version === version) return openDisc(tracks);
+export type DiscSearch =
+    | { readonly kind: 'found'; readonly disc: Disc }
+    /** `unread`: each `.gdi` that couldn't be read, by its name, and why */
+    | { readonly kind: 'missing'; readonly unread: readonly string[] };
+
+/** The disc among the inputs whose IP.BIN names this product and version. */
+export function findDisc(inputs: readonly InputFile[], product: string, version: string): DiscSearch {
+    const unread: string[] = [];
+    for (const gdi of inputs) {
+        if (isCoreInput(gdi.name) || !/\.gdi$/i.test(gdi.name)) continue;
+        try {
+            const tracks = tracksOf(gdi, inputs);
+            const ip = tracks && readIpBin(sectorReader(tracks)(HIGH_DENSITY_LBA, 1));
+            if (tracks && ip?.product === product && ip.version === version) return { kind: 'found', disc: openDisc(tracks) };
+        } catch (e) {
+            /* a folder of discs holds other games', and one that can't be read mustn't stop this
+             * one's build: it is passed over, and its reason told when this one isn't found */
+            unread.push(`${gdi.name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
     }
-    return undefined;
+    return { kind: 'missing', unread };
 }

@@ -64,6 +64,7 @@ describe('plugin manifest', () => {
             ['in a folder of its own', '/Sonic Adventure/disc.gdi', true],
             ['its track beside it', '/Sonic Adventure/track03.bin', true],
             ['in a folder named another plain way', '/sonic_adventure/track03.bin', true],
+            ['in a folder named for its release', '/Sonic Adventure (USA)/disc.gdi', true],
             ["straight in the console's folder", '/disc.gdi', true],
             ['two folders down', '/discs/sonic/disc.gdi', false],
             ['another kind of file', '/Sonic Adventure/save.vmu', false],

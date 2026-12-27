@@ -40,8 +40,8 @@ export const UPGRADES_ASSET = 'upgrade-pictures';
 export const ENEMY_PICTURES_ASSET = 'enemy-pictures';
 export const BOSS_PICTURES_ASSET = 'boss-pictures';
 
-const noDisc = (inputs: readonly InputFile[]): string =>
-    `no Sonic Adventure US disc (${SA_PRODUCT} ${SA_VERSION}) as a .gdi with its tracks among ${inputs.length} files`;
+const noDisc = (inputs: readonly InputFile[], unread: readonly string[]): string =>
+    `no Sonic Adventure US disc (${SA_PRODUCT} ${SA_VERSION}) as a .gdi with its tracks among ${inputs.length} files${unread.length ? `; couldn't read ${unread.join('; ')}` : ''}`;
 
 /** Each place with land, by its location id, and the stages that are it. */
 export function mapPlaces(): Array<{ place: SaPlace; stages: number[] }> {
@@ -159,24 +159,26 @@ function memoriesOf(disc: Disc): { bootMem: () => Memory; memOf: (stage: number)
 /** One run's extractor: the disc found and each module unpacked once for all its maps (a
  * sandbox reads a file at most three times its size). */
 export function saExtractor(): AssetExtractor {
-    let found: { inputs: readonly InputFile[]; disc: (ReturnType<typeof memoriesOf> & { draw: ReturnType<typeof drawer> }) | undefined } | undefined;
-    const memoriesFor = (inputs: readonly InputFile[]) => {
+    type Found = { kind: 'found'; disc: ReturnType<typeof memoriesOf> & { draw: ReturnType<typeof drawer> } } | { kind: 'missing'; why: string };
+    let last: { inputs: readonly InputFile[]; found: Found } | undefined;
+    const memoriesFor = (inputs: readonly InputFile[]): Found => {
         /* the sandbox lists the same files anew for each asset */
-        if (found?.inputs.length !== inputs.length || !inputs.every((f, i) => f === found?.inputs[i])) {
-            const disc = findDisc(inputs, SA_PRODUCT, SA_VERSION);
-            found = { inputs, disc: disc ? { ...memoriesOf(disc), draw: drawer() } : undefined };
+        if (last?.inputs.length !== inputs.length || !inputs.every((f, i) => f === last?.inputs[i])) {
+            const search = findDisc(inputs, SA_PRODUCT, SA_VERSION);
+            last = { inputs, found: search.kind === 'found' ? { kind: 'found', disc: { ...memoriesOf(search.disc), draw: drawer() } } : { kind: 'missing', why: noDisc(inputs, search.unread) } };
         }
-        return found.disc;
+        return last.found;
     };
     return {
         listAssets(inputs: readonly InputFile[]): AssetList {
-            if (!memoriesFor(inputs)) return { assets: [], notes: [noDisc(inputs)] };
+            const found = memoriesFor(inputs);
+            if (found.kind === 'missing') return { assets: [], notes: [found.why] };
             return {
                 /* each map names its place, so the core builds the player's own first (its MAP-51) */
                 assets: [
                     ...mapPlaces().map(({ place }) => ({ id: `${MAP}${place.id}`, label: `Map: ${place.name}`, locations: [place.id] })),
                     /* after every outline, but for the player's own place's */
-                    ...drawnMaps(memoriesFor(inputs)?.files).map(({ id, label, place }) => ({ id, label, locations: [place] })),
+                    ...drawnMaps(found.disc.files).map(({ id, label, place }) => ({ id, label, locations: [place] })),
                     { id: ENEMIES_ASSET, label: 'Ref: Enemies' },
                     { id: TARGETS_ASSET, label: 'Missions: A target times' },
                     { id: ICONS_ASSET, label: "Icons: the HUD's ring and heads" },
@@ -188,8 +190,9 @@ export function saExtractor(): AssetExtractor {
             };
         },
         buildAsset(id: string, inputs: readonly InputFile[]): AssetOutput[] {
-            const disc = memoriesFor(inputs);
-            if (!disc) throw new Error(noDisc(inputs));
+            const found = memoriesFor(inputs);
+            if (found.kind === 'missing') throw new Error(found.why);
+            const { disc } = found;
             if (id === ENEMIES_ASSET) {
                 const notes = enemyNotes(enemyStages(disc.memOf, disc.files, SA_LAND_ACTS));
                 return [{ kind: 'notes', id: ENEMIES_ASSET, json: JSON.stringify(notes) }];

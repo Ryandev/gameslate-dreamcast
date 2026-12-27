@@ -158,8 +158,8 @@ are available too" (2026-12-20):
   player's disc. A stage is offered once the player is in it or any story has cleared it, and the list
   opens on the stage they're in. Bosses have their own section (SA-30), so no chip. _(2026-12-25)_
 - **SA-35** The cog's build finds the disc by itself where a `.gdi` is normally kept: with its tracks in a folder
-  of its own (`Sonic Adventure`, or any plain name the core's FILES-24 takes) inside the console's folder, or
-  straight in that. It asks for `.gdi`, `.bin` and `.raw` files only, and what the player says yes to lists each
+  of its own (`Sonic Adventure`, `Sonic Adventure (USA)`, or any name the core's FILES-27 takes) inside the console's folder, or
+  straight in that. Another disc there that can't be read never stops the build; with no Sonic disc found, the build says which couldn't be read and why. It asks for `.gdi`, `.bin` and `.raw` files only, and what the player says yes to lists each
   folder. _(2026-12-25, a build on the maintainer's PC found one stray file and no disc)_
 - **SA-36** Every map has a picture, the app's Render, which the Map opens on: its ground from straight above in the game's own textures,
   painted by the cog's build from the player's disc and never committed. It is the Outline's own layer in the Outline's

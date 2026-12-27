@@ -58,6 +58,12 @@ describe('saExtractor', () => {
         expect(() => saExtractor().buildAsset('map.emerald-coast', other)).toThrow(/no Sonic Adventure US disc/);
     });
 
+    it('SA-35: says why a damaged Sonic disc is no use, in the list and the build', () => {
+        const damaged = fakeDisc({ files: fakeSaFiles(new Map()) }).map(f => (f.name === 'track03.bin' ? { ...f, size: 17 * 2352 } : f));
+        expect(saExtractor().listAssets(damaged, 'folder')).toEqual({ assets: [], notes: [expect.stringMatching(/no Sonic Adventure US disc.*couldn't read disc.gdi: sector \d+ is past the end of track03.bin/)] });
+        expect(() => saExtractor().buildAsset('map.emerald-coast', damaged)).toThrow(/couldn't read disc.gdi/);
+    });
+
     it("SA-05: draws an action stage's acts as layers, each on the act's own room", () => {
         const { location, floorplans } = build('map.emerald-coast', new Map([[1, [[floor(0)], [floor(1000, 50)], [floor(-500)]]]]));
         expect(location?.name).toBe('Emerald Coast');
