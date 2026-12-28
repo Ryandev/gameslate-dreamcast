@@ -236,10 +236,11 @@ step (the A step with its target time once the cog's build has run), or how many
 | Characters | Inventory's Characters: each character with the HUD's face for them, held once playable | read live; pictures built locally |
 | Upgrades | Inventory's Upgrades: each upgrade's picture, held once taken; the Emblems counter's picture is the emblem | read live; pictures built locally |
 | Stories | Missions, Stories: each character's story, open once they're playable, its stages in the order the story plays them, ticked as cleared (the bosses left out), done when it ends; The last story once all six have ended | read live |
+| Next | Missions' Next step: where the story being played sends the player, with how to get there in our own words, from the game's own record of how far each story has been told; the other stories' steps stay out of it, and a finished story says what is left | read live, matched to shared saves; walked by no run (Caveats) |
 | Stage emblems | Missions, each character's emblems: a mission per action stage, in the order the game's Emblem Results page lists them, its C, B and A emblems as steps, each with what it asks | read live |
 | A target times | Missions, each character's emblems: the stage mission's A step gives the A emblem's time ("A: Clear it in under m:ss."; E-102's the time to have left) for Sonic, Knuckles, Amy and E-102, once the cog's build has read it from the disc | built locally |
 | Enemies | Ref, Enemies: each enemy the stages place, its picture, its card's Where (the places it turns up) and Tip, with a chip for each action stage the player has reached; named at the Everything spoiler level (the game keeps no record of enemies met) | built locally |
-| Bosses | Ref, Bosses: each boss's picture, Where (the place, and whose story fights it) and a tip; named once the save records it beaten in any story that has it (its stage's clear flag; Gamma's three brothers by their action stage's), else only at the Everything spoiler level | flags read live, untested; pictures built locally |
+| Bosses | Ref, Bosses: each boss's picture, Where (the place, and whose story fights it) and a tip; named once the save records it beaten in any story that has it (its stage's clear flag; Gamma's three brothers by their action stage's), else only at the Everything spoiler level | flags read live; pictures built locally |
 | Manual | Ref: Backstory, People and How to Play (each character's moves with the buttons, rings and lives, item boxes, the fields and stages, upgrades, emblems, the mini-games, the Chao, saving), shown from the start | in the pack |
 | The Story So Far | Ref: each character's story in parts, in the order it plays; a part opens once the character is playable and its story has cleared the stages up to it (the same flags as Missions' Stories), "?" until then at the middle spoiler level | read live |
 | Chat chips | Chat: "Next emblem here?" in play, and "What does <character> need here?" for the one played | read live |
@@ -271,8 +272,10 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **Can be wrong:** the boss's dot is the point the game places its model at, and some motions carry the
   model away from it: the Egg Walker's dot waits while it takes a stride (about 40 units), then hops
   after it, and the Egg Hornet's stays put while it loops round (about 2 seconds).
-- **Bosses in Ref (untested):** a boss should be named once the save records it beaten. The flags are the
-  decomp's, the same kind as the stages', but no save past a boss has been read yet.
+- **Bosses in Ref:** a boss is named once the save records it beaten. In the shared saves the bosses named
+  are the ones each story has passed; the fight itself hasn't been watched.
+- **Next's directions (untested):** which step is Next was checked against 28 shared saves and the game's
+  scripts, and in ten of the saves' stories loaded on the PC; no run has walked the way a step gives.
 - **The clock** can read a second off for one poll.
 - **An act without floors shows its top ground only** on a device that can't shade the map by
   height: a path under another (a loop, a tunnel) is hidden by the one above it. Shaded, the one
@@ -304,10 +307,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   outcome, an ending, the visions or the last story; in the menus and the demos no part shows,
   as no save is read there.
 - **Item boxes** stay on the map after they're opened: the game keeps no record of them.
-- **The last story (untested):** in Station Square and Mystic Ruins the map's pins come from the
-  last story's own set files while the game says the last story is playing (`last_story`, the
-  flag the game's loader reads); the read is the decomp's, but no screen of the last story has
-  been read with it.
+- **The last story:** in Station Square and Mystic Ruins the map's pins come from the last story's own
+  set files while the game says the last story is playing (`last_story`). That read held on a shared
+  save's last story in Station Square; Mystic Ruins hasn't been seen in it.
 
 ## Limitations
 
@@ -354,7 +356,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   loads the menus' module in `GAME_MODE_MENU` before their card screen (the title) is set, and
   the pack doesn't read `menu_entrance`, which says the menus will open at it; the last
   story's pins in Station Square and Mystic Ruins, which follow `last_story` (a misread would
-  show another story's pins there; no dump of the last story has been read yet); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
+  show another story's pins there); Sand Hill in the story shows the score, not the clock, when the Trial menu's last
   pick was Mini Game (the HUD's rule in the decomp, `hud.c`'s `hud_draw_timer`; no run has been
   to the story's Sand Hill yet); the HUD's hundredths come from its frame count (frames × 1000 / 60 ms); a cart ride
   (Twinkle Park, Twinkle Circuit) shows the time and lives though the HUD draws neither there,
@@ -366,6 +368,23 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 
 ## Verification
 
+- **Shared saves through every story (2026-12-28, `MK-51000.V1.005`).** 28 memory card files named
+  `SONICADV_INT` from the public collection at <https://bucanero.github.io/dreamcast-saves/sonic/>, kept in
+  the scratchpad, never committed:
+  - Offline: each file's own checksum held. Each story's record (`struct story_record`) was read from
+    every file, and each open story's Next read beside the place its record was saved at: every one leads on from there. Missions' story steps
+    were ticked in order, none skipped. No story marked ended gave a step of its own.
+  - On the PC, ten of their stories loaded by a boot recipe (`verify/sonic-adventure-story-*.steps`), a RAM dump and
+    screenshots each: `v39183` File 2 as Knuckles (16 emblems, 80%) and Sonic (85%); `00001723` File 2 as Tails (24, 85%)
+    and E-102 (30%); `00002972` File 1 as Amy (46, 80%); `00000233` File 1 as Tails (37, 70%) and Big;
+    `00001313` File 1 as Super Sonic (130, the last story); `v26844` File 2 as Amy (31, 0%); `00003033`
+    File 1 as Sonic, every story finished (60). In each the place, the character and the emblem count matched the
+    file page and the screen, and Next fitted what the story's summary or scene said, where one showed. `last_story` read 1 in the last story and 0 in the other nine.
+  - The addresses: `story_records` (0x8C799B20) and `player_record` (0x8C754BF0), from the decomp's US
+    symbols; `player_record` pointed at the played character's record in all ten dumps.
+  - Bosses in Ref: in each dump the bosses named were those the stories had passed (Egg Viper held back in
+    `v39183`, whose Sonic stands just before Final Egg; Chaos 2 only where Knuckles had met it).
+  - The app's pages were looked at from five of these states, and from the menus, on a phone and an iPad.
 - **Attract demos on the gaming PC (2026-12-14, `MK-51000.V1.005`), `verification: attract_only`.**
   `gs-game headless "Sonic Adventure"`, no input, 75 snapshots 3 to 5 s apart over 5.5 minutes
   (`~/.cache/gameslate-dev/runs/dc-attract-1` on the PC: each a 16 MiB RAM dump read through
@@ -484,7 +503,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     Sky Chase's acts and Sand Hill where the decomp's story tables (`progress/story.c`, whose
     sections run in the story's order) put them for Sonic and Tails; that placement is the
     decomp's, not checked on the disc. Tails' Emerald Coast and Red Mountain flags aren't steps:
-    his story never plays either stage.
+    his story only passes through them for a scene, which sets the flag.
   - The enemies (2026-12-20, offline): each act's set files and object lists read from the
     disc's copies in the scratchpad, every enemy in the table found placed, each by the step
     the decomp's US symbols name (`tools/disc.test.ts`, SA-09).
@@ -500,7 +519,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Mystic Ruins' areas) differ from Sonic's in what they place, but not in the
   emblems, upgrades and item boxes the map pins (read once in the scratchpad);
   `tools/disc.test.ts` holds that each pin the last story shows is one its own file places
-  (SA-07). No dump of the last story has been read (Caveats).
+  (SA-07).
 - **Bosses and placed ground (2026-12-24, offline).** Every boss's picture was drawn from the US disc's
   files and looked at beside its name; the clear flags were checked against the decomp, not a save. The
   maps of Lost World, Casinopolis, Station Square, the Egg Carrier and Mystic Ruins were built before and

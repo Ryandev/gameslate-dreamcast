@@ -33,6 +33,9 @@ export const SA_EVIDENCE_GROUPS = [
     /* life_gauge_health and life_gauge_units, while the gauge's task runs: the boss's health bar
      * (untested on screen: README Caveats) */
     'boss-health',
+    /* story_records and player_record: how far each story has been told, and which is being
+     * played, which Missions' Next goes by */
+    'story',
 ] as const;
 
 export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
@@ -41,10 +44,9 @@ export type SaEvidenceGroup = (typeof SA_EVIDENCE_GROUPS)[number];
  * save's runs of 2026-12-15 (lives, score), the map's runs of 2026-12-20 (position), the shared
  * saves' Emblem Results of 2026-12-20 (emblems; events, the stories cleared matching their
  * emblems). The upgrades among the events ship untested (decided 2026-12-16: an unambiguous
- * source, marked in the README's Caveats), and so does the last story (the same decision: a
- * symbol the decomp names and the code that sets it; it read 0 in all seven RAM dumps kept from the
- * runs, in the menus and a trial, both saves, where the game holds it clear) and a boss's health (the same:
- * symbols the decomp names and the code that draws the bar from them) */
+ * source, marked in the README's Caveats), and so does a boss's health (the same:
+ * symbols the decomp names and the code that draws the bar from them); the shared saves' stories
+ * loaded on 2026-12-28 (story, each file's where the game loaded it; last-story, 1 in the last story and 0 in the nine others) */
 export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>([
     'character',
     'rings',
@@ -56,6 +58,7 @@ export const SA_TRACKED: ReadonlySet<SaEvidenceGroup> = new Set<SaEvidenceGroup>
     'events',
     'last-story',
     'boss-health',
+    'story',
 ]);
 
 /** Every group on: for decoder tests, and for the evidence runs that will lift them. */

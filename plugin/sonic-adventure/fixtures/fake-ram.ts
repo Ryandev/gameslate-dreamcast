@@ -2,6 +2,7 @@ import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { SA_ADVERTISE as A, SA_HUD as H, SA_LIFE_GAUGE, SA_SAVE, SA_SYMBOLS as S, SA_TASK, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
+import { SA_STORY_RECORD } from '../story.js';
 
 /* Hand-made RAM for tests: the globals the pack reads, set as a test says, no game data. */
 
@@ -50,6 +51,11 @@ export interface FakeSaRam {
     lastScreen?: number;
     /** the tasks of each level, first to last */
     tasks?: Readonly<Record<number, readonly FakeTask[]>>;
+    /** each story's record by its number (story_records' index): its section and seq */
+    stories?: Readonly<Record<number, readonly [section: number, seq: number]>>;
+    /** player_record as the game holds it: a story's number, or a pointer; null (0) unless said */
+    playedStory?: number;
+    playedPointer?: number;
     /** life_gauge_health and life_gauge_units; 2 and 9 unless said, as an earlier fight left them */
     bossHealth?: number;
     bossUnits?: number;
@@ -112,6 +118,13 @@ export function fakeSaRam(values: FakeSaRam = {}): Uint8Array {
     view.setInt32(at(MENUS_WORK + A.last_screen), values.lastScreen ?? SCREEN_CARD, true);
     view.setFloat32(at(S.life_gauge + SA_LIFE_GAUGE.health), values.bossHealth ?? 2, true);
     view.setInt8(at(S.life_gauge + SA_LIFE_GAUGE.units), values.bossUnits ?? 9);
+    for (const [n, [section, seq]] of Object.entries(values.stories ?? {})) {
+        const record = at(S.story_records + Number(n) * SA_STORY_RECORD.bytes);
+        view.setInt16(record + SA_STORY_RECORD.section, section, true);
+        view.setInt16(record + SA_STORY_RECORD.seq, seq, true);
+    }
+    const played = values.playedStory === undefined ? 0 : S.story_records + values.playedStory * SA_STORY_RECORD.bytes;
+    view.setUint32(at(S.player_record), values.playedPointer ?? played, true);
     let task = TASKS;
     const chain = (tasks: readonly FakeTask[]): number => {
         const places = tasks.map(() => (task += SA_TASK.bytes));

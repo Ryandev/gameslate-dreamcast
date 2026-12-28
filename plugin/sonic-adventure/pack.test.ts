@@ -245,11 +245,12 @@ describe('the README', () => {
         expect(item(/^\*\*Stories and emblems, confirmed on screen/)).toMatch(/percentage isn't shown/);
         expect(item(/^\*\*The Story So Far stops short/)).toMatch(/no part shows/);
         expect(item(/^\*\*Item boxes/)).toMatch(/stay on the map/);
-        expect(item(/^\*\*The last story/)).toMatch(/\(untested\)/);
+        expect(item(/^\*\*The last story/)).toMatch(/Mystic Ruins hasn't been seen/);
+        expect(item(/^\*\*Next's directions/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*Boss health/)).toMatch(/\(untested\)/);
         expect(item(/^\*\*The newer pins/)).toMatch(/\(untested\)/);
-        expect(item(/^\*\*Bosses in Ref/)).toMatch(/\(untested\)/);
-        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(6);
-        expect(items).toHaveLength(21);
+        expect(item(/^\*\*Bosses in Ref/)).toMatch(/hasn't been watched/);
+        expect(items.filter(i => /\(untested\)/.test(i))).toHaveLength(5);
+        expect(items).toHaveLength(22);
     });
 });

@@ -47,6 +47,12 @@ export const SA_SYMBOLS = {
     /* Uint8 event_flags[FLAG_COUNT] (src/progress/progress.h, FLAG_COUNT 512): a byte a flag,
      * which event_flag_check reads as != 0 */
     event_flags: 0x8c799920,
+    /* struct story_record *player_record (src/progress/progress.c): the record in story_records of
+     * the story being played, null while none is (story_clear) */
+    player_record: 0x8c754bf0,
+    /* struct story_record story_records[8] (src/progress/progress.h), story.ts's layout: how far
+     * each story has been told, by its character's number, the last story as Tikal's */
+    story_records: 0x8c799b20,
     /* struct task *task_levels[TASK_LEVELS] (src/system/task.c): the first task of each level */
     task_levels: 0x8c79f04c,
     /* the life gauge's block (src/hud/life_gauge.c), one read: life_gauge_health (Float), the

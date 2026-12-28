@@ -6,12 +6,15 @@ import { SA_ALL_GROUPS } from './evidence.js';
 import { fakeSaMemory, fakeSaRam, MENUS_TASK, MENUS_WORK, PLAYER_TASK, TASK_WORKS, TASKS, type FakeSaRam } from './fixtures/fake-ram.js';
 import { ramAddress, readSaRaw, SA_CHARACTERS, saPhase, saSource, saState, saTimeMs } from './source.js';
 import { saRoomId } from './rooms.js';
+import { SA_STORIES, toldCounter } from './story.js';
 
 const raw = (values: FakeSaRam) => {
     const read = readSaRaw(fakeSaMemory(fakeSaRam(values)));
     if (!read) throw new Error('no read');
     return read;
 };
+/** Every story at its start, none being played, as the fake RAM's zeros say (story.test.ts). */
+const UNTOLD = Object.fromEntries(SA_STORIES.map(s => [toldCounter(s), 0]));
 const stateOf = (values: FakeSaRam) => saState(raw(values), 1, SA_ALL_GROUPS);
 
 describe('saPhase', () => {
@@ -123,7 +126,7 @@ describe('saState', () => {
             variant: 'tails',
         });
         /* an action stage's HUD draws no score: the game keeps it for the results alone */
-        expect(state.counters).toEqual({ act: 2, rings: 42, 'lives-tails': 5, time: 62_500, emblems: 0 });
+        expect(state.counters).toEqual({ act: 2, rings: 42, 'lives-tails': 5, time: 62_500, emblems: 0, ...UNTOLD });
     });
 
     /* hud.c's hud_draw_timer: a board run (board.c's board_active) draws the score in the clock's
@@ -314,7 +317,7 @@ describe('saState', () => {
         expect(state.locationId).toBe(`stage-${stage}`);
         expect(state.variant).toBe('tails');
         /* no act or clock: a stage with no stage has no known kind */
-        expect(state.counters).toEqual({ rings: 7, 'lives-tails': 4, emblems: 0 });
+        expect(state.counters).toEqual({ rings: 7, 'lives-tails': 4, emblems: 0, ...UNTOLD });
     });
 
     it('SA-04: shows a character that is none by its number, keeping the rest of the state', () => {

@@ -18,6 +18,7 @@ import {
 import { bossInStage, bossName } from './bosses.js';
 import { EMBLEM_SET, EVENT_SET, SA_LAST_STORY_FLAG } from './pins.js';
 import { SA_ITEM_FLAGS } from './progress.js';
+import { SA_STORY_RECORD, storyCounters, storyOfRecord, type SaStoryId } from './story.js';
 import { SA_TRACKED, type SaEvidenceGroup } from './evidence.js';
 import { SA_MENUS, SA_STAGES, stagePlaceId } from './places.js';
 import { hasLand, saRoomId } from './rooms.js';
@@ -79,6 +80,10 @@ export interface SaRaw {
     readonly emblems: Bytes;
     /** event_flags, a byte a flag */
     readonly events: Bytes;
+    /** story_records, whole: how far each story has been told (story.ts) */
+    readonly storyRecords: Bytes;
+    /** the story whose record player_record points at, or null while none is being told */
+    readonly story: SaStoryId | null;
     /** the menus' screen on show (menuScreenShown), read only in GAME_MODE_MENU_RUN, else null */
     readonly menuScreen: number | null;
     /** the life gauge's block (SA_LIFE_GAUGE) while its task runs, or null: it keeps the last
@@ -159,6 +164,13 @@ function readSaveEmblems(memory: GameMemory): Bytes | undefined {
     return memory.read(BigInt(S.saves + slot * SA_SAVE.bytes + SA_SAVE.emblems), SA_SAVE.emblem_bytes) ?? undefined;
 }
 
+/** The story being told, by the record player_record points at; null for none. */
+function readStory(memory: GameMemory): SaStoryId | null | undefined {
+    const pointer = memory.read(BigInt(S.player_record), 4)?.readUInt32LE(0);
+    if (pointer === undefined) return undefined;
+    return pointer === 0 ? null : storyOfRecord(ramAddress(pointer, 'player_record') - S.story_records);
+}
+
 /* more tasks than a level holds in play (tens): a chain this long is one read as it changed */
 const MOST_TASKS = 512;
 const samePlace = (a: number, b: number): boolean => (a & PHYSICAL) === (b & PHYSICAL);
@@ -229,6 +241,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         const player = readPlayerWork(memory);
         const emblems = readSaveEmblems(memory);
         const events = memory.read(BigInt(S.event_flags), SA_EVENT_FLAG_COUNT);
+        const storyRecords = memory.read(BigInt(S.story_records), SA_STORY_RECORD.bytes * SA_STORY_RECORD.count);
+        const story = readStory(memory);
         if (!mode) return null;
         const gameMode = mode.readInt32LE(0);
         const menuScreen = readMenuScreen(memory, gameMode);
@@ -236,7 +250,7 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
         if (lifeGauge === undefined) return null;
         const boss = stage && lifeGauge ? readBoss(memory, stage.readInt16LE(0)) : null;
         if (boss === undefined) return null;
-        if (!demo || !last || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || menuScreen === undefined)
+        if (!demo || !last || !stage || !character || !trial || !hud || player === undefined || !emblems || !events || !storyRecords || story === undefined || menuScreen === undefined)
             return null;
         const demoWord = demo.readUInt32LE(0);
         if (demoWord > 1) throw new Error(`sonic-adventure: demo_playing ${demoWord} isn't a Bool`);
@@ -257,6 +271,8 @@ export function readSaRaw(memory: GameMemory): SaRaw | null {
             player,
             emblems,
             events,
+            storyRecords,
+            story,
             menuScreen,
             lifeGauge,
             boss,
@@ -465,6 +481,11 @@ function emblemCount(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<
     return { emblems: count };
 }
 
+/** How far each story has been told, for Missions' Next (walkthrough.ts). */
+function storyPlaces(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Record<string, number> {
+    return tracked.has('story') ? storyCounters(raw.storyRecords, raw.story) : {};
+}
+
 /** The characters playable and the upgrades taken, as Inventory's items (progress.ts). */
 function saInventory(raw: SaRaw, tracked: ReadonlySet<SaEvidenceGroup>): Pick<GameState, 'inventory'> {
     if (!tracked.has('events')) return {};
@@ -502,7 +523,7 @@ export function saState(
         locationId: stagePlaceId(raw.stage),
         ...(variant !== undefined ? { variant } : {}),
         position: tracked.has('position') ? saPosition(raw) : null,
-        counters: { ...counters, ...bossCounters(raw, tracked), ...emblemCount(raw, tracked) },
+        counters: { ...counters, ...bossCounters(raw, tracked), ...emblemCount(raw, tracked), ...storyPlaces(raw, tracked) },
         ...bossOnMap(raw, tracked),
         ...saFlagSets(raw, tracked),
         ...saInventory(raw, tracked),

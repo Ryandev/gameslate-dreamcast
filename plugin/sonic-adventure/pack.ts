@@ -7,6 +7,8 @@ import { getPlaceName } from './places.js';
 import { characterItemId, SA_STORY_CHARACTERS, upgradeItemId } from './progress.js';
 import { SA_UPGRADES } from './pins.js';
 import { CHARACTER_NAMES, livesCounterId, SA_CHARACTERS, SA_GAME_ID } from './source.js';
+import { playedCounter, SA_STORIES, toldCounter } from './story.js';
+import { SA_WALKTHROUGH } from './walkthrough.js';
 import { headIconId, SA_EMBLEM_ICON, SA_RING_ICON, upgradeIconId } from './icons.js';
 import { SA_MANUAL } from './manual.js';
 
@@ -45,6 +47,8 @@ const catalogue: Catalogue = {
         { id: 'character', label: 'Character' },
         /* the save's emblems, every bit as the game counts them */
         { id: 'emblems', label: 'Emblems', max: EMBLEM_TOTAL, icon: SA_EMBLEM_ICON },
+        /* how far each story has been told, for Next (story.ts): no panel lists them */
+        ...SA_STORIES.flatMap(s => [toldCounter(s), playedCounter(s)]).map(id => ({ id, label: 'Story' })),
     ],
     variants: SA_CHARACTERS.map(id => ({ id, label: CHARACTER_NAMES[id] })),
     flagSets: [EMBLEM_SET, EVENT_SET],
@@ -63,6 +67,7 @@ const catalogue: Catalogue = {
     ],
     missions: SA_MISSIONS,
     missionSections: SA_MISSION_SECTIONS,
+    walkthrough: SA_WALKTHROUGH,
     collectibles: [{ id: 'emblems', title: 'Emblems', noun: 'Emblem', counter: 'emblems', entries: emblemEntries() }],
     /* the manual: backstory, the story so far, people, how to play (manual.ts; manual.test.ts holds it) */
     reference: SA_MANUAL,

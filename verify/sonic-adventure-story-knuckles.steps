@@ -1,0 +1,30 @@
+# Sonic Adventure (MK-51000 V1.005), headless, v39183 on VMU A1: power-on to File 2, Knuckles, into his story
+wait 25s
+Start
+wait 4s
+Start
+wait 4s
+Start
+wait 4s
+A
+wait 4s
+Down
+wait 1s
+shot file
+A
+wait 3s
+A
+wait 5s
+A
+wait 4s
+Right
+wait 2s
+Right
+wait 2s
+shot story
+A
+wait 3s
+A
+wait 14s
+shot loaded
+wait 6s

@@ -43,7 +43,7 @@ describe('storyStages', () => {
         expect(storyStages('big')).toEqual([3, 8, 1, 12]);
     });
 
-    it("SA-12: holds every stage a story records cleared but its bosses, and Tails' Emerald Coast and Red Mountain, which his story never plays", () => {
+    it("SA-12: holds every stage a story records cleared but its bosses, and Tails' Emerald Coast and Red Mountain, which his story only passes through", () => {
         const BOSSES = { first: 15, last: 25 };
         const left: Record<string, number[]> = { tails: [1, 5] };
         for (const c of SA_STORY_CHARACTERS) {

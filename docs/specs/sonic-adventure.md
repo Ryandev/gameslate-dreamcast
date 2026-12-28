@@ -173,3 +173,12 @@ are available too" (2026-12-20):
 - **SA-38** A picture is lit as the game lights the act, a field by day; a floor dark on the whole is
   raised and bright spots are held back, so pins read on it. Where the game's land draws nothing, or only black, the
   ground is a plain colour, never a hole. _(2026-12-25)_
+- **SA-39** Missions' Next follows the story being played: at every section and step the game's own record of a
+  story can stand at, Next is the place its scripts wait for the player, in our own words. A step ends where that
+  record, or the event flag the story waits for, says it is done, never on standing near a place. The records come
+  from the game's memory; a read that fails gives no sample. _(2026-12-28)_
+- **SA-40** Only the story being played gives Next. A finished one says to finish the others, then points to the
+  last story, and with that told nothing is left. The last story played again is followed again. In the menus and
+  a demo nothing is read, so no step counts as done or left. _(2026-12-28)_
+- **SA-41** No step's title names a person, a boss or a turn of the story; a step in the past links to no place. An area a
+  step names is the Map's own number for it. _(2026-12-28)_

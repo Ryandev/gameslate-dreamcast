@@ -183,8 +183,9 @@ const STORY_ONLY_STAGES: Readonly<Record<SaStoryCharacter, ReadonlyArray<readonl
 /** A story's stages, bosses aside, in the order the story plays them: its action stages in the
  * Emblem Results page's order (which the trial menu's lists share, tools/disc.test.ts), and the
  * stages with no emblems of its character's where the story plays them. Tails' Emerald Coast and
- * Red Mountain flags (progress.h) are left out: his story never plays either stage (neither his
- * story table nor his trial list holds them), so nothing sets them. */
+ * Red Mountain flags (progress.h) are left out: his story only passes through an act of each for a
+ * scene (script_tails_opening.c, script_tails_shooting2.c), which sets the flag, and neither is in
+ * his trial list. */
 export function storyStages(c: SaStoryCharacter): number[] {
     const stages = emblemStages(c);
     for (const [after, stage] of STORY_ONLY_STAGES[c]) {
@@ -267,7 +268,7 @@ export function gradeGoal(character: SaStoryCharacter, grade: SaGrade): string {
 
 /** The characters whose story plays a stage, or undefined for one no story does (a field, a garden, a
  * mini-game of its own). By the stories' stages, not their clear flags: Tails has flags for stages
- * his story never plays. */
+ * his story only passes through for a scene. */
 export function stageCharacters(stage: number): readonly SaStoryCharacter[] | undefined {
     const who = SA_STORY_CHARACTERS.filter(c => storyStages(c).includes(stage));
     return who.length > 0 ? who : undefined;
