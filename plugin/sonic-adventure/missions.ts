@@ -177,6 +177,6 @@ export const SA_ITEMS: Item[] = [
         label: u.name,
         icon: upgradeIconId(u.name),
         category: 'upgrades',
-        source: `For ${CHARACTER_NAMES[u.character]}, found in ${AREA_NAMES[u.area]}.`,
+        source: `For ${CHARACTER_NAMES[u.character]}, ${u.won ?? `found in ${AREA_NAMES[u.area]}`}.`,
     })),
 ];

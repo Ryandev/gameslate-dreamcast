@@ -6,7 +6,7 @@ import { SA_ALL_GROUPS } from './evidence.js';
 import { fakeSaMemory, fakeSaRam, MENUS_TASK, MENUS_WORK, PLAYER_TASK, TASK_WORKS, TASKS, type FakeSaRam } from './fixtures/fake-ram.js';
 import { ramAddress, readSaRaw, SA_CHARACTERS, saPhase, saSource, saState, saTimeMs } from './source.js';
 import { saRoomId } from './rooms.js';
-import { SA_STORIES, toldCounter } from './story.js';
+import { SA_STORIES, storyPlace, toldCounter } from './story.js';
 
 const raw = (values: FakeSaRam) => {
     const read = readSaRaw(fakeSaMemory(fakeSaRam(values)));
@@ -14,7 +14,7 @@ const raw = (values: FakeSaRam) => {
     return read;
 };
 /** Every story at its start, none being played, as the fake RAM's zeros say (story.test.ts). */
-const UNTOLD = Object.fromEntries(SA_STORIES.map(s => [toldCounter(s), 0]));
+const UNTOLD = Object.fromEntries(SA_STORIES.map(s => [toldCounter(s), storyPlace(0, 0)]));
 const stateOf = (values: FakeSaRam) => saState(raw(values), 1, SA_ALL_GROUPS);
 
 describe('saPhase', () => {

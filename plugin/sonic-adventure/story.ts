@@ -21,14 +21,15 @@ export const SA_STORY_RECORD = { bytes: 12, count: 8, seq: 2 /* Sint16 */, secti
 /* story_records' index: the character's number (player.h), the last story running as Tikal's */
 const RECORD_OF: Readonly<Record<SaStoryId, number>> = { sonic: 0, tails: 2, knuckles: 3, amy: 5, 'e-102': 6, big: 7, last: 4 };
 
-/* sections run to 15 and a section's steps to 16, so a place in a story is one rising number */
+/* sections run to 15 and a section's steps to 16, from -1, so a place in a story is one rising number */
 const SECTION_STEP = 100;
 /** Past every section: the story has ended (the record's section is -1). */
 export const STORY_ENDED = 10_000;
 
-/** A place in a story as one number that only rises as the story is told. A section the story has
- * moved on to but not begun (seq -1) is that section's start. */
-export const storyPlace = (section: number, seq: number): number => (section < 0 ? STORY_ENDED : section * SECTION_STEP + Math.max(0, seq));
+/** A place in a story as one number that only rises as the story is told. A section moved on to but not
+ * begun (seq -1) comes before its first step: it begins only once the player is in its field
+ * (progress.c's story_start_act), so a stage or a fight on the way there is played at -1. */
+export const storyPlace = (section: number, seq: number): number => (section < 0 ? STORY_ENDED : section * SECTION_STEP + seq + 1);
 
 /** The counter holding how far a story has been told, read whoever is playing. */
 export const toldCounter = (story: SaStoryId): string => `told-${story}`;

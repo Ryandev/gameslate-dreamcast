@@ -1,6 +1,6 @@
 import { evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { EMBLEM_TOTAL, emblemEntries, SA_MISSIONS } from './missions.js';
+import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSIONS } from './missions.js';
 import { emblemBit, fieldEmblemNumber } from './pins.js';
 
 const withSets = (emblems: number[], events: number[]): GameState => ({
@@ -19,6 +19,16 @@ const withBits = (bits: number[]) => {
     return emblems;
 };
 const noFlags = () => Array.from({ length: 512 }, () => 0);
+
+describe('SA-08: where an upgrade comes from', () => {
+    it('SA-08: Amy wins both of hers at Hedgehog Hammer, and every other is found in a field', () => {
+        const sources = SA_ITEMS.filter(i => i.category === 'upgrades').map(i => i.source);
+        expect(sources.filter(s => s === 'For Amy, won at Hedgehog Hammer on the Egg Carrier.')).toHaveLength(2);
+        const rest = sources.filter(s => !s?.startsWith('For Amy'));
+        expect(rest).toHaveLength(sources.length - 2);
+        for (const s of rest) expect(s).toMatch(/^For [\w. -]+, found in .+\.$/);
+    });
+});
 
 describe('emblemEntries', () => {
     it('SA-08: lists every emblem once: each bit from 0 to 129', () => {

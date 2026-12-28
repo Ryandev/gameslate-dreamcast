@@ -67,6 +67,8 @@ export interface SaUpgrade {
     readonly flag: number;
     /** the kind of field it's found in (level_item_places) */
     readonly area: SaArea;
+    /** where it's won instead, for one no field holds (mole.c's mole_end gives Amy both of hers) */
+    readonly won?: string;
 }
 
 /** level_item.c's areas: the kinds of field an upgrade is found in. */
@@ -81,6 +83,8 @@ export function areaOf(stage: number): SaArea {
     return 'other';
 }
 
+const HEDGEHOG_HAMMER = 'won at Hedgehog Hammer on the Egg Carrier';
+
 export const SA_UPGRADES: readonly SaUpgrade[] = [
     { name: 'Crystal Ring', character: 'sonic', flag: 142, area: 'station-square' },
     { name: 'Light Speed Shoes', character: 'sonic', flag: 141, area: 'station-square' },
@@ -89,8 +93,8 @@ export const SA_UPGRADES: readonly SaUpgrade[] = [
     { name: 'Rhythm Badge', character: 'tails', flag: 219, area: 'mystic-ruins' },
     { name: 'Fighting Gloves', character: 'knuckles', flag: 282, area: 'mystic-ruins' },
     { name: 'Shovel Claw', character: 'knuckles', flag: 281, area: 'mystic-ruins' },
-    { name: 'Long Hammer', character: 'amy', flag: 350, area: 'egg-carrier' },
-    { name: 'Warrior Feather', character: 'amy', flag: 338, area: 'mystic-ruins' },
+    { name: 'Long Hammer', character: 'amy', flag: 350, area: 'egg-carrier', won: HEDGEHOG_HAMMER },
+    { name: 'Warrior Feather', character: 'amy', flag: 338, area: 'mystic-ruins', won: HEDGEHOG_HAMMER },
     { name: 'Laser Blaster', character: 'e-102', flag: 394, area: 'egg-carrier' },
     { name: 'Jet Booster', character: 'e-102', flag: 393, area: 'egg-carrier' },
     { name: 'Power Rod', character: 'big', flag: 465, area: 'mystic-ruins' },

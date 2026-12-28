@@ -48,7 +48,7 @@ it(
             variant: 'knuckles',
         });
         /* every story at its start, as the fake RAM's zeros say (story.ts) */
-        const untold = Object.fromEntries(['sonic', 'tails', 'knuckles', 'amy', 'e-102', 'big', 'last'].map(s => [`told-${s}`, 0]));
+        const untold = Object.fromEntries(['sonic', 'tails', 'knuckles', 'amy', 'e-102', 'big', 'last'].map(s => [`told-${s}`, 1]));
         /* the shipped groups: lives tracked; no score off a board mini game (the HUD draws none) */
         expect(state?.counters).toEqual({ act: 2, rings: 12, 'lives-knuckles': 4, time: 5000, emblems: 0, ...untold });
         const board = plugin.live.sources[0]

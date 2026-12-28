@@ -51,7 +51,7 @@ are available too" (2026-12-20):
   shows Sonic's, as the game reads them. (2026-12-20; the last story 2026-12-22)
 - **SA-08** Inventory shows the Emblems counter (out of 130, every emblem the played save holds),
   the characters playable and the upgrades taken; its checklist lists each of the 130 emblems
-  once, by its save bit. Missions shows each character's story, open once they're playable, its
+  once, by its save bit. An upgrade says where it's found, or for Amy's two where they're won. Missions shows each character's story, open once they're playable, its
   stages (not its bosses) ticked as the event flags record them cleared, and the last story once
   all six have ended; and for each character a mission per action stage with emblems, its C, B
   and A emblems as steps in the order a run wins them, each saying what it asks. (2026-12-20)
@@ -175,10 +175,12 @@ are available too" (2026-12-20):
   ground is a plain colour, never a hole. _(2026-12-25)_
 - **SA-39** Missions' Next follows the story being played: at every section and step the game's own record of a
   story can stand at, Next is the place its scripts wait for the player, in our own words. A step ends where that
-  record, or the event flag the story waits for, says it is done, never on standing near a place. The records come
-  from the game's memory; a read that fails gives no sample. _(2026-12-28)_
-- **SA-40** Only the story being played gives Next. A finished one says to finish the others, then points to the
-  last story, and with that told nothing is left. The last story played again is followed again. In the menus and
+  record, or the event flag the story waits for, says it is done, never on standing near a place. A stage on the way
+  to a section is Next while it is played. A stone to carry is Next until the player is where its stand is, and only
+  then is setting it down. The records come from the game's memory; a read that fails gives no sample. _(2026-12-28)_
+- **SA-40** Only the story being played gives Next. A finished one, or a trial, says to finish the six, then points to the
+  last story until it is being played or told, so one left part way sends the player back to the title for it; with
+  that told nothing is left. The last story played again is followed again. In the menus and
   a demo nothing is read, so no step counts as done or left. _(2026-12-28)_
-- **SA-41** No step's title names a person, a boss or a turn of the story; a step in the past links to no place. An area a
+- **SA-41** No step's title names a person, a boss or a turn of the story; a step in the past, or the last fight, links to no place. An area a
   step names is the Map's own number for it. _(2026-12-28)_

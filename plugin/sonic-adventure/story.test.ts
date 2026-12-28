@@ -16,14 +16,14 @@ describe('SA-39: how far each story has been told', () => {
     it('SA-39: reads each story’s own record, and the played one’s twice', () => {
         /* a different place in every record, the two no story uses (1, 4 when not the last's) too */
         const stories = { 0: [1, 2], 1: [9, 9], 2: [3, 4], 3: [5, 6], 4: [2, 1], 5: [7, 8], 6: [-1, 3], 7: [4, -1] } as const;
-        const told = { 'told-sonic': 102, 'told-tails': 304, 'told-knuckles': 506, 'told-amy': 708, 'told-e-102': STORY_ENDED, 'told-big': 400, 'told-last': 201 };
+        const told = { 'told-sonic': 103, 'told-tails': 305, 'told-knuckles': 507, 'told-amy': 709, 'told-e-102': STORY_ENDED, 'told-big': 400, 'told-last': 202 };
         expect(countersOf({ stories })).toEqual(told);
-        expect(countersOf({ stories, playedStory: 5 })).toEqual({ ...told, 'played-amy': 708 });
-        expect(countersOf({ stories, playedStory: 4 })).toEqual({ ...told, 'played-last': 201 });
+        expect(countersOf({ stories, playedStory: 5 })).toEqual({ ...told, 'played-amy': 709 });
+        expect(countersOf({ stories, playedStory: 4 })).toEqual({ ...told, 'played-last': 202 });
     });
 
-    it('SA-39: a story only goes up: a section waiting to begin is its start, an ended one is past them all', () => {
-        const places = [storyPlace(0, -1), storyPlace(0, 1), storyPlace(4, 16), storyPlace(5, -1), storyPlace(5, 1), storyPlace(15, 1), storyPlace(-1, 0)];
+    it('SA-39: a story only goes up: a section waiting to begin is before its first step, an ended one is past them all', () => {
+        const places = [storyPlace(0, -1), storyPlace(0, 0), storyPlace(0, 1), storyPlace(4, 16), storyPlace(5, -1), storyPlace(5, 0), storyPlace(5, 1), storyPlace(15, 1), storyPlace(-1, 0)];
         expect(places).toEqual([...places].sort((a, b) => a - b));
         expect(new Set(places).size).toBe(places.length);
     });
