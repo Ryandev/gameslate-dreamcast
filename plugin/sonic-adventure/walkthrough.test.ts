@@ -1,5 +1,5 @@
-import { createEvaluationContext, evaluate, findNextStep, guardNotNull, type GameState, type WalkthroughStep } from '@gameslate/sdk';
-import { playAsNext } from '@gameslate/sdk/testing';
+import { createEvaluationContext, evaluate, findNextStep, guardNotNull, type GameState, type WalkthroughStep } from '@mabelguide/sdk';
+import { playAsNext } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import { SA_ALL_GROUPS, SA_TRACKED } from './evidence.js';
 import { SA_BOSSES } from './bosses.js';

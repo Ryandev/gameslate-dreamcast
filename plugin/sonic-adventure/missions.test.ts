@@ -1,4 +1,4 @@
-import { evaluate, type GameState } from '@gameslate/sdk';
+import { evaluate, type GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { EMBLEM_TOTAL, emblemEntries, SA_ITEMS, SA_MISSIONS } from './missions.js';
 import { emblemBit, fieldEmblemNumber } from './pins.js';

@@ -1,5 +1,5 @@
-import { Bytes } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes } from '@mabelguide/sdk';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { SA_ADVERTISE as A, SA_BOSS_TASKS, SA_LIFE_GAUGE, SA_LIFE_GAUGES, SA_SAVE, SA_SYMBOLS as S, SA_TASK, SA_TASK_WORK } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';

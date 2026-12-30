@@ -1,4 +1,4 @@
-import type { Condition } from '@gameslate/sdk';
+import type { Condition } from '@mabelguide/sdk';
 import { eventFlag } from '../pins.js';
 import { getPlaceName, stagePlaceId } from '../places.js';
 import { stageCharacters } from '../progress.js';

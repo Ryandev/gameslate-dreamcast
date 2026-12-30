@@ -1,4 +1,4 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes } from '@mabelguide/sdk';
 
 /*
  * PVM, the Dreamcast's texture archive, and the PVR textures in it. Facts from

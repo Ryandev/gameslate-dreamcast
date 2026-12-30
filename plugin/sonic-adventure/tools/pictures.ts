@@ -1,4 +1,4 @@
-import { guard, guardNotNull, type AssetOutput } from '@gameslate/sdk';
+import { guard, guardNotNull, type AssetOutput } from '@mabelguide/sdk';
 import { bankRun, NJB_LIST_HEAD_BYTES, readPvb } from '../../dreamcast/bank.js';
 import type { Memory } from '../../dreamcast/memory.js';
 import { drawnFaces, startPoint, type Drawn, type Face, type Vec3 } from '../../dreamcast/ninja.js';

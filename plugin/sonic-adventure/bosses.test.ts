@@ -1,4 +1,4 @@
-import { createEvaluationContext, evaluate, referenceFound, spoilerView, type GameState, type ReferenceEntry } from '@gameslate/sdk';
+import { createEvaluationContext, evaluate, referenceFound, spoilerView, type GameState, type ReferenceEntry } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { SA_GAME_MODES as M } from './addresses.js';
 import { bossInStage, bossName, SA_BOSSES, SA_BOSSES_SECTION } from './bosses.js';

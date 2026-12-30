@@ -1,5 +1,5 @@
 import { headIconId, upgradeIconId } from './icons.js';
-import type { Catalogue, CatalogueItem as Item, CatalogueMission as Mission, CollectibleEntry, Condition } from '@gameslate/sdk';
+import type { Catalogue, CatalogueItem as Item, CatalogueMission as Mission, CollectibleEntry, Condition } from '@mabelguide/sdk';
 import { emblemBit, eventFlag, FIELD_EMBLEM_PICKUPS, FIELD_FIRST_EMBLEMS, SA_UPGRADES, type SaArea } from './pins.js';
 import { getPlaceName, stagePlaceId } from './places.js';
 import {

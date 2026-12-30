@@ -1,5 +1,5 @@
-import { Bytes } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes } from '@mabelguide/sdk';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { SA_ADVERTISE as A, SA_HUD as H, SA_LIFE_GAUGE, SA_SAVE, SA_SYMBOLS as S, SA_TASK, SA_TASK_WORK as W } from '../addresses.js';
 import { SA_US_BUILD } from '../source.js';
 import { SA_STORY_RECORD } from '../story.js';

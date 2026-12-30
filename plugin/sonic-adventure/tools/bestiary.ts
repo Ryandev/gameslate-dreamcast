@@ -1,4 +1,4 @@
-import { actorLabelToSlug, type ActorNotesFile } from '@gameslate/sdk';
+import { actorLabelToSlug, type ActorNotesFile } from '@mabelguide/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
 import { enemyFilters, enemyPictureId, SA_ENEMIES, findEnemy, type SaEnemy } from '../enemies.js';
 import { getPlaceName, stagePlaceId } from '../places.js';

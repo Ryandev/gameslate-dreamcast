@@ -1,4 +1,4 @@
-import { ActorFiltersSchema, actorLabelToSlug, evaluate, type GameState } from '@gameslate/sdk';
+import { ActorFiltersSchema, actorLabelToSlug, evaluate, type GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { enemyFilters, findEnemy, SA_ENEMIES, SA_ENEMY_FILTERS } from './enemies.js';
 import { fakeSaMemory, fakeSaRam, type FakeSaRam } from './fixtures/fake-ram.js';

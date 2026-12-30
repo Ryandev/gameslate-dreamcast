@@ -1,5 +1,5 @@
-import type { AssetOutput, LocationMeta } from '@gameslate/sdk';
-import { currentLocationFirst } from '@gameslate/sdk/assets-core';
+import type { AssetOutput, LocationMeta } from '@mabelguide/sdk';
+import { currentLocationFirst } from '@mabelguide/sdk/assets-core';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDisc } from '../../../dreamcast/fixtures/fake-disc.js';
 import { prsLiterals } from '../../../dreamcast/fixtures/fake-ninja.js';

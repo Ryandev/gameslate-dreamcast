@@ -1,6 +1,6 @@
 # Sonic Adventure
 
-From Ryandev/gameslate-dreamcast#1 ("phase and location at least, then whatever the evidence
+From mabelguide/mabelguide-dreamcast#1 ("phase and location at least, then whatever the evidence
 backs"), the maintainer, 2026-12-14.
 
 - **SA-01** The app says where the game is: the logo, the title screen and the attract demos (a

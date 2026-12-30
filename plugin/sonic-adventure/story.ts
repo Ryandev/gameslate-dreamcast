@@ -1,4 +1,4 @@
-import { guard, type Bytes, type Condition } from '@gameslate/sdk';
+import { guard, type Bytes, type Condition } from '@mabelguide/sdk';
 import { eventFlag } from './pins.js';
 import { SA_STORY_CHARACTERS, type SaStoryCharacter } from './progress.js';
 

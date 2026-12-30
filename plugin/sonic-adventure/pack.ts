@@ -1,4 +1,4 @@
-import { noLabelsContext, themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@gameslate/sdk';
+import { noLabelsContext, themeFromSeeds, type Catalogue, type GamePack, type GameState, type PackViewContext } from '@mabelguide/sdk';
 import { ENEMIES_NOTES_FILE, SA_ENEMY_FILTERS } from './enemies.js';
 import { emblemFacts } from './facts.js';
 import { EMBLEM_SET, EVENT_SET, SA_PIN_CATEGORIES } from './pins.js';

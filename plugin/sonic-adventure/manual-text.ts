@@ -1,12 +1,12 @@
 /*
  * The Ref manual's text (manual.ts says when each part of the story shows), in our own words and
  * order, from fact lists; each story fact is in two or more of the sources the commit names.
- * `gameslate-plugin overlap` finds no run of 6 or more words shared with them. Names of people,
+ * `mabel-plugin overlap` finds no run of 6 or more words shared with them. Names of people,
  * places and moves only; no game text (no line of dialogue, no booklet sentence). The story parts
  * say where things stand, not the run of events, and leave out what comes after each story's last
  * action stage, the visions every character has, and the last story (manual.test.ts holds the list).
  */
-import type { PadId, ReferenceRow } from '@gameslate/sdk';
+import type { PadId, ReferenceRow } from '@mabelguide/sdk';
 import type { SaStoryCharacter } from './progress.js';
 
 export interface SaManualText {

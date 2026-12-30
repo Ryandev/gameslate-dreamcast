@@ -1,4 +1,4 @@
-import type { FloorplanDrawingOutput, FloorplanLayer, LocationMeta, MapLandmark, MapLayer } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocationMeta, MapLandmark, MapLayer } from '@mabelguide/sdk';
 import type { Triangle } from '../../dreamcast/ninja.js';
 import { affineMatrix, calibration, computeAffine, drawing, linesPath, loopsPath, VIEW_H, VIEW_W, type Affine, type Extent } from '../../map/drawing.js';
 import { outlineOf, type Segment } from '../../map/outline.js';

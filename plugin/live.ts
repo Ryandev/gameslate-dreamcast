@@ -1,4 +1,4 @@
-import type { PluginModule } from '@gameslate/sdk/plugin';
+import type { PluginModule } from '@mabelguide/sdk/plugin';
 import { saPack } from './sonic-adventure/pack.js';
 import { saSource } from './sonic-adventure/source.js';
 

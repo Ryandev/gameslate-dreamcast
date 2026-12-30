@@ -1,5 +1,5 @@
-import { guard, type Bytes, type GameState } from '@gameslate/sdk';
-import { seqlockSample, type GameMemory, type GamePlugin } from '@gameslate/sdk/plugin';
+import { guard, type Bytes, type GameState } from '@mabelguide/sdk';
+import { seqlockSample, type GameMemory, type GamePlugin } from '@mabelguide/sdk/plugin';
 import {
     SA_ADVERTISE as A,
     SA_BOSS_TASKS,

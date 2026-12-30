@@ -1,4 +1,4 @@
-import { applyMissionLabels, checkMissionLabels, MissionLabelsSchema } from '@gameslate/sdk';
+import { applyMissionLabels, checkMissionLabels, MissionLabelsSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { memoryOf } from '../../dreamcast/memory.js';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';

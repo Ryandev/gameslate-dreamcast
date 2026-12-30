@@ -1,4 +1,4 @@
-import { isValidAssetOutput, type AssetOutput } from '@gameslate/sdk';
+import { isValidAssetOutput, type AssetOutput } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { prsLiterals } from '../../dreamcast/fixtures/fake-ninja.js';

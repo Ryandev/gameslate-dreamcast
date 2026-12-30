@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Triangle } from '../../dreamcast/ninja.js';
-import { decodeHeights, type FloorplanDrawingOutput } from '@gameslate/sdk';
+import { decodeHeights, type FloorplanDrawingOutput } from '@mabelguide/sdk';
 import { cellColumns, stackedLevels } from '../../map/raster.js';
 import { SA_LAND_ACTS } from '../rooms.js';
 import { ABOVE, actFloors, BELOW, FLOOR_SHADES, floorCuts, hasFloors, HEADROOM, SA_FLOOR_ACTS, WALL } from './floors.js';

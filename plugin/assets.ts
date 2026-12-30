@@ -1,4 +1,4 @@
-import type { PluginAssetsModule } from '@gameslate/sdk/plugin';
+import type { PluginAssetsModule } from '@mabelguide/sdk/plugin';
 import { saExtractor } from './sonic-adventure/tools/assets.js';
 
 /* What the cog's extraction jobs build from the player's own discs: Sonic Adventure's maps. */

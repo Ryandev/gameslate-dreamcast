@@ -56,7 +56,7 @@ panels:
 
 The US disc, `MK-51000.V1.005` (IP.BIN's product number and version), run in RetroArch's Flycast
 core from a `.gdi`. Its pin, over its data tracks:
-sha1 `965dc5def50f6b8c6e9776c292c1a13a0947c403`, from `gameslate drive sha1` on the PC, 2026-12-14.
+sha1 `965dc5def50f6b8c6e9776c292c1a13a0947c403`, from `mabel drive sha1` on the PC, 2026-12-14.
 Other regions and versions are refused.
 
 The addresses come from reshaped/sonic-adventure at `34f90f76` (the US build's `symbols.txt`, the
@@ -387,7 +387,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   - The app's pages were looked at from five of these states, and from the menus, on a phone and an iPad.
 - **Attract demos on the gaming PC (2026-12-14, `MK-51000.V1.005`), `verification: attract_only`.**
   `gs-game headless "Sonic Adventure"`, no input, 75 snapshots 3 to 5 s apart over 5.5 minutes
-  (`~/.cache/gameslate-dev/runs/dc-attract-1` on the PC: each a 16 MiB RAM dump read through
+  (`~/.cache/mabel-dev/runs/dc-attract-1` on the PC: each a 16 MiB RAM dump read through
   Flycast's memory object and a screenshot). The core's launch log named the build and found
   RAM holding the disc's IP.BIN, which was still whole in the last snapshot. Read from the dumps:
   - the opening movie (`game_mode` 8), then the title (11, its press-Start prompt).
@@ -414,9 +414,9 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   Each was put on the headless profile's own VMU (`gs-game save-import`, never the player's VMU),
   then the boot recipes in `verify/` (`sonic-adventure-trial-*.steps`: timed presses from
   power-on to a Trial stage, written before each run, screens read after), then presses through
-  `gs-game press` between snapshots, each a RAM dump (`gameslate drive ram`) then a screenshot, 1
+  `gs-game press` between snapshots, each a RAM dump (`mabel drive ram`) then a screenshot, 1
   to 3 s apart. The disc is the shortcut's, pinned above; every dump holds its IP.BIN at
-  0x8C008000 naming `MK-51000 V1.005`. Runs (`~/.cache/gameslate-dev/runs/` on the PC):
+  0x8C008000 naming `MK-51000 V1.005`. Runs (`~/.cache/mabel-dev/runs/` on the PC):
   - **dc-lives-2** (`v34162`), Trial, Action Stage, Sonic, Emerald Coast (`game_mode` 9, stage 1,
     act 0): lives 4 beside "04" in four snapshots; the pause menu's Restart (Down, Start:
     `stage.c`'s `STAGE_END_RESTART`, a miss) brought the act back with lives 3 beside "03" (two
@@ -447,7 +447,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   saves) and the clock left out there (the trial byte changing in both saves). Earlier runs
   (dc-lives-1, dc-trial-kind-1 and 2) were the recipes being worked out and are not counted.
 - **Map and position on the gaming PC (2026-12-20, `MK-51000.V1.005`).**
-  - The build: `gameslate extract-assets sonic-adventure --input-dir` the disc's folder, with this
+  - The build: `mabel extract-assets sonic-adventure --input-dir` the disc's folder, with this
     plugin, in the core's sandbox: 33 maps, 85 layers, none failed, 26 s.
   - **dc-pos-1** (`v34162`, the Emerald Coast recipe, then the stick pushed up, right, up, left,
     up between snapshots, eight snapshots 3 s apart): the position moved from the beach by Tails
@@ -566,13 +566,13 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
     beats it.
   - **sa4-targets-1** (both saves, headless, `verify/`'s trial recipe's presses to the Trial
     menu, then Action Stage, Sonic, and Down through his stage list, a RAM dump and a screenshot
-    at each, in `~/.cache/gameslate-dev/runs/sa4-targets-1` on the PC): the record panel's Best
+    at each, in `~/.cache/mabel-dev/runs/sa4-targets-1` on the PC): the record panel's Best
     Clear Time and emblems for nine of Sonic's ten stages (the list opened late, so Emerald
     Coast's shot shows the character select) matched the save reads (its sixtieths drawn as the
     clock's hundredths), and in both saves the A slot is lit exactly where the time drawn beats the disc's
     target, 18 screens.
 - **The HUD's pictures on the gaming PC (2026-12-21, `MK-51000.V1.005`).**
-  - The build: `gameslate extract-assets sonic-adventure --input-dir` the disc's folder, with this
+  - The build: `mabel extract-assets sonic-adventure --input-dir` the disc's folder, with this
     plugin, in the core's sandbox: 36 assets, none failed; the icons asset wrote the ring and eight
     heads as `icons/*.webp`, each read back.
   - **sap1-heads-1 to 5** (`v34162`, headless, the Emerald Coast recipe's presses to the Trial's

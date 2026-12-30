@@ -1,4 +1,4 @@
-import type { AssetOutput } from '@gameslate/sdk';
+import type { AssetOutput } from '@mabelguide/sdk';
 import type { Memory } from '../../../dreamcast/memory.js';
 import { decompressPrs } from '../../../dreamcast/prs.js';
 import { hasFloors } from '../floors.js';

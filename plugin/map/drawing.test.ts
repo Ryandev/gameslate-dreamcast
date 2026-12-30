@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-/* copied with drawing.ts from gameslate-gamecube's plugin/wind-waker/tools/drawing.test.ts, less its colours */
+/* copied with drawing.ts from mabelguide-gamecube's plugin/wind-waker/tools/drawing.test.ts, less its colours */
 import { calibration, computeAffine } from './drawing.js';
 
 describe('computeAffine', () => {

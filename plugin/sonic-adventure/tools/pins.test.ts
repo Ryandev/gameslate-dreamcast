@@ -1,4 +1,4 @@
-import { evaluate, guardNotNull, type GameState, type MapLandmark } from '@gameslate/sdk';
+import { evaluate, guardNotNull, type GameState, type MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeObjectLists, fakeSetFile, type FakeEntry } from '../fixtures/fake-sets.js';
 import { saPack } from '../pack.js';

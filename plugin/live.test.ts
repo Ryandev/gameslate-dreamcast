@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
-import { buildPlugin } from '@gameslate/sdk/build';
-import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
+import { checkCatalogue, progressCountProblems, spoilerProblems } from '@mabelguide/sdk';
+import { buildPlugin } from '@mabelguide/sdk/build';
+import { inspectPlugin, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
 import { expect, it } from 'vitest';
 import { fakeSaMemory, fakeSaRam } from './sonic-adventure/fixtures/fake-ram.js';
 
 /*
- * Building the bundle and loading it in QuickJS took 4.1-4.4 s for gameslate-n64 at a load average
+ * Building the bundle and loading it in QuickJS took 4.1-4.4 s for mabelguide-n64 at a load average
  * of 30-50, and ran past vitest's 5 s default twice at about 27 (2026-12-06): this test gets room
  * for its own work, not a raised global default.
  */

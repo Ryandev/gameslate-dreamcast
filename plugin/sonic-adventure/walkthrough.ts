@@ -1,4 +1,4 @@
-import { guard, type Condition, type Walkthrough, type WalkthroughChapter, type WalkthroughStep } from '@gameslate/sdk';
+import { guard, type Condition, type Walkthrough, type WalkthroughChapter, type WalkthroughStep } from '@mabelguide/sdk';
 import { eventFlag, SA_LAST_STORY_FLAG } from './pins.js';
 import { getPlaceName, SA_PLACES } from './places.js';
 import { FLAG_ALL_CLEAR, FLAG_CLEAR_LAST, storyClearFlagOf, type SaStoryCharacter } from './progress.js';

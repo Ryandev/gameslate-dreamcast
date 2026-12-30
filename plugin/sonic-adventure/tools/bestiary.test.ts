@@ -1,4 +1,4 @@
-import { ActorNotesFileSchema } from '@gameslate/sdk';
+import { ActorNotesFileSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { fakeObjectLists, fakeSetFile, type FakeEntry } from '../fixtures/fake-sets.js';
 import { SA_ENEMIES } from '../enemies.js';

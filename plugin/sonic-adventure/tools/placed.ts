@@ -1,4 +1,4 @@
-import { append, guard } from '@gameslate/sdk';
+import { append, guard } from '@mabelguide/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
 import { collisionModel, collisionTriangles, modelOf, posedPoint, type Triangle, type Vec3 } from '../../dreamcast/ninja.js';
 import { SA_STORY_CHARACTERS, storyStages } from '../progress.js';

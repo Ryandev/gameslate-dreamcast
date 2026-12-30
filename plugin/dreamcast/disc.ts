@@ -1,4 +1,4 @@
-import { Bytes, isCoreInput, type InputFile } from '@gameslate/sdk';
+import { Bytes, isCoreInput, type InputFile } from '@mabelguide/sdk';
 
 /*
  * A Dreamcast GD-ROM as a `.gdi` and its track files: the `.gdi` is a text table of the tracks

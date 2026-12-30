@@ -1,5 +1,5 @@
-import { append, type AssetList, type AssetOutput, type InputFile, type MapLayer } from '@gameslate/sdk';
-import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { append, type AssetList, type AssetOutput, type InputFile, type MapLayer } from '@mabelguide/sdk';
+import type { AssetExtractor } from '@mabelguide/sdk/plugin';
 import { findDisc, type Disc } from '../../dreamcast/disc.js';
 import { memoryOf, type Memory } from '../../dreamcast/memory.js';
 import { decompressPrs } from '../../dreamcast/prs.js';

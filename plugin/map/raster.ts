@@ -4,8 +4,8 @@ import type { Vec3 } from '../dreamcast/ninja.js';
  * Floors drawn as squares of a grid aligned to world 0: cell (i, j) covers x from i·g to (i+1)·g
  * and z from j·g to (j+1)·g, and is filled when its centre is inside a floor triangle (edges
  * included). A set of cells is outlined by its boundary loops, along the cell edges. Copied from
- * gameslate-gamecube's plugin/wind-waker/tools/raster.ts, itself adapted from
- * gameslate-shipofharkinian's plugin/zelda/tools/map/raster.ts (this project's own MIT code).
+ * mabelguide-gamecube's plugin/wind-waker/tools/raster.ts, itself adapted from
+ * mabelguide-shipofharkinian's plugin/zelda/tools/map/raster.ts (this project's own MIT code).
  */
 
 /* (i, j) packed into one number, exact while SPAN² stays under 2^53: ±2^25 cells reach past the

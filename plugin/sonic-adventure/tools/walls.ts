@@ -1,4 +1,4 @@
-import { extent } from '@gameslate/sdk';
+import { extent } from '@mabelguide/sdk';
 import { cellAt } from '../../map/raster.js';
 import { SA_SURFACE, type LandPiece } from './lands.js';
 import type { Triangle } from '../../dreamcast/ninja.js';

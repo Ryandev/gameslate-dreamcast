@@ -1,4 +1,4 @@
-import { encodeHeights, type FloorplanDrawingOutput } from '@gameslate/sdk';
+import { encodeHeights, type FloorplanDrawingOutput } from '@mabelguide/sdk';
 import type { Triangle } from '../../dreamcast/ninja.js';
 import type { Affine } from '../../map/drawing.js';
 import type { WallPart } from './walls.js';

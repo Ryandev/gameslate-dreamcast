@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { createPackViewContext, evaluate, type GameState } from '@gameslate/sdk';
+import { createPackViewContext, evaluate, type GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { describeState, saPack } from './pack.js';
 import { SA_STORY_CHARACTERS, stageEmblem, stageStepId, type SaStoryCharacter } from './progress.js';

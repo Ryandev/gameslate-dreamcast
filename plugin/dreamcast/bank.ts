@@ -1,4 +1,4 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes } from '@mabelguide/sdk';
 import { memoryOf, type Memory } from './memory.js';
 import type { PvmTexture } from './pvr.js';
 

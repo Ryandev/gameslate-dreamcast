@@ -1,4 +1,4 @@
-import type { InputFile } from '@gameslate/sdk';
+import type { InputFile } from '@mabelguide/sdk';
 
 /* A hand-made GD-ROM: a .gdi, two small low-density tracks, and the high-density track holding
  * IP.BIN and an ISO 9660 file system with the files a test gives. No game data. */

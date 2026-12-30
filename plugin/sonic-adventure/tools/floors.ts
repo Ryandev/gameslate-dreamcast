@@ -1,4 +1,4 @@
-import { extent, type FloorplanLayer } from '@gameslate/sdk';
+import { extent, type FloorplanLayer } from '@mabelguide/sdk';
 import { drawing, linesPath } from '../../map/drawing.js';
 import { cellAt, cellColumns, cellLoops, sideNeighbours, stackedLevels } from '../../map/raster.js';
 import { heightsOf } from './heights.js';

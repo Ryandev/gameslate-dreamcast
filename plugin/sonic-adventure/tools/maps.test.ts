@@ -1,4 +1,4 @@
-import { decodeHeights } from '@gameslate/sdk';
+import { decodeHeights } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { Triangle } from '../../dreamcast/ninja.js';
 import { cellKey } from '../../map/raster.js';

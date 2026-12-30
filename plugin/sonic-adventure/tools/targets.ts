@@ -1,4 +1,4 @@
-import { guard, type MissionLabels } from '@gameslate/sdk';
+import { guard, type MissionLabels } from '@mabelguide/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
 import { emblemStages, gradeStepText, stageStepId, type SaStoryCharacter } from '../progress.js';
 

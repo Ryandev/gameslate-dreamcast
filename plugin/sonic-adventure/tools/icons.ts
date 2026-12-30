@@ -1,4 +1,4 @@
-import { guard, type AssetOutput } from '@gameslate/sdk';
+import { guard, type AssetOutput } from '@mabelguide/sdk';
 import type { Memory } from '../../dreamcast/memory.js';
 import { decodePvr, readPvm, type PvmTexture, type RgbaImage } from '../../dreamcast/pvr.js';
 import { headIconId, SA_RING_ICON } from '../icons.js';

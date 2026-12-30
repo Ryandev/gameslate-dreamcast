@@ -1,9 +1,9 @@
-import { selectMapLayer, type FloorplanDrawingOutput, type LocationMeta } from '@gameslate/sdk';
-import { currentLocationFirst } from '@gameslate/sdk/assets-core';
+import { selectMapLayer, type FloorplanDrawingOutput, type LocationMeta } from '@mabelguide/sdk';
+import { currentLocationFirst } from '@mabelguide/sdk/assets-core';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDisc } from '../../dreamcast/fixtures/fake-disc.js';
 import { FAKE_BRIDGE, fakeSaFiles, type FakeAct } from '../fixtures/fake-lands.js';
-import { ActorNotesFileSchema } from '@gameslate/sdk';
+import { ActorNotesFileSchema } from '@mabelguide/sdk';
 import { SA_STEPS } from './sets.js';
 import { ENEMIES_NOTES_FILE, SA_ENEMIES } from '../enemies.js';
 import { SA_LAND_ACTS, saRoomId } from '../rooms.js';

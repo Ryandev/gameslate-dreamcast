@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellAt, cellColumns, cellLoops, gridSize, stackedLevels, trianglesToCells, type Cells, type Loop, type Triangle } from './raster.js';
 
-/* copied with raster.ts from gameslate-gamecube's plugin/wind-waker/tools/raster.test.ts */
+/* copied with raster.ts from mabelguide-gamecube's plugin/wind-waker/tools/raster.test.ts */
 
 const tri = (a: [number, number], b: [number, number], c: [number, number]): Triangle => [
     { x: a[0], y: 0, z: a[1] },

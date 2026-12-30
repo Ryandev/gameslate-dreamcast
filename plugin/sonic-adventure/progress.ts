@@ -1,4 +1,4 @@
-import { guard, guardNotNull } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@mabelguide/sdk';
 import { SA_UPGRADES } from './pins.js';
 import type { SaCharacter } from './source.js';
 

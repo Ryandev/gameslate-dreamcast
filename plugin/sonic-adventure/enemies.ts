@@ -1,4 +1,4 @@
-import { actorLabelToSlug, type ActorFacts, type ActorFilter } from '@gameslate/sdk';
+import { actorLabelToSlug, type ActorFacts, type ActorFilter } from '@mabelguide/sdk';
 import { SA_STAGES } from './places.js';
 import { eventFlag } from './pins.js';
 import { SA_STORY_CLEARS } from './progress.js';
@@ -8,7 +8,7 @@ import { SA_STORY_CLEARS } from './progress.js';
  * it. The steps are the US disc's, from reshaped/sonic-adventure's config/us symbols (saru_start,
  * sai_step, …; checked against the disc's object lists by tools/disc.test.ts); the names are
  * the ones the guides agree on, and each tip is our own words, written from what the player sees
- * (the decomp's notes checked it, `gameslate-plugin overlap` against them: no shared run). Which places each enemy is met in is read from the player's disc (tools/bestiary.ts).
+ * (the decomp's notes checked it, `mabel-plugin overlap` against them: no shared run). Which places each enemy is met in is read from the player's disc (tools/bestiary.ts).
  */
 
 export const ENEMIES_ASSET = 'enemies';

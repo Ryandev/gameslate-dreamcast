@@ -1,4 +1,4 @@
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { SA_SYMBOLS as S } from './addresses.js';
 import { SA_ALL_GROUPS } from './evidence.js';

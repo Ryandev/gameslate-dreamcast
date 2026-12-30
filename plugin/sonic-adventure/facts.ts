@@ -1,4 +1,4 @@
-import type { GameState, PackViewContext } from '@gameslate/sdk';
+import type { GameState, PackViewContext } from '@mabelguide/sdk';
 import { EMBLEM_TOTAL } from './missions.js';
 import { EMBLEM_SET, FIELD_EMBLEM_PICKUPS, fieldEmblemNumber } from './pins.js';
 import { SA_STAGES } from './places.js';

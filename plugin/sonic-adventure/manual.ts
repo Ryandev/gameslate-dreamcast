@@ -1,4 +1,4 @@
-import { guard, type Condition, type ReferenceSection } from '@gameslate/sdk';
+import { guard, type Condition, type ReferenceSection } from '@mabelguide/sdk';
 import { SA_BOSSES_SECTION } from './bosses.js';
 import { SA_BACKSTORY, SA_HOW_TO_PLAY, SA_PEOPLE, SA_STORY, type SaStoryPart } from './manual-text.js';
 import { eventFlag } from './pins.js';

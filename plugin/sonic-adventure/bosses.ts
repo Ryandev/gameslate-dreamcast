@@ -1,4 +1,4 @@
-import type { Condition, ReferenceSection } from '@gameslate/sdk';
+import type { Condition, ReferenceSection } from '@mabelguide/sdk';
 import { eventFlag } from './pins.js';
 import { FLAG_CLEAR_LAST, storyClearFlagOf, type SaStoryCharacter } from './progress.js';
 
@@ -8,7 +8,7 @@ import { FLAG_CLEAR_LAST, storyClearFlagOf, type SaStoryCharacter } from './prog
  * flag is the one its stage's clear sets (src/stage/stage.h's numbers; progress.ts); Gamma's three
  * brothers are fought at the end of an action stage, so that stage's clear is theirs. The last one's
  * is the last story's own. Who fights whom is the decomp's story tables (progress/story.c); the text
- * is our own words, checked with `gameslate-plugin overlap`. No entry names another's boss.
+ * is our own words, checked with `mabel-plugin overlap`. No entry names another's boss.
  */
 
 export interface SaBoss {
