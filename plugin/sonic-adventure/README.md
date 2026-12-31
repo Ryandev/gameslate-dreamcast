@@ -404,8 +404,8 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
   to 2 s apart (the dump, then the shot), so the seconds agree within that.
 - **A shared save on the gaming PC (2026-12-15, `MK-51000.V1.005`), `verification: shared_save`.**
   Two saves shared online, `v34162` a 100% save and `00000233` a partial one, each named `SONICADV_INT` (the US disc's file name, the one
-  `save_file_name` held in the attract run's RAM); their source is in the commit message. Kept in
-  the scratchpad, never committed:
+  `save_file_name` held in the attract run's RAM); both are from the public
+  collection at <https://bucanero.github.io/dreamcast-saves/sonic/>. Kept in the scratchpad, never committed:
   - `v34162.VMS` (sha1 `e2985b4209bad4f27a8df647b3cc1c3e963b1e6f`) with `v34162.vmi` (sha1
     `c7c2fbf2206020aeeca54b6cfd8efe4687b0df25`); File 1 showed 130 emblems and 14:58 played.
   - `00000233.VMS` (sha1 `17e4587e4b767fce4bb9c435a338e571ea1d9fc7`) with `00000233.VMI` (sha1
