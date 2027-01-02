@@ -101,7 +101,8 @@
       "state": "no"
     },
     "map.secretAreasHidden": {
-      "state": "no"
+      "state": "no",
+      "note": "Nobody has checked which rooms the game hides."
     },
     "map.enemies": {
       "state": "no",
@@ -154,7 +155,7 @@
     },
     "map.clearsFound": {
       "state": "partial",
-      "note": "Emblems and upgrades tick. The item boxes, far more of them, don’t.",
+      "note": "Emblems and upgrades tick. The item boxes come back, so they stay.",
       "seen": "A test: “pins a field emblem by its save bit, and a box with what it holds; not a kind the map skips”."
     },
     "map.nextMarked": {
@@ -232,7 +233,8 @@
       "note": "A step says its place in words, and nothing to tap opens the Map there."
     },
     "missions.timeline": {
-      "state": "no"
+      "state": "no",
+      "note": "Nobody has checked whether the game keeps your best times. Mabel shows none."
     },
     "ref.controls": {
       "state": "yes",
