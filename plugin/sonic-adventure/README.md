@@ -1,56 +1,18 @@
----
-gameId: sonic-adventure
-title: Sonic Adventure
-builds:
-  - id: MK-51000.V1.005
-    label: US disc (MK-51000, version 1.005)
-    verification: shared_save
-map:
-  status: partial
-  assetSource: local_rom
-  geometry: vector_surfaces
-  layers: multi_floor
-  controls:
-    panZoom: true
-    rotate2d: false
-    tilt3d: false
-  player:
-    position: true
-    heading: true
-    roomOrFloor: true
-  actors:
-    enemies: tokens
-    npcs: none
-    rivalsOrPlayers: none
-  pins:
-    exits: true
-    collectiblesOrItems: true
-    objectives: false
-    pointsOfInterest: true
-    autoHideCollected: true
-    customNotes: false
-    wayfinding: false
-panels:
-  vitals: [rings, lives, time, score, act]
-  inventory:
-    items: partial
-    equipment: false
-    counters: true
-    icons: rom
-  missions:
-    main: true
-    side: true
-    collectibles: true
-  reference: [backstory, story_so_far, people, how_to_play, bosses, enemies]
-  timelines: false
-  ai:
-    stateFacts: true
-    chips: true
-    curatedHints: false
-    wayfindNudges: false
----
-
 # Sonic Adventure
+
+<!-- mabel:game-support:start -->
+
+| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
+|---|---|---|---|---|---|---|---|
+| [Sonic Adventure](README.md) | `MK-51000.V1.005` (shared saves) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (tokens) | exits, items, POIs, auto-hide, wayfind, notes | items (partial)+game icons; missions (main+side+collectibles) | ref (6), chips, wayfind UI |
+
+**3 stars: 63%**
+
+Map 18 of 32, Items 3 of 7, Missions 3 of 7, Manual 12 of 14, Chat 2 of 3
+
+Not in this game: Equipment (Nothing is put on or taken off: an upgrade works from the moment you have it); Level and experience (The game has no levels to gain); Optional bosses (Every boss is part of a story, and none can be skipped)
+
+<!-- mabel:game-support:end -->
 
 ## Builds & Asset Extraction
 
@@ -310,6 +272,17 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 - **The last story:** in Station Square and Mystic Ruins the map's pins come from the last story's own
   set files while the game says the last story is playing (`last_story`). That read held on a shared
   save's last story in Station Square; Mystic Ruins hasn't been seen in it.
+
+## What is missing, most useful first
+
+What would help a player most, in that order. Nothing here is begun.
+
+1. The next step's place marked on the Map, with the steps already told and their areas known.
+2. A boss's tip on its card on the Map, as Ref already has it.
+3. Each story's boss fights in its list, without giving a name away.
+4. What each upgrade does, when you tap it.
+5. The keys and stones of the story among what you carry.
+6. The marks of a stage's enemies and item boxes going once they're beaten or broken.
 
 ## Limitations
 

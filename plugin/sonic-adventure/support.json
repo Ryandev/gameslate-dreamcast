@@ -1,0 +1,312 @@
+{
+  "gameId": "sonic-adventure",
+  "title": "Sonic Adventure",
+  "builds": [
+    {
+      "id": "MK-51000.V1.005",
+      "label": "US disc (MK-51000, version 1.005)",
+      "verification": "shared_save"
+    }
+  ],
+  "map": {
+    "status": "partial",
+    "assetSource": "local_rom",
+    "geometry": "vector_surfaces",
+    "layers": "multi_floor",
+    "actors": {
+      "enemies": "tokens",
+      "npcs": "none",
+      "rivalsOrPlayers": "none"
+    }
+  },
+  "vitals": [
+    "rings",
+    "lives",
+    "time",
+    "score",
+    "act"
+  ],
+  "icons": "rom",
+  "reference": [
+    "backstory",
+    "story_so_far",
+    "people",
+    "how_to_play",
+    "bosses",
+    "enemies"
+  ],
+  "links": [],
+  "features": {
+    "map.follow": {
+      "state": "yes",
+      "seen": "The app’s own, the same in every game: this game has no test of it."
+    },
+    "map.notes": {
+      "state": "yes",
+      "seen": "The app’s own, the same in every game: this game has no test of it."
+    },
+    "map.render": {
+      "state": "yes",
+      "seen": "Counted in the built maps: 127 of the 132 drawings have the game’s own ground."
+    },
+    "map.outline": {
+      "state": "yes",
+      "seen": "Counted in the built maps: all 132 drawings."
+    },
+    "map.hybrid": {
+      "state": "yes",
+      "seen": "Counted in the built maps: 127 of the 132 drawings have both the picture and the lines."
+    },
+    "map.tilt3d": {
+      "state": "no"
+    },
+    "map.rotate": {
+      "state": "yes",
+      "seen": "Counted in the built maps: all 132 drawings are seen from straight above, so they can be turned."
+    },
+    "map.heightShading": {
+      "state": "yes",
+      "seen": "Counted in the built maps: all 132 drawings have the height of their ground."
+    },
+    "map.floors": {
+      "state": "yes",
+      "seen": "A test: “shows the player the floor their height is on, and the lowest past the act's bottom”."
+    },
+    "map.floorNames": {
+      "state": "no",
+      "note": "Acts and areas go by the game’s numbers, and floors are only 1F, 2F and so on."
+    },
+    "map.floorsBelow": {
+      "state": "yes",
+      "seen": "A test: “draws the floor light, the one below it dark, and the one above only an outline”."
+    },
+    "map.wholeMap": {
+      "state": "yes",
+      "seen": "A test: “draws an action stage's acts as layers, each on the act's own room”."
+    },
+    "map.everyArea": {
+      "state": "yes",
+      "note": "Every place with ground. Sky Chase, flown in the open sky, has none.",
+      "seen": "A test: “offers a map of every place with land, and says which places have none”."
+    },
+    "map.playerPosition": {
+      "state": "yes",
+      "seen": "A test: “sends where player 1 stands, as shipped”."
+    },
+    "map.playerHeading": {
+      "state": "yes",
+      "seen": "A test: “puts player 1 where their task work says, facing its yaw, on the act’s layer”."
+    },
+    "map.fogOfWar": {
+      "state": "no"
+    },
+    "map.secretAreasHidden": {
+      "state": "no"
+    },
+    "map.enemies": {
+      "state": "no",
+      "note": "Enemies are marked where the stage places them. The marks don’t move or go."
+    },
+    "map.enemyPictures": {
+      "state": "yes",
+      "seen": "A test: “has a model for every enemy Ref lists, and no other”."
+    },
+    "map.enemyHealthBars": {
+      "state": "no",
+      "note": "Only a boss shows its health."
+    },
+    "map.enemyTips": {
+      "state": "yes",
+      "seen": "A test: “lists the enemies met, in the table order, each with where it is met as the card's Where and its tip as its Tip”."
+    },
+    "map.bosses": {
+      "state": "partial",
+      "note": "A boss is marked only while you fight it. Nobody has seen that in a real fight yet.",
+      "seen": "A test: “covers every fight Ref names, and no stage without a bar”."
+    },
+    "map.bossTips": {
+      "state": "no",
+      "note": "Each boss’s page in Ref says how to win. Its card on the Map doesn’t."
+    },
+    "map.people": {
+      "state": "no",
+      "note": "They move about as the story does, so none is marked."
+    },
+    "map.rivals": {
+      "state": "no",
+      "note": "Tails’ rival in each of his races isn’t shown."
+    },
+    "map.items": {
+      "state": "yes",
+      "seen": "Counted in the built maps: 665 item boxes, 12 emblems and 15 upgrades. Rings are left out."
+    },
+    "map.exits": {
+      "state": "yes",
+      "note": "A few aren’t marked, such as the Egg Carrier’s monorail and the boat.",
+      "seen": "A test: “pins a way out as an exit, shown to those it takes”."
+    },
+    "map.stairLinks": {
+      "state": "no"
+    },
+    "map.pointsOfInterest": {
+      "state": "yes",
+      "seen": "Counted in the built maps: 86 checkpoints, 20 goals and 63 spots where an emerald shard can be."
+    },
+    "map.clearsFound": {
+      "state": "partial",
+      "note": "Emblems and upgrades tick. The item boxes, far more of them, don’t.",
+      "seen": "A test: “pins a field emblem by its save bit, and a box with what it holds; not a kind the map skips”."
+    },
+    "map.nextMarked": {
+      "state": "no"
+    },
+    "map.routes": {
+      "state": "partial",
+      "note": "The app’s own straight line to the pin, not a way they can walk",
+      "seen": "In the app, Emerald Coast, on a moment of a real game: a mark tapped and Mark route pressed, and a straight line goes to the mark."
+    },
+    "items.carried": {
+      "state": "partial",
+      "note": "Your characters and their upgrades. The keys and stones of the story aren’t listed.",
+      "seen": "A test: “holds the characters playable and the upgrades taken as their event flags say”."
+    },
+    "items.equipment": {
+      "state": "na"
+    },
+    "items.counts": {
+      "state": "yes",
+      "seen": "A test: “shows the HUD's values together, hiding the ones the HUD doesn't draw”."
+    },
+    "items.vitals": {
+      "state": "yes",
+      "note": "Rings are your health here and have no full value. A boss’s health shows out of its full bar.",
+      "seen": "A test: “shows Boss health out of the full bar's, an amount and no checklist”."
+    },
+    "items.level": {
+      "state": "na"
+    },
+    "items.gamePictures": {
+      "state": "yes",
+      "seen": "A test: “every upgrade and the Emblems count name a picture the build makes, and their pins on the Map the same”."
+    },
+    "items.details": {
+      "state": "no",
+      "note": "An upgrade says whose it is and where it was, not what it does."
+    },
+    "items.whereToFind": {
+      "state": "partial",
+      "note": "All 13 upgrades say it. The six characters don’t say how you get them.",
+      "seen": "Counted in the pack: 13 of the 19 things listed say where they come from."
+    },
+    "items.showOnMap": {
+      "state": "no"
+    },
+    "missions.main": {
+      "state": "partial",
+      "note": "Each story’s stages are listed and tick. Its boss fights are left out of the list.",
+      "seen": "A test: “shows a story once its character is playable, done when the story's clear flag is set”."
+    },
+    "missions.walkthrough": {
+      "state": "yes",
+      "note": "140 steps, through all the stories. Nobody has played along with them from start to end yet.",
+      "seen": "A test: “every wait of the %s story has its step, in the order the scripts come to them, with its place”."
+    },
+    "missions.side": {
+      "state": "yes",
+      "note": "The emblem goals of every stage, for each character.",
+      "seen": "A test: “lists a stage's emblems C, B, A, with each grade's goal, done when all three are won”."
+    },
+    "missions.optionalBosses": {
+      "state": "na"
+    },
+    "missions.requirements": {
+      "state": "no",
+      "note": "Chat can say what a character needs. The steps don’t say whether you have it."
+    },
+    "missions.collectibles": {
+      "state": "yes",
+      "seen": "A test: “lists every emblem once: each bit from 0 to 129”."
+    },
+    "missions.showOnMap": {
+      "state": "no",
+      "note": "A step says its place in words, and nothing to tap opens the Map there."
+    },
+    "missions.timeline": {
+      "state": "no"
+    },
+    "ref.controls": {
+      "state": "yes",
+      "seen": "Counted in the pack: the stick, the pad, A, B, X, Y, both triggers and Start, each with what it does."
+    },
+    "ref.controllerPicture": {
+      "state": "yes",
+      "seen": "Counted in the pack: all 11 rows of the controller’s page are on a drawing of the pad."
+    },
+    "ref.onScreen": {
+      "state": "no"
+    },
+    "ref.howToPlay": {
+      "state": "yes",
+      "seen": "Counted in the pack: eight pages beside the buttons and moves, such as rings, emblems and the Chao."
+    },
+    "ref.moves": {
+      "state": "yes",
+      "seen": "A test: “covers the controller, each character, rings, boxes, fields, upgrades, emblems, mini-games, the Chao and saving”."
+    },
+    "ref.moveButtons": {
+      "state": "yes",
+      "seen": "A test: “gives each move the buttons the game reads”."
+    },
+    "ref.enemies": {
+      "state": "yes",
+      "note": "12 kinds. Two or so are left out, as the guides don’t agree on their names.",
+      "seen": "A test: “finds each enemy any character's set file places, by the act's own list in its stage's memory”."
+    },
+    "ref.enemyPictures": {
+      "state": "yes",
+      "seen": "A test: “has a model for every enemy Ref lists, and no other”."
+    },
+    "ref.enemyWeaknesses": {
+      "state": "yes",
+      "seen": "A test: “lists every boss the game fights, each with a tip, where it is fought and who fights it”."
+    },
+    "ref.enemyFilters": {
+      "state": "yes",
+      "seen": "A test: “are the action stages, by their names, opening on the one the player is in, and the pack hands them to the list”."
+    },
+    "ref.storySoFar": {
+      "state": "yes",
+      "seen": "A test: “opens each story’s parts exactly at their stages, one story played alone”."
+    },
+    "ref.backstory": {
+      "state": "yes",
+      "seen": "A test: “shows How to Play, People and the Backstory from the start”."
+    },
+    "ref.people": {
+      "state": "yes",
+      "seen": "A test: “lists the six heroes, Dr. Eggman, Chaos, Froggy, ZERO and Amy’s bird, none gated”."
+    },
+    "ref.fillsInAsYouPlay": {
+      "state": "partial",
+      "note": "The story and the bosses wait. People show at once, and enemies’ names only with spoilers set to Everything.",
+      "seen": "A test: “gates each part on its character being playable and its story’s stages up to its own, in play order”."
+    },
+    "chat.knowsYourGame": {
+      "state": "yes",
+      "seen": "A test: “names the stage, act, character and HUD in a stage”."
+    },
+    "chat.suggestions": {
+      "state": "yes",
+      "seen": "Counted in the pack: two fit each character: the next emblem, and what that character needs."
+    },
+    "chat.hints": {
+      "state": "no"
+    }
+  },
+  "pictures": [],
+  "notInGameReasons": {
+    "items.equipment": "Nothing is put on or taken off: an upgrade works from the moment you have it",
+    "items.level": "The game has no levels to gain",
+    "missions.optionalBosses": "Every boss is part of a story, and none can be skipped"
+  }
+}
